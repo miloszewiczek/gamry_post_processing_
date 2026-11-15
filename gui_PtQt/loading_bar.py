@@ -518,7 +518,9 @@ class ExperimentPanel(QWidget):
                     item = self.model.item(row)
                     if item and item.data(Qt.UserRole) == sample:
                         items_to_color.append(item)
+                self.refresh_sample_in_model(sample)
             self.color_items(items_to_color, QColor('green'))
+
 
         batch_act.triggered.connect(process_sample_and_ui)
         
@@ -769,7 +771,7 @@ class ExperimentPanel(QWidget):
     def color_items(self, items: list[QStandardItem], color=None):
         if isinstance(color, QColor):
             for item in items:
-                item.setBackground(color)
+                item.setForeground(color)
 
     # =========================================================================
     # ZAAWANSOWANE OPERACJE NA ZAZNACZENIACH (ZAPOBIEGANIE BŁĘDOM PROXY)
@@ -883,11 +885,11 @@ class ExperimentPanel(QWidget):
         
         process_status = [exp.isProcessed for exp in sample]
         if all(process_status):
-            color = 'green'
+            color = QColor('green')
         elif any(process_status):
-            color = 'yellow'
+            color = QColor(204,204,0)
         elif not all(process_status):
-            color = 'red'
+            color = QColor('red')
 
         parent_item.setForeground(QColor(color))
         for exp in sample.experiments:
