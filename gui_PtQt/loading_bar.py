@@ -1,3 +1,4 @@
+from core.experiments import EIS
 from core import AnalysisManager
 from numpy.random import multinomial
 import os
@@ -207,9 +208,16 @@ class ExperimentPanel(QWidget):
         self.action_save_excel_summary.setShortcut("Alt+7")
         self.action_save_excel_summary.triggered.connect(self.save_summary_to_excel)
 
+        self.action_batch_convert_to_zview = QAction(QIcon(":eis.png"), "Convert EIS files to &ZView...", self)
+        self.action_batch_convert_to_zview.triggered.connect(self.get_folders_and_convert_to_zview)
+
+
     def get_actions(self):
         action_dict = {
-            'file': [self.action_load_files, self.action_load_folder, self.action_delete, self.action_copy, self.action_save_all, self.action_save_excel_summary],
+            'file': [self.action_load_files, self.action_load_folder, self.action_delete, self.action_copy, self.action_save_all, self.action_save_excel_summary,
+            self.action_load_pickle,
+            self.action_save_pickle,
+            ],
             'edit': [self.action_set_tag, self.action_export_samples_to_origin, self.action_export_to_hd5, self.action_save_excel_summary],
             'selection': [self.action_expand_all, self.action_select_samples, self.action_select_experiments],
             'analysis': [
@@ -219,11 +227,10 @@ class ExperimentPanel(QWidget):
                 self.action_chronopoints,
                 self.action_mini_origin,
                 self.action_deareis,
-                self.action_save_excel_summary,
-                self.action_load_pickle, 
-                self.action_save_pickle
+                
             ],
-            'experiment': [self.action_set_ecsa, self.action_open_area_dialog]
+            'experiment': [self.action_set_ecsa, self.action_open_area_dialog],
+            'utilities': [self.action_batch_convert_to_zview]
         }
         return action_dict
 
@@ -357,7 +364,7 @@ class ExperimentPanel(QWidget):
 
     def get_exp_data_to_hd5(self):
         from pandas import HDFStore
-        _, sample_objects, _ = self._get_business_objects_from_selection()
+        _, sample_objects,  = self._get_business_objects_from_selection()
         sample_objects:list[Sample]
 
         if len(sample_objects) == 0:
@@ -386,7 +393,7 @@ class ExperimentPanel(QWidget):
             analysis_dict = self.analysis_manager.get_analysis_to_hd5()
             exp_dict.update(analysis_dict)
             
-            with HDFStore('test.h5', mode = 'w') as store:
+            with HDFStore(Path(file_path).with_suffix('.h5'), mode = 'w') as store:
                 for key, data in exp_dict.items():
                     store[key] = data
 
@@ -833,7 +840,7 @@ class ExperimentPanel(QWidget):
     # POZOSTAŁE METODY POMOCNICZE (WSPARCIE DANYCH)
     # =========================================================================
 
-    def load_folder(self): 
+    def load_folder(self, create=True): 
         files, ok = CustomMultiFolderDialog.get_folders(self)
         if files and ok:
             sequence_files = self.load_data(files)
@@ -841,6 +848,7 @@ class ExperimentPanel(QWidget):
                 for gsequence in sequence_files:
                     self.manager.set_sequence(sequence_path = gsequence,
                                               sample_name = str(gsequence.parent))
+            return files
                     
     def load_files(self):
         files = load_files(self)
@@ -959,3 +967,11 @@ class ExperimentPanel(QWidget):
             with open(filename.with_suffix('.pkl'), 'wb') as f:
                 pickle.dump(data_dict, f)
 
+    def get_folders_and_convert_to_zview(self):
+        from core.functions.utilities import convert_to_zview
+        files, ok = CustomMultiFolderDialog.get_folders(self)
+        experiments = [self.loader.create_experiment(str(file), update = False) for file in files] # update set to false
+        eis_objects = self.manager.filter(experiments = experiments, object_type = EIS)
+        eis_paths = [eis_obj.file_path for eis_obj in eis_objects]
+        convert_to_zview(eis_paths)
+        

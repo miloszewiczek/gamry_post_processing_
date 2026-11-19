@@ -31,7 +31,9 @@ class MainWindow(QMainWindow):
             "file": self.menuBar().addMenu("&File"),
             "edit": self.menuBar().addMenu("&Edit"),
             "analysis": self.menuBar().addMenu("&Analysis"),
-            "selection": self.menuBar().addMenu("&Selection")
+            "selection": self.menuBar().addMenu("&Selection"),
+            "experiment": self.menuBar().addMenu("&Experiment"),
+            "utilities": self.menuBar().addMenu("&Utilities")
         }
 
         self.analysis_manager = analysis_manager

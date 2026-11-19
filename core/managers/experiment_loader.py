@@ -110,7 +110,7 @@ class ExperimentLoader():
         return self.populate_list_of_experiments(files)
 
         
-    def create_experiment(self, file_path, manager=None) -> Experiment:
+    def create_experiment(self, file_path, manager=None, update=True) -> Experiment:
         '''Factory function to create the experiment and store it in a manager.'''
 
         # 1. Bezpieczne kodowanie Windows-1252 z ignorowaniem błędów znaków specjalnych (°C, omy itp.)
@@ -169,7 +169,8 @@ class ExperimentLoader():
             date_time = datetime.now()
 
         experiment_id = self.id_counter
-        self.update_counter(+1)
+        if update == True:
+            self.update_counter(+1)
 
         experiment_class = self.get_experiment_class(
             experiment_identifier=experiment_identifier,

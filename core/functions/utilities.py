@@ -17,11 +17,18 @@ def convert_to_zview(EIS_files = None):
     r'""',
     r'""'
 ]
+    errors = {'Load issue': [],
+    'File type issue': []}
 
     for file in EIS_files:
         normalized_path = path.abspath(file)
         print('Converting: ', normalized_path)
-        gp.load(normalized_path)
+        try:
+            gp.load(normalized_path)
+        except:
+            print('Cannot load the data.')
+            errors['Load issue'].append(normalized_path)
+
         print('Loaded: ', normalized_path)
         df = gp.curves[0]
         try:
@@ -38,6 +45,7 @@ def convert_to_zview(EIS_files = None):
         })
         except:
             print(f'Wrong file type {file}. Skipping')
+            errors['File type issue'].append(normalized_path)
             continue
 
         print('Successfully created z60 DataFrame')
@@ -49,7 +57,19 @@ def convert_to_zview(EIS_files = None):
             print('Writing DataFrame to csv')
             new_df.to_csv(f, index = False, sep = ',', lineterminator='\n')
 
+    print('\n'*2)
+    print('-----------ERORR RAPORT ------------')
+    if len(errors['Load issue']) > 0:
+        print('Load issues found for:')
+        for load_issue in errors['Load issue']:
+            print(f'\t {load_issue}')
+        print('--------------')
 
+    if len(errors['File type issue']) > 0:
+        print('File type issues found for:')
+        for file_type_issue in errors['File type issue']:
+            print(f'\t {file_type_issue}')
+        
 def previous_program_add_ecsa_curve(file, 
                                     cv_sheets:list[str] = ['CYCLE 1_ECSA', 'CYCLE 2_ECSA'], 
                                     lsv_sheets:list[str] = ['CYCLE 1_LSV', 'CYCLE 2_LSV']):
