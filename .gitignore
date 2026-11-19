@@ -8,3 +8,5 @@ venv/
 Fugue_icons/*
 gui_PtQt/resources/gamry_music/*
 *.xlsx
+*.pkl
+*.csv
