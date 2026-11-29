@@ -364,7 +364,7 @@ class ExperimentPanel(QWidget):
 
     def get_exp_data_to_hd5(self):
         from pandas import HDFStore
-        _, sample_objects,  = self._get_business_objects_from_selection()
+        _, sample_objects, _ = self._get_business_objects_from_selection()
         sample_objects:list[Sample]
 
         if len(sample_objects) == 0:
@@ -387,8 +387,8 @@ class ExperimentPanel(QWidget):
 
     def save_both_to_hd5(self):
         from pandas import HDFStore
-        file_path, _ = QFileDialog.getSaveFileName(caption = 'Save analyses')
-        if file_path: 
+        file_path , ok = QFileDialog.getSaveFileName(caption = 'Save analyses')
+        if file_path and ok: 
             exp_dict = self.get_exp_data_to_hd5()
             analysis_dict = self.analysis_manager.get_analysis_to_hd5()
             exp_dict.update(analysis_dict)

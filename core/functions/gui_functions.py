@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QFileDialog, QComboBox, QListView, QTreeView, QLabel, QListWidget, QWidget, QPushButton, QHBoxLayout, QVBoxLayout
+from PyQt5.QtWidgets import QFileDialog, QComboBox, QListView, QTreeView, QLabel, QListWidget, QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QLineEdit
 from PyQt5.QtCore import Qt, QDir
 from pathlib import Path
 from core import ExperimentLoader, ExperimentManager
@@ -15,15 +15,17 @@ def load_folder(parent = None):
         files = get_files_from_folder(folder)
         return files
 
-def get_files(path, extensions):
+def get_files(path, extensions, include=''):
     all_files = []
     for ext in extensions:
         all_files.extend(path.glob(ext))
+    if include is not None:
+        all_files = [file for file in all_files if include in str(file)]
     return all_files
 
-def get_files_from_folder(folder):
+def get_files_from_folder(folder, include=''):
     normalized_folder_path = Path(folder)
-    files = get_files(path = normalized_folder_path, extensions = ('*.GSequence', '*.DTA'))
+    files = get_files(path = normalized_folder_path, extensions = ('*.GSequence', '*.DTA'), include = include)
     return files
 
 def load_files(parent = None, caption = 'Choose files', directory = "", filter = "Gamry files (*.DTA *.GSequence);;All files (*)"):
@@ -121,6 +123,10 @@ class CustomMultiFolderDialog(QFileDialog):
         
         self.btn_add = QPushButton("Add")
         self.btn_remove = QPushButton("Remove")
+
+        self.regex_input_label = QLabel("<b>QuasiRegex:</b>")
+        self.regex_input = QLineEdit()
+    
         
         self.btn_add.clicked.connect(self.add_current_folder)
         self.btn_remove.clicked.connect(self.remove_selected_folder)
@@ -129,13 +135,18 @@ class CustomMultiFolderDialog(QFileDialog):
         side_btn_layout = QHBoxLayout()
         side_btn_layout.addWidget(self.btn_add)
         side_btn_layout.addWidget(self.btn_remove)
-        
+
+        regex_layout = QHBoxLayout()
+        regex_layout.addWidget(self.regex_input_label)
+        regex_layout.addWidget(self.regex_input)
+
         # 4. Tworzymy panel boczny
         side_panel = QWidget()
         side_layout = QVBoxLayout(side_panel)
         side_layout.addWidget(self.label)
         side_layout.addWidget(self.folder_list)
         side_layout.addLayout(side_btn_layout)
+        side_layout.addLayout(regex_layout)
         
         # 5. Pobieramy główny layout QFileDialog i dodajemy nasz panel
         main_layout = self.layout()
@@ -166,20 +177,20 @@ class CustomMultiFolderDialog(QFileDialog):
     def get_chosen_folders(self):
         """Zwraca listę wszystkich plików ze wszystkich dodanych folderów."""
         folder_paths = []
+        regex_text = self.regex_input.text()
         for i in range(self.folder_list.count()):
             folder_path = self.folder_list.item(i).text()
-            files = get_files_from_folder(folder_path)
+            files = get_files_from_folder(folder_path, include = regex_text)
             folder_paths += files
         return folder_paths
     
     @staticmethod
-    def get_folders(parent=None, title="Choose folders"):
+    def get_folders(self, parent=None, title="Choose folders"):
         """Tworzy okno, wyświetla je i od razu zwraca (lista_folderów, status_ok)."""
         dialog = CustomMultiFolderDialog(parent)
         dialog.setWindowTitle(title)
         
         result = dialog.exec_()
-        
         folder_paths = dialog.get_chosen_folders()
         is_ok = result == QFileDialog.Accepted
         return folder_paths, is_ok
