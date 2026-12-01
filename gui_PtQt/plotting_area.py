@@ -539,7 +539,12 @@ class TafelCanvas(FigureCanvas):
         if self.regression_line is not None:
             self.regression_line.remove()
         self.regression_line_data = self.selected_x * regression.slope + regression.intercept
+        self.regression_line_data.name = self.selected_y.name
+        tmp_regression_data = pd.concat([self.selected_x, self.regression_line_data], axis = 1)
+        self.first_two_line_points = tmp_regression_data.iloc[[0, -1]] 
+        self.first_two_line_points.reset_index(drop=True, inplace = True)
         self.regression_line, = self.tafel_cv.plot(self.selected_x, self.regression_line_data, linewidth = 5, color = 'red')
+
 
     def plot_tafel(self, x, y):
         
@@ -578,11 +583,12 @@ class TafelCanvas(FigureCanvas):
         
         selected_no_indexes = pd.concat((self.selected_x,self.selected_y), axis = 1)
         selected_no_indexes.reset_index(drop = True, inplace = True)
+
         
         return {'Slope': self.current_slope,
                 'Selected xy': selected_no_indexes,
-                'Raw xy': pd.concat((self.current_x, self.current_y), axis =1),
-                'Regression line': pd.concat((self.current_x, self.regression_line_data), axis = 1)}
+                #'Raw xy': pd.concat((self.current_x, self.current_y), axis =1),
+                'Regression line': self.first_two_line_points}
 
     @property
     def isSelected(self):
