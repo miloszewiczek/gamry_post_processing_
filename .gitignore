@@ -9,3 +9,14 @@ venv/
 Fugue_icons/*
 gui_PtQt/resources/gamry_music/*
 *.xlsx
+
+# input/: only the files the tests need are tracked; everything else stays local
+input/*
+!input/CV_ECSA_#[12]_#*.DTA
+!input/HER_#1_#[123].DTA
+!input/CHRONOPOINTS_#1_#1.DTA
+!input/CHRONOPOINTS_#1_#1[0-6].DTA
+!input/EIS_POTENTIAL_#1_#[12].DTA
+!input/OCP.DTA
+!input/CHRONOA_STABILITY_#1_#2.DTA
+!input/CHRONOA_STABILITY_#2_#[12].DTA
