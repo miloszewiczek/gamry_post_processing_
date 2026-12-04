@@ -15,3 +15,10 @@
 
     - second level - input the sequence and the program outputs what will be produced
     - live processing - load and process the files automatically as they are produced during potentiostat operation (while loop?)
+
+GUI fixes (do together with the GUI work)
+- Reference electrode manager: the "+" button (add new electrode) has no icon.
+  gui_PtQt/reference_manager.py:68 uses QIcon(icon_path + 'plus'); icon_path in
+  gui_PtQt/configuration/config.py points to 'Fugue_icons/...' relative to the working
+  directory and without '.png', so the file is never found. Fix: add the plus icon to
+  resources.qrc (e.g. alias "plus.png"), rebuild qrc_resources.py and use QIcon(":plus.png").
