@@ -9,6 +9,15 @@ venv/
 Fugue_icons/*
 gui_PtQt/resources/gamry_music/*
 *.xlsx
+.DS_Store
+
+# local results and exports: kept on disk, not in the repository
+*.h5
+*.pkl
+dane.csv
+song1.mp3
+gui_PtQt/Parametry_EIS_Tabela_Doktorat.csv
+gui_PtQt/Warstwy_EIS_Zestawienie.jpg
 
 # input/: only the files the tests need are tracked; everything else stays local
 input/*

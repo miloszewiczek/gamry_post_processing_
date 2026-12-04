@@ -356,7 +356,6 @@ class ExperimentPanel(QWidget):
             workbook = create_or_get_book(sample_object.sample_name)
             for multi_name, multi_i in multiindex.items():
                 joined_multi = self.manager.join_data(multi_i, axis = 1)
-                joined_multi.to_csv('dane.csv')
                 create_sheet(joined_multi, sheet_name = '_'.join(multi_name), workbook = workbook, comment = sample_object.user_tag)
 
     def get_exp_data_to_hd5(self):
