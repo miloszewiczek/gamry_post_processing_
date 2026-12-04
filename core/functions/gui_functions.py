@@ -75,6 +75,15 @@ def add_category(combo: QComboBox, text):
     combo.insertSeparator(index + 1)
 
 
+def show_origin_unavailable(parent = None):
+    """Inform the user that Origin export needs Windows with Origin and the originpro package."""
+    from PyQt5.QtWidgets import QMessageBox
+    QMessageBox.information(parent,
+                            'Origin not available',
+                            'Export to Origin requires Windows with OriginLab Origin installed '
+                            'and the Python package "originpro".')
+
+
 def open_file_in_system_editor(path):
     
     if platform.system() == 'Windows':

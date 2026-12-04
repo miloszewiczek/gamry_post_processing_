@@ -353,6 +353,7 @@ class Experiment():
         """
 
         self.Ru = Ru_value
+        self._refresh_processed_data()
         return
 
     def set_area(self, area: float):
@@ -367,6 +368,7 @@ class Experiment():
         """
         
         self.geometrical_area = area
+        self._refresh_processed_data()
         return
 
     def set_potential(self, potential: float):
@@ -386,7 +388,34 @@ class Experiment():
                 return
         
         self.reference_potential = potential
+        self._refresh_processed_data()
         return
+
+    def set_processing_parameters(self, geometrical_area: float = None, reference_potential: float = None, Ru: float = None):
+        """
+        Set several processing parameters at once and recalculate processed data only once.
+        Parameters left as None are not changed.
+        """
+        if geometrical_area is not None:
+            self.geometrical_area = geometrical_area
+        if reference_potential is not None:
+            try:
+                self.reference_potential = float(reference_potential)
+            except (TypeError, ValueError):
+                pass
+        if Ru is not None:
+            self.Ru = Ru
+        self._refresh_processed_data()
+
+    def _refresh_processed_data(self):
+        """
+        Recalculate processed_data after a processing parameter (area, reference potential,
+        Ru, ECSA) has changed. Without it the processed columns stay computed with the old
+        values (e.g. 'E_iR vs RHE [V]' is missing after Ru is set), so plots come out empty
+        and analyses use stale numbers. Experiments that were never processed are left alone.
+        """
+        if getattr(self, 'isProcessed', False) and hasattr(self, 'data_list'):
+            self.process_data()
 
 
     def get_plot_data(self, curves:list[int] = None, x = None, y = None):
@@ -424,8 +453,12 @@ class Experiment():
         for data in data_to_plot:
             ax.plot(data.iloc[:, 0], data.iloc[:, 1], color = color, **kwargs)
 
+    PROCESSING_PARAMETERS = ('geometrical_area', 'reference_potential', 'Ru', 'ecsa')
+
     def apply_parameter(self, name, value):
         setattr(self, name, value)
+        if name in self.PROCESSING_PARAMETERS:
+            self._refresh_processed_data()
 
     def __repr__(self):
         return f"Experiment(id={self.id}, tag='{self.tag}', cycle={self.cycle}, file='{self.file_name}')"

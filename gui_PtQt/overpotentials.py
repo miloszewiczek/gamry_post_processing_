@@ -220,10 +220,14 @@ class OverpotentialsWindow(QDialog):
     def reset(self):
 
         for widget, type_widget in self.densities:
-            self.chosen_current_densities_layout.removeWidget(widget)
-            self.chosen_current_densities_layout.removeWidget(type_widget)
-
             widget.deleteLater()
+            type_widget.deleteLater()
+
+        # Each density row lives in its own QHBoxLayout inside current_densities_layout
+        while self.current_densities_layout.count():
+            item = self.current_densities_layout.takeAt(0)
+            if item.layout() is not None:
+                item.layout().deleteLater()
 
         self.densities.clear()
 

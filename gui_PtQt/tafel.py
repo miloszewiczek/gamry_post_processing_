@@ -229,7 +229,12 @@ class TafelCoreWidget(QWidget):
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No
             )
             if reply == QMessageBox.Yes:
-                self.reject() # Bezpieczne zamknięcie okna QDialog bez akceptacji wyników
+                # This is a QWidget embedded in a QDialog: close the dialog, not the widget
+                window = self.window()
+                if isinstance(window, QDialog):
+                    window.reject()
+                else:
+                    self.close()
             else:
                 event.ignore()
 

@@ -305,8 +305,17 @@ class ExperimentManager():
         except:
             return
         
-        self.dict_of_experiments.pop(id, None)
-        print(len(self.dict_of_experiments))
+        experiment = self.dict_of_experiments.pop(id, None)
+        if experiment is None:
+            return
+
+        # The experiment must also leave its Sample, otherwise it still shows up in
+        # sample-level exports and analyses. An emptied Sample is removed as well.
+        for sample_name, sample in list(self.samples.items()):
+            if experiment in sample.experiments:
+                sample.experiments.remove(experiment)
+                if not sample.experiments:
+                    self.samples.pop(sample_name)
 
     def delete_experiment(self, exp_to_del):
         for id, exp in self.dict_of_experiments.items():
@@ -320,9 +329,13 @@ class ExperimentManager():
             self.delete_experiment_by_id(id)
     
     def delete_sample(self, sample:Sample):
-        for exp in sample:
+        # Iterate over a copy: delete_experiment_by_id removes items from sample.experiments
+        for exp in list(sample.experiments):
             self.delete_experiment_by_id(exp.id)
-        self.samples.pop(str(sample.sample_path))
+        # Already gone if it became empty above; remove it by identity, not by a rebuilt key
+        for sample_name, stored_sample in list(self.samples.items()):
+            if stored_sample is sample:
+                self.samples.pop(sample_name)
 
     
     def copy_experiment(self, exp_to_copy, new_id, sample_name = None):

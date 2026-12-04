@@ -16,7 +16,7 @@ from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelection
 
 from core import ExperimentLoader, ExperimentManager, Experiment
 from core.functions.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
-from core.functions.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog
+from core.functions.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
 from gui_PtQt.calculate_diameter import AreaDialogBox, AreaDialog
 from gui_PtQt.configuration.config import icon_path
 from core.experiments.sample import Sample
@@ -336,7 +336,11 @@ class ExperimentPanel(QWidget):
     # TRANSLATOR INDEKSÓW (SERCE ARCHITEKTURY)
     # =========================================================================
     def export_samples_to_origin(self):
-        from .test_origin import create_sheet, create_or_get_book
+        try:
+            from .test_origin import create_sheet, create_or_get_book
+        except ImportError:
+            show_origin_unavailable(self)
+            return
         _, sample_objects, _ = self._get_business_objects_from_selection()
         sample_objects:list[Sample]
 
@@ -380,15 +384,27 @@ class ExperimentPanel(QWidget):
 
     def save_both_to_hd5(self):
         from pandas import HDFStore
-        file_path, _ = QFileDialog.getSaveFileName(caption = 'Save analyses')
-        if file_path: 
-            exp_dict = self.get_exp_data_to_hd5()
-            analysis_dict = self.analysis_manager.get_analysis_to_hd5()
-            exp_dict.update(analysis_dict)
-            
-            with HDFStore('test.h5', mode = 'w') as store:
-                for key, data in exp_dict.items():
-                    store[key] = data
+
+        # Collect the data first: if no samples are selected, a message was already shown
+        exp_dict = self.get_exp_data_to_hd5()
+        if exp_dict is None:
+            return
+
+        file_path, _ = QFileDialog.getSaveFileName(self, 'Save to HDF5', '', 'HDF5 files (*.h5);;All files (*)')
+        if not file_path:
+            return
+
+        file_path = Path(file_path)
+        if file_path.suffix.lower() not in ('.h5', '.hdf5'):
+            file_path = file_path.with_suffix(file_path.suffix + '.h5')
+
+        exp_dict.update(self.analysis_manager.get_analysis_to_hd5())
+
+        with HDFStore(str(file_path), mode = 'w') as store:
+            for key, data in exp_dict.items():
+                store[key] = data
+
+        QMessageBox.information(self, 'Saved', f'Saved {len(exp_dict)} tables to:\n{file_path}')
 
     def save_all(self):
         sample_items = self.select_all_samples()
@@ -645,17 +661,21 @@ class ExperimentPanel(QWidget):
         elif node_type == "EXPERIMENT":
             for exp in objects:
                 self.manager.delete_experiment_by_id(exp.id)
-                
-                for r in range(self.model.rowCount()):
-                    parent_item = self.model.item(r)
-                    if parent_item:
-                        for child_row in range(parent_item.rowCount()):
-                            child_item = parent_item.child(child_row, 0)
-                            if child_item and child_item.data(Qt.UserRole) == exp:
-                                parent_item.removeRow(child_row)
-                                if parent_item.rowCount() == 0:
-                                    self.model.removeRow(r)
-                                return
+                self._remove_experiment_from_model(exp)
+
+    def _remove_experiment_from_model(self, exp: Experiment):
+        """Remove the tree row of one experiment (and its sample row, if it became empty)."""
+        for r in range(self.model.rowCount()):
+            parent_item = self.model.item(r)
+            if not parent_item:
+                continue
+            for child_row in range(parent_item.rowCount()):
+                child_item = parent_item.child(child_row, 0)
+                if child_item and child_item.data(Qt.UserRole) == exp:
+                    parent_item.removeRow(child_row)
+                    if parent_item.rowCount() == 0:
+                        self.model.removeRow(r)
+                    return
 
     def _delete_samples_logic(self, samples: list[Sample]):
         reply = QMessageBox.question(self, 'Deleting Folder', f'Delete all {len(samples)} selected samples?', QMessageBox.Yes | QMessageBox.No)
@@ -754,9 +774,9 @@ class ExperimentPanel(QWidget):
         if dialog.exec() == QDialog.Accepted:
             data = dialog.get_data()
             for exp in experiments_to_process:
-                exp.set_area(data['geometrical_area'])
-                exp.set_potential(data['reference_potential'])
-                exp.set_Ru(data['Ru'])
+                exp.set_processing_parameters(geometrical_area=data['geometrical_area'],
+                                              reference_potential=data['reference_potential'],
+                                              Ru=data['Ru'])
                 
                 for row in range(self.model.rowCount()):
                     parent = self.model.item(row)
@@ -920,8 +940,15 @@ class ExperimentPanel(QWidget):
             self.tree_view.collapseAll()
 
     def get_selected_experiments(self):
+        """Selected experiments; a selected sample contributes all of its experiments."""
         _, objects, _ = self._get_business_objects_from_selection()
-        return objects
+        experiments = []
+        for obj in objects:
+            if isinstance(obj, Sample):
+                experiments.extend(obj.experiments)
+            else:
+                experiments.append(obj)
+        return experiments
 
     def restore_pickle(self, pickle_obj_path):
         import pickle
@@ -937,6 +964,15 @@ class ExperimentPanel(QWidget):
         analyses = restored_data_dict['analyses']
         dict_of_experiments = restored_data_dict['dict_of_experiments']
         self.manager.restore_experiments(samples, dict_of_experiments)
+
+        # New files must get IDs that do not collide with the restored experiments,
+        # otherwise they would overwrite them in manager.dict_of_experiments
+        if dict_of_experiments:
+            next_free_id = max(int(exp_id) for exp_id in dict_of_experiments) + 1
+            self.loader.id_counter = max(self.loader.id_counter, next_free_id)
+
+        # The manager now holds only the restored samples, so the tree must show only them
+        self.model.removeRows(0, self.model.rowCount())
         for sample_obj in samples.values():
             self.refresh_sample_in_model(sample_obj)
         self.analysis_manager.restore_analyses(analyses)

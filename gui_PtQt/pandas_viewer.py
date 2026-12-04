@@ -2,7 +2,6 @@ from PyQt5.QtWidgets import QLabel, QTableView, QComboBox, QDialog, QVBoxLayout,
 from PyQt5.QtCore import QAbstractTableModel, Qt, QModelIndex
 from PyQt5.QtGui import QIcon
 import pandas as pd
-#from gui_PtQt.test_origin import create_sheet, create_or_get_book
 
 class PandasModel(QAbstractTableModel):
     def __init__(self, data: pd.DataFrame):
@@ -115,6 +114,14 @@ class AnalysisViewer(QDialog):
             self.view.setModel(self.model)
 
     def export_to_origin(self):
+        # Imported here: originpro exists only on Windows with Origin installed, and a
+        # module-level import would also be circular (core -> analysis_manager -> this file)
+        try:
+            from gui_PtQt.test_origin import create_sheet, create_or_get_book
+        except ImportError:
+            from core.functions.gui_functions import show_origin_unavailable
+            show_origin_unavailable(self)
+            return
         book = create_or_get_book(self.parent_name)
         create_sheet(self.flat_object_to_view, workbook = book, sheet_name = self.df_name)
 
