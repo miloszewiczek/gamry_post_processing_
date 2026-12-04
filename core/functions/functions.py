@@ -3,7 +3,6 @@ import pandas as pd
 import numpy as np
 from scipy.stats import linregress
 from matplotlib import pyplot as plt
-import xarray as xr
 import os
 import platform
 import subprocess
