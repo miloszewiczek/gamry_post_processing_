@@ -146,7 +146,7 @@ class ExperimentPanel(QWidget):
         self.action_copy.triggered.connect(self.copy_selected_items)
 
         self.action_select_samples = QAction(QIcon(":select-samples.png"), "Select all &Samples", self)
-        self.action_select_samples.setShortcut("Ctrl+Shift+S")
+        self.action_select_samples.setShortcut("Ctrl+Shift+A")
         self.action_select_samples.triggered.connect(self.select_all_samples)
 
         self.action_select_experiments = QAction(QIcon(":select-experiments.png"), "Select all &Experiments", self)

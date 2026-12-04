@@ -81,19 +81,22 @@ class ECSA(Voltammetry):
                 potential_column = 'E vs RHE [V]'
         else:
             data = self.data_list
+            potential_column = 'Vf'
+            current_column = 'Im'
 
         if index is not None:
             data = [data[i] for i in index]
 
         for curve in data:
 
-            potential_data = curve[potential_column]
-            current_data = curve[current_column]
-            max_potential = potential_data.idxmax()
-            
-            integral_scan_forward = np.trapezoid(abs(current_data.loc[:max_potential + 1]), potential_data.loc[:max_potential + 1])
-            integral_scan_backward = np.trapezoid(abs(current_data.loc[max_potential+1:]), potential_data.loc[max_potential+1:])   
-            integral_area = abs(integral_scan_forward - integral_scan_backward)   
+            potential_data = curve[potential_column].to_numpy()
+            current_data = curve[current_column].to_numpy()
+
+            # Area enclosed by the CV loop: signed integral of I dV along the whole scan
+            # (forward + backward). A constant background current cancels out, so only
+            # the capacitive part remains. Taking abs(I) here would instead return
+            # roughly 2x the background current, independent of the scan rate.
+            integral_area = abs(np.trapezoid(current_data, potential_data))
 
             potential_window = abs(self.meta_data['VLIMIT1'] - self.meta_data['VLIMIT2'])
             capacitance_times_scanrate = integral_area/(potential_window)

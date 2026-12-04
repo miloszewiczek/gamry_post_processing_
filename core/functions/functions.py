@@ -51,7 +51,7 @@ def calculate_ECSA_from_slope(ECSA_experiments: list[ECSA], potential:float, ind
     
     # Regresje liniowe
     res_line = linregress(df_data['Scanrate [V/s]'], df_data['Difference [A]'])
-    res_line_integrate = linregress(df_data['Scanrate [V/s]'], df_data['Difference [A]'])
+    res_line_integrate = linregress(df_data['Scanrate [V/s]'], df_data['Integral [A]'])
     
     df_data['Line fit [A]'] = df_data['Scanrate [V/s]'] * res_line.slope + res_line.intercept
     df_data['Integrate fit [A]'] = df_data['Scanrate [V/s]'] * res_line_integrate.slope + res_line_integrate.intercept

@@ -6,6 +6,8 @@ from core.experiments import *
 from PyQt5.Qt import QApplication, QMainWindow, QWidget, QHBoxLayout, QSplitter
 from PyQt5.QtCore import Qt, QCoreApplication
 from sys import argv
+import sys
+import traceback
 from gui_PtQt.configuration.config import defaults
 from core import AnalysisWindow
 from PyQt5.QtWidgets import QAction, QMenu, QMenuBar
@@ -126,7 +128,36 @@ class MainWindow(QMainWindow):
             elif group == "experiment":
                 self.left_toolbar.addActions(act_list)
 
+def handle_uncaught_exception(exc_type, exc_value, exc_traceback):
+    """
+    Show unhandled errors in a dialog instead of letting PyQt5 terminate the whole
+    application (PyQt5 calls qFatal() on exceptions raised inside slots when no
+    custom sys.excepthook is installed, which would lose all unsaved work).
+    """
+    if issubclass(exc_type, KeyboardInterrupt):
+        sys.__excepthook__(exc_type, exc_value, exc_traceback)
+        return
+
+    details = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
+    print(details, file=sys.stderr)
+
+    try:
+        from PyQt5.QtWidgets import QMessageBox
+        box = QMessageBox(QApplication.activeWindow())
+        box.setIcon(QMessageBox.Critical)
+        box.setWindowTitle("Błąd")
+        box.setText(f"Wystąpił nieoczekiwany błąd:\n{exc_type.__name__}: {exc_value}\n\n"
+                    "Aplikacja działa dalej, ale ostatnia operacja mogła się nie wykonać.")
+        box.setDetailedText(details)
+        box.exec_()
+    except Exception:
+        # Never let the error handler itself crash the application
+        pass
+
+
 if __name__ == '__main__':
+
+    sys.excepthook = handle_uncaught_exception
 
     QCoreApplication.setOrganizationName("MyChemistryLab")
     QCoreApplication.setApplicationName("ElectrodeAnalyzer")
