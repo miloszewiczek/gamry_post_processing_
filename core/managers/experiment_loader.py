@@ -157,11 +157,34 @@ class ExperimentLoader():
             cycle=experiment_keys[1] if experiment_keys else None
         )
 
+        # Only recorded, the data are not changed: see find_setpoints_vs_eoc
+        experiment.setpoints_vs_eoc = self.find_setpoints_vs_eoc(lines)
+
         if manager is not None:
             manager.update(experiment)
 
         return experiment
-                    
+
+    @staticmethod
+    def find_setpoints_vs_eoc(lines: list[str]) -> list[str]:
+        """
+        Names of potential setpoints defined vs the open circuit potential in a Gamry header.
+
+        A header line of a potential setpoint looks like
+            VLIMIT1<TAB>POTEN<TAB>2.00000E-001<TAB>F<TAB>A Potential (V)
+        where the 4th field is F (vs reference electrode) or T (vs Eoc). The measured Vf column
+        is always vs the reference electrode; only the setpoint values read from the header
+        (scan limits, VSTEP, VDC) would then be relative to Eoc.
+        """
+        setpoints = []
+        for line in lines:
+            parts = line.rstrip('\r\n').split('\t')
+            if parts[0].endswith('TABLE') or (len(parts) > 1 and parts[1] == 'TABLE'):
+                break   # end of the header, data tables follow
+            if len(parts) >= 4 and parts[1] == 'POTEN' and parts[3].strip() == 'T':
+                setpoints.append(parts[0])
+        return setpoints
+
     def get_experiment_class(self, experiment_identifier, experiment_tag):
         """Helper function to retrieve and in other case 
         add a new Experiment subclass to class fac"""

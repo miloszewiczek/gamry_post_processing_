@@ -877,6 +877,7 @@ class ExperimentPanel(QWidget):
         sequence_files = []
         skipped = []          # (file name, reason) of files that could not be loaded
         touched_samples = []  # samples to redraw once, instead of after every single file
+        vs_eoc_files = []     # (file name, setpoint names) with setpoints defined vs Eoc
 
         for file in files:
             if 'GSequence' in file.suffix:
@@ -895,6 +896,10 @@ class ExperimentPanel(QWidget):
             if not any(sample is s for s in touched_samples):
                 touched_samples.append(sample)
 
+            vs_eoc = getattr(experiment, 'setpoints_vs_eoc', [])
+            if vs_eoc:
+                vs_eoc_files.append((file.name, vs_eoc))
+
         for sample in touched_samples:
             self.refresh_sample_in_model(sample)
 
@@ -905,6 +910,22 @@ class ExperimentPanel(QWidget):
                 lines.append(f'… and {len(skipped) - max_listed} more')
             QMessageBox.warning(self, 'Some files were not loaded',
                                 f'{len(skipped)} file(s) could not be loaded:\n\n' + '\n'.join(lines))
+
+        if vs_eoc_files and show_report:
+            max_listed = 20
+            lines = [f'• {name}: {", ".join(setpoints)}' for name, setpoints in vs_eoc_files[:max_listed]]
+            if len(vs_eoc_files) > max_listed:
+                lines.append(f'… and {len(vs_eoc_files) - max_listed} more')
+            QMessageBox.warning(
+                self, 'Setpoints defined vs Eoc',
+                f'{len(vs_eoc_files)} file(s) have potential setpoints defined vs the open circuit '
+                f'potential (flag T in the header):\n\n' + '\n'.join(lines) + '\n\n'
+                'The measured potential (Vf) is vs the reference electrode and is used unchanged. '
+                'However, values taken from these header setpoints are relative to Eoc, not to the '
+                'reference electrode: the CV scan limits (potential range check and default '
+                'potential in the CDL window), the step potential of chronoamperometry '
+                '(Chronopoints potential and table labels) and the DC potential of EIS (table labels). '
+                'No correction is applied.')
 
         return sequence_files
 
