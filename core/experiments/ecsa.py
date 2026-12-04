@@ -7,28 +7,29 @@ class ECSA(Voltammetry):
         super().__init__(file_path, date_time, id, tag, cycle)
 
     def calculate_difference_at_potential(self, potential, index = None) -> float:
-        '''A method to calculate the difference of current at a specific potential. The potential must lie
-        between the potential limits from the experiment. This function needs to be combined with linear_regression
-        method to calculate the double-layer capacitance.
-        
+        '''Current difference Ia - Ic at a given potential: Ia is taken on the anodic branch (potential
+        increasing), Ic on the cathodic branch (potential decreasing), each at the point closest to
+        the given potential. For a pure double-layer charging current Ia - Ic = 2 * Cdl * v, so the
+        slope of (Ia - Ic) vs scan rate equals 2 * Cdl.
+
         Args:
         self (Voltammetry): meta_data such as potential limits and i-E data
         potential: the potential in V, used to calculate the current difference
-        
+        index: curve (cycle) indexes to use; None means all curves
+
         Returns:
-        average_difference: an average of all measurements within an experiment'''
+        average_difference: mean of Ia - Ic over the used curves, in A'''
 
         current_diff_list  = []
 
-        #CHECKS WHETHER THE POTENTIAL LIES WITHIN THE EXPERIMENTAL LIMITS, ADJUSTED BY 
-        #REFERENCE POTENTIAL OFFSET
+        #CHECKS WHETHER THE POTENTIAL LIES WITHIN THE EXPERIMENTAL LIMITS, ADJUSTED BY
+        #REFERENCE POTENTIAL OFFSET (works for both orders of VLIMIT1 and VLIMIT2)
         adjusted_limit1 = self.meta_data['VLIMIT1'] + self.reference_potential
         adjusted_limit2 = self.meta_data['VLIMIT2'] + self.reference_potential
 
-        if adjusted_limit1 > adjusted_limit2:
-            if (potential > adjusted_limit1) or (potential < adjusted_limit2):
-                print('Potential out of range')
-                return
+        if not (min(adjusted_limit1, adjusted_limit2) <= potential <= max(adjusted_limit1, adjusted_limit2)):
+            print('Potential out of range')
+            return
         
         if self.isProcessed:
             
@@ -50,24 +51,55 @@ class ECSA(Voltammetry):
             data = [data[i] for i in index]
 
         for curve in data:
-            distances = (curve[potential_column] - potential).abs()
-            minimal_distance_index = distances.argsort()[:2]
-            current_values = curve.iloc[minimal_distance_index][current_column]
-            result = abs(current_values.iloc[0] - current_values.iloc[1])
-            
+            potentials = curve[potential_column].to_numpy()
+            currents = curve[current_column].to_numpy()
+
+            anodic, cathodic = self._split_branches(potentials)
+            if len(anodic) == 0 or len(cathodic) == 0:
+                print('Curve does not contain both an anodic and a cathodic branch')
+                continue
+
+            i_anodic = anodic[np.argmin(np.abs(potentials[anodic] - potential))]
+            i_cathodic = cathodic[np.argmin(np.abs(potentials[cathodic] - potential))]
+            result = currents[i_anodic] - currents[i_cathodic]   # Ia - Ic
+
             current_diff_list.append(result)
 
+        if not current_diff_list:
+            return
         return np.mean(current_diff_list)
+
+    @staticmethod
+    def _split_branches(potentials: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        '''Indexes of the anodic (potential increasing) and cathodic (potential decreasing) parts of
+        one CV cycle, split at its upper and lower vertex. Works whether the scan starts at a
+        vertex or in the middle of the window.'''
+
+        n = len(potentials)
+        i_max = int(np.argmax(potentials))
+        i_min = int(np.argmin(potentials))
+
+        if i_min < i_max:
+            # ... down to the lower vertex, up to the upper vertex, down again
+            anodic = np.arange(i_min, i_max + 1)
+            cathodic = np.concatenate([np.arange(0, i_min + 1), np.arange(i_max, n)])
+        else:
+            # ... up to the upper vertex, down to the lower vertex, up again
+            cathodic = np.arange(i_max, i_min + 1)
+            anodic = np.concatenate([np.arange(0, i_max + 1), np.arange(i_min, n)])
+        return anodic, cathodic
     
     def calculate_CDL_integral(self, index = None):
-        '''A method to calculate the double-layer capacitance using the integral method:
-        C_DL = integral(idv)/(2 * scanrate * potential window)
-        
+        '''Integral method: area of the CV loop divided by the potential window,
+        (closed integral of I dV) / dE = 2 * Cdl * v.
+        It has the same meaning as Ia - Ic, so Cdl = slope / 2 of this value vs scan rate.
+
         Args:
         self (Experiment): Header and numerical data, including scan limits and i-E data
-        
+        index: curve (cycle) indexes to use; None means all curves
+
         Returns:
-        average_capacitance: average value of all curves in the experiment, in Farads
+        mean over the used curves of loop area / potential window, in A
         '''
 
         capacitance_list = []

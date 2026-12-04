@@ -58,7 +58,14 @@ def calculate_ECSA_from_slope(ECSA_experiments: list[ECSA], potential:float, ind
     df_data.columns.name = 'Parameter'
 
 
-    fitting_df = pd.DataFrame([[res_line.slope, res_line.intercept, res_line.rvalue**2]], columns = ['Slope', 'Intercept', 'R^2'])
+    # 'Difference [A]' is Ia - Ic and 'Integral [A]' is loop area / dE; both equal 2 * Cdl * v,
+    # so Cdl is half of the slope. 'Slope' is kept unchanged for compatibility.
+    fitting_df = pd.DataFrame([[res_line.slope, res_line.intercept, res_line.rvalue**2,
+                                res_line.slope / 2,
+                                res_line_integrate.slope / 2, res_line_integrate.rvalue**2]],
+                              columns = ['Slope', 'Intercept', 'R^2',
+                                         'Cdl [F]',
+                                         'Cdl integral [F]', 'R^2 integral'])
     fitting_df.reset_index(drop = True, inplace= True)
     results["df_fitting"] = fitting_df
     results["df_data"] = df_data

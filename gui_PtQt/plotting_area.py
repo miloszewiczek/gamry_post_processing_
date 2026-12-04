@@ -454,6 +454,7 @@ class DoubleLayerCanvas(FigureCanvas):
         fitting_data_df = data['df_fitting']
         slope = fitting_data_df['Slope'].iloc[0]
         r_square = fitting_data_df['R^2'].iloc[0]
+        cdl = fitting_data_df['Cdl [F]'].iloc[0] if 'Cdl [F]' in fitting_data_df else slope / 2
 
         # 1. Rysujemy punkty pomiarowe (Scanrate vs Difference)
         self.ax_cdl.plot(
@@ -467,12 +468,12 @@ class DoubleLayerCanvas(FigureCanvas):
             df['Scanrate [V/s]'], 
             df['Line fit [A]'], 
             '--', 
-            label=f'{sample}\nSlope: {slope:.2e}, r$^2$ = {r_square:.2f}',
+            label=f'{sample}\nSlope: {slope:.2e}, C$_{{dl}}$ = {cdl:.2e} F, r$^2$ = {r_square:.2f}',
             **kwargs
         )
 
         self.ax_cdl.set_xlabel("Scan rate [V/s]")
-        self.ax_cdl.set_ylabel("Current Difference $\Delta I$ [A]")
+        self.ax_cdl.set_ylabel(r"$\Delta I = I_a - I_c$ [A]")
         self.ax_cdl.legend()
         
         self.fig.tight_layout()
