@@ -4,6 +4,7 @@ core/__pycache__/
 *.pyc
 *.pyo
 venv/
+.pytest_cache/
 .env
 Fugue_icons/*
 gui_PtQt/resources/gamry_music/*

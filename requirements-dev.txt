@@ -1,0 +1,2 @@
+# Tools needed only for development (running the tests), on top of the application's own packages
+pytest>=8
