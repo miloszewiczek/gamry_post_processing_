@@ -48,10 +48,11 @@ class ChronopointsCoreWidget(TafelCoreWidget):
     def create_analysis(self):
         from core.experiments.analysis import ChronopointAnalysis
 
-        if len(self.data[0]) == 3:
-            columns =  ['T [s]', 'E_iR vs RHE [V]', 'J_GEO [A/cm2]']
-        elif len(self.data[0]) == 2:
-            columns =  ['T [s]', 'J_GEO [A/cm2]']
+        if not self.data:
+            return
+
+        # Matches ChronopointCanvas.get_data(); E_iR is NaN for experiments without Ru
+        columns = ['T [s]', 'E vs RHE [V]', 'E_iR vs RHE [V]', 'J_GEO [A/cm2]']
 
         data_to_add = self.make_row_multiindex(self.data, columns = columns) 
         data = {'Chronopoints': data_to_add}
@@ -88,13 +89,15 @@ class ChronopointsAnalysisWindow(QDialog):
 
     def _bootstrap_data(self, selected_indices):
         """Wstępne ładowanie i procesowanie danych na bazie zaznaczonych indeksów."""
+        # This window analyses chronoamperometry (it used to prepare LSV experiments by mistake,
+        # so unprocessed chronoamperometry files could not be shown)
         for sample, experiments in selected_indices.items():
-            for LSV_experiment in experiments:
-                if isinstance(LSV_experiment, LinearVoltammetry):
-                    if not hasattr(LSV_experiment, "data_list"):
-                        LSV_experiment.load_all()
-                    if not hasattr(LSV_experiment, 'processed_data'):
-                        LSV_experiment.process_data()
+            for experiment in experiments:
+                if isinstance(experiment, Chronoamperometry):
+                    if not hasattr(experiment, "data_list"):
+                        experiment.load_all()
+                    if not hasattr(experiment, 'processed_data'):
+                        experiment.process_data()
 
     def build_ui(self):
 

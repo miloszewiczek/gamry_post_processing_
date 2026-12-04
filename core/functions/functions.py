@@ -225,18 +225,22 @@ def convert_to_overpotential_scale(array, potential):
 
 
 def calc_first(point, array, n = 1) -> int | list[int]:
-    
+
+    # A current (density) of exactly 0 has no defined "reached" side
+    if point == 0 or len(array) == 0:
+        return np.nan
+
     if point < 0:
         mask = array <= point
-    elif point > 0:
+    else:
         mask = array >= point
 
-    array_to_evaluate = array[mask]    
-    
-    if array.iloc[-1] < array.iloc[0]:
-        condition = 0
-    elif array.iloc[-1] > array.iloc[0]:
+    array_to_evaluate = array[mask]
+
+    if array.iloc[-1] > array.iloc[0]:
         condition = -1
+    else:
+        condition = 0
     try:
         result = array_to_evaluate.index[condition]
     except:

@@ -853,13 +853,17 @@ class ExperimentPanel(QWidget):
 
     def load_folder(self): 
         files, ok = CustomMultiFolderDialog.get_folders(self)
-        if files and ok:
-            sequence_files = self.load_data(files)
-            if sequence_files:
-                for gsequence in sequence_files:
-                    self.manager.set_sequence(sequence_path = gsequence,
-                                              sample_name = str(gsequence.parent))
-                    
+        if not ok:
+            return
+        if not files:
+            QMessageBox.information(self, 'No files found',
+                                    'No .DTA or .GSequence files were found in the chosen folder(s).')
+            return
+        sequence_files = self.load_data(files)
+        for gsequence in sequence_files:
+            self.manager.set_sequence(sequence_path = gsequence,
+                                      sample_name = str(gsequence.parent))
+
     def load_files(self):
         files = load_files(self)
         if files: 
@@ -869,19 +873,38 @@ class ExperimentPanel(QWidget):
                     self.manager.set_sequence(sequence_path = gsequence,
                                               sample_name = str(gsequence.parent))
 
-    def load_data(self, files:list[Path]):
+    def load_data(self, files:list[Path], show_report: bool = True):
         sequence_files = []
+        skipped = []          # (file name, reason) of files that could not be loaded
+        touched_samples = []  # samples to redraw once, instead of after every single file
+
         for file in files:
             if 'GSequence' in file.suffix:
                 sequence_files.append(file)
                 continue
             try:
                 experiment = self.loader.create_experiment(str(file))
-                if experiment is not None:
-                    sample = self.manager.add_experiment(experiment, sample_name=str(file.parent))
-                self.refresh_sample_in_model(sample)
             except Exception as e:
+                skipped.append((file.name, f'{type(e).__name__}: {e}'))
                 continue
+            if experiment is None:
+                skipped.append((file.name, 'empty file'))
+                continue
+
+            sample = self.manager.add_experiment(experiment, sample_name=str(file.parent))
+            if not any(sample is s for s in touched_samples):
+                touched_samples.append(sample)
+
+        for sample in touched_samples:
+            self.refresh_sample_in_model(sample)
+
+        if skipped and show_report:
+            max_listed = 20
+            lines = [f'• {name} ({reason})' for name, reason in skipped[:max_listed]]
+            if len(skipped) > max_listed:
+                lines.append(f'… and {len(skipped) - max_listed} more')
+            QMessageBox.warning(self, 'Some files were not loaded',
+                                f'{len(skipped)} file(s) could not be loaded:\n\n' + '\n'.join(lines))
 
         return sequence_files
 

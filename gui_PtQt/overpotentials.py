@@ -157,10 +157,14 @@ class OverpotentialsWindow(QDialog):
                     # Liczymy zbliżone wartości dla zadanych prądów
                     val = calc_closest_value(point_to_calc, y, x, 'first')
 
-                    x_ecsa, y_ecsa = exp.get_ecsa_xy_data(0)
-                    if y_ecsa is not None:
-                        ecsa_val = calc_closest_value(ecsa_to_calc, y_ecsa, x_ecsa, 'first')
-                        val.extend(ecsa_val)
+                    # ECSA columns are always present; an experiment without ECSA gets NaN there,
+                    # otherwise rows would have different lengths and building the table fails
+                    if ecsa_to_calc:
+                        x_ecsa, y_ecsa = exp.get_ecsa_xy_data(0)
+                        if y_ecsa is not None:
+                            val.extend(calc_closest_value(ecsa_to_calc, y_ecsa, x_ecsa, 'first'))
+                        else:
+                            val.extend([float('nan')] * len(ecsa_to_calc))
                     all_rows_data.append(val)
 
                     index_tuple = (sample.user_tag, sample.sample_name, f"Cycle {cycle_num}", exp.file_name)

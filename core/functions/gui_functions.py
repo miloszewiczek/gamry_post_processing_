@@ -188,9 +188,14 @@ class CustomMultiFolderDialog(QFileDialog):
         dialog.setWindowTitle(title)
         
         result = dialog.exec_()
-        
-        folder_paths = dialog.get_chosen_folders()
         is_ok = result == QFileDialog.Accepted
+
+        # Accepted without pressing "Add": use the folder(s) highlighted in the dialog,
+        # instead of silently loading nothing
+        if is_ok and dialog.folder_list.count() == 0:
+            dialog.add_current_folder()
+
+        folder_paths = dialog.get_chosen_folders()
         return folder_paths, is_ok
 
 def get_save_filename(parent = None, caption = 'Save file', directory = "", filter = "All files (*)") -> Path:

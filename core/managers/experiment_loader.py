@@ -4,7 +4,6 @@ from datetime import datetime
 import re
 from itertools import chain
 from glob import glob
-from tkinter.filedialog import askopenfilenames, askdirectory
 from random import sample
 
 class ExperimentLoader():
@@ -82,34 +81,6 @@ class ExperimentLoader():
     def get_counter(self):
         return self.id_counter
 
-    def choose_files(self):
-        """
-        A function to choose files from a folder based on tkinter askopenfilenames.
-        
-        Args:
-            self (ExperimentLoader)
-        
-        Returns:
-            list_of_experiments (list) - a list of Experiment objects. The list is also set as the attribute of the same name for the loader"""
-        files = askopenfilenames(filetypes=[('Gamry Experiment Files', '*.DTA')])
-        return self.populate_list_of_experiments(files)
-    
-    def choose_folder(self):
-        """
-        A function to choose files from a folder based on tkinter askopenfilenames.
-        
-        Args:
-            self (ExperimentLoader)
-        
-        Returns:
-            list_of_experiments (list) - a list of Experiment objects. The list is also set as the attribute of the same name for the loader"""
-        
-        from core.functions.gui_functions import load_folder 
-        files = load_folder
-
-        return self.populate_list_of_experiments(files)
-
-        
     def create_experiment(self, file_path, manager=None) -> Experiment:
         '''Factory function to create the experiment and store it in a manager.'''
 

@@ -56,8 +56,8 @@ class AnalysisManager():
             deleted_analysis (BaseAnalysis): Deleted analysis. 
         """
 
-        deleted_analysis = self._analyses.pop(analysis_obj)
-        return deleted_analysis
+        self._analyses.remove(analysis_obj)
+        return analysis_obj
     
     def get_analysis_by_name(self, analysis_name:str) -> BaseAnalysis | None:
         """
@@ -70,7 +70,7 @@ class AnalysisManager():
             analysis (BaseAnalysis): Analyis of the correct name.
         """
         
-        for analysis in self.analyses:
+        for analysis in self._analyses:
             if getattr(analysis, 'name') == analysis_name:
                 return analysis
         else:
@@ -104,10 +104,10 @@ class AnalysisManager():
             return    
     
     def __iter__(self):
-        return iter(self.analyses)
+        return iter(self._analyses)
     
     def __repr__(self):
-        return f'AnalysisManager. Current analyses amount: {len(self.analyses)}'
+        return f'AnalysisManager. Current analyses amount: {len(self._analyses)}'
 
 
     def get_analysis_to_hd5(self):

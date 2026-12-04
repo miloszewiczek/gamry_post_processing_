@@ -1,6 +1,5 @@
 from core.experiments import *
-import tabulate
-import re
+from tabulate import tabulate
 from typing import Literal
 from copy import deepcopy
 from core.experiments.sample import Sample
@@ -9,7 +8,8 @@ class ExperimentManager():
     def __init__(self, initial_experiments: dict = None):
             self.samples: dict[str, Sample] = {}
             self.dict_of_experiments: dict[int, Experiment] = {}
-            
+            self.filtered: list[Experiment] = []
+
             if initial_experiments:
                 for exp in initial_experiments.values():
                     # Tutaj decydujesz o domyślnym grupowaniu
@@ -39,10 +39,14 @@ class ExperimentManager():
             experiments = self.dict_of_experiments.values()
 
         if cycle is not None:
+            # A single cycle or a list of cycles (the list form used to return None)
             try:
-                cycle = int(cycle)
-            except TypeError:
-                return
+                if isinstance(cycle, (list, tuple, set)):
+                    cycle = [int(c) for c in cycle]
+                else:
+                    cycle = int(cycle)
+            except (TypeError, ValueError):
+                return []
 
         def name_matches(exp):
             if name is None:
@@ -85,6 +89,9 @@ class ExperimentManager():
 
             if active_filters:
                 self.filtered = [exp for exp in experiments if any(f(exp) for f in active_filters)] #THE LAST LOGIC APPLIES THE FUNCTIONS ON THE exp AND CHECKS IF ANY ARE TRUE
+            else:
+                # No filter given: everything matches (previously returned a stale result)
+                self.filtered = list(experiments)
         return self.filtered
 
     def filter_samples(self, samples:list[Sample] = None,
@@ -221,7 +228,7 @@ class ExperimentManager():
         id = [int(id) for id in id]
         filtered_list = []
 
-        for experiment in self.dict_of_experiments:
+        for experiment in self.dict_of_experiments.values():
             if experiment.id in id:
                 filtered_list.append(experiment)
 
@@ -318,9 +325,10 @@ class ExperimentManager():
                     self.samples.pop(sample_name)
 
     def delete_experiment(self, exp_to_del):
-        for id, exp in self.dict_of_experiments.items():
-            if exp == exp_to_del:
-                self.dict_of_experiments.pop(id)
+        # Collect first: popping from a dict while iterating over it raises RuntimeError
+        ids_to_delete = [id for id, exp in self.dict_of_experiments.items() if exp == exp_to_del]
+        for id in ids_to_delete:
+            self.delete_experiment_by_id(id)
 
 
     def delete_by_path(self, path):
@@ -356,22 +364,14 @@ class ExperimentManager():
     def combine_experiment(self, experiment_list):
             return pd.concat(experiment_list, axis=1)
     
-    def change_class(self, experiment:Experiment, new_class:Experiment):
-        try:
-            new_exp = new_class(experiment.file_path,
-                                experiment.date_time,
-                                experiment.id,
-                                'test',
-                                experiment.cycle
-            )
-        except:
-            print("Can't do")
-
     def list_items(self, experiment_collectible = None):
         """Function to print all experiments in the form of a table 
         from a collectible of experiments
         - `experiment_collectible: list or dict of Experiment objects
         """
+
+        if experiment_collectible is None:
+            experiment_collectible = self.dict_of_experiments.values()
 
         x = []
         head = ['id', 'file name', 'tag', 'object type', 'No of Curves']
@@ -389,51 +389,6 @@ class ExperimentManager():
 
         print(tabulate(x, headers=head))
    
-    def print_chronology(self, option = 'tag'):
-        '''Function that lists the experiments in chronological order'''
-    
-        def count_cycle(self, file_path:str):
-            """Helper function for for print_chronology.
-            Returns the cycle based on file_path
-            
-            - `file_path`: filepath of an experiment object
-            """
-
-            matches = re.findall(r'_(#\d+)', file_path)
-            matches = [int(m.strip('#')) for m in matches]
-            return matches if matches else [0]
-
-
-        experiment_list = self.filtered
-        counter = 0
-        if option == 'files':
-
-            flattened_experiment_list = experiment_list
-            flattened_experiment_list.sort(key=lambda x: x.date_time)
-
-            for experiment in flattened_experiment_list:
-                cycles = count_cycle(experiment.file_path)
-
-                if cycles[0] > counter:
-                    counter = cycles [0]
-                    # print(messages.manager_messages['chronology'][0].format(cycle_number = counter))
-
-
-                if len(cycles) > 1 and cycles[1] == 1:
-                    experiment_name = type(experiment).__name__ 
-                    # print(messages.manager_messages['chronology'][1].format(experiment_name = experiment_name))
-
-                print(experiment.file_path)
-        else:
-  
-            first_experiment_list = experiment_list
-            first_experiment_list.sort(key=lambda x: x.date_time)
-            total_duration = first_experiment_list[-1].date_time - first_experiment_list[0].date_time
-
-            for experiment in first_experiment_list:
-                print(f'{experiment.tag}')
-            # print(messages.manager_messages['chronology'][2].format(total_duration = total_duration))
-
     def batch_process_selected_experiments(
         self,
         experiment_collecible = None,

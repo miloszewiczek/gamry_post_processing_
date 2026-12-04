@@ -183,35 +183,7 @@ class Experiment():
         multiindex_df = pd.concat(dfs, axis=1)
         return multiindex_df
 
-    def get_tree_structure(self) -> dict:
-        """Return a nested dictionary representing the file → [curve or potential] → custom_parameters tree.defaultdict()   Supports both 2- and 3-level MultiIndex DataFrames."""
-    
-        if not hasattr(self, "processed_data"):
-            raise ValueError("Run process_data() first.")
-
-        df = self.processed_data
-        tree = defaultdict(lambda: defaultdict(list))
-
-        if isinstance(df.columns, pd.MultiIndex):
-            for col_tuple in df.columns:
-                if len(col_tuple) == 3:
-                    path, middle, param = col_tuple
-                    tree[path][middle].append(param)
-                elif len(col_tuple) == 2:
-                    path, param = col_tuple
-                    tree[path]["[no group]"].append(param)  # placeholder label
-                else:
-                    raise ValueError(f"Unsupported column depth: {len(col_tuple)}")
-        else:
-            # fallback: single-level column (not MultiIndex)
-            tree[self.file_path]["[flat]"] = list(df.columns)
-
-        return dict(tree)
-    
-    def perform_postprocessing(self):
-        return 'Base class has no postprocessing defined'
-
-    def get_data(self, index:int|None|list[int] = None, data_type: str = Literal['data_list', 'processed_data']) -> list[pd.DataFrame]:
+    def get_data(self, index:int|None|list[int] = None, data_type: Literal['data_list', 'processed_data'] = 'processed_data') -> list[pd.DataFrame]:
         #Need to add functionality to get either self.data_list or processed_list or even something different
         #None is a string, because the treeview stores values as strings!
 

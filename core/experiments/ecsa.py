@@ -109,9 +109,3 @@ class ECSA(Voltammetry):
         self.processed_data  = super().process_data()
         return self.processed_data
     
-    def get_parameter_dict(self):
-
-        results_dict = {'id': self.id, 'integral': self.integral, 'diff': (self.diff)}
-        #return {'Difference(s)': self.diff, 'Integral': self.integral}
-        return results_dict
-    

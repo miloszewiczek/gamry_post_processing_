@@ -604,8 +604,8 @@ class ChronopointCanvas(FigureCanvas):
         self.callback = storage
         self.toolbar = NavigationToolbar(self)
 
-
-        super().__init__(self.fig)
+        # (A second super().__init__ call used to be here; it re-created the canvas and
+        # left the toolbar pointing to a deleted widget, so the window showed no toolbar.)
         self.selected_point = None
         self.fig.canvas.mpl_connect('button_release_event', self.on_click)
     
@@ -620,6 +620,9 @@ class ChronopointCanvas(FigureCanvas):
 
         self.current_x = x
         self.current_y = y
+        # Forget the point picked on the previous experiment
+        self.selected_potential = None
+        self.selected_potential_iR = None
         self.draw_idle()
 
     def on_click(self, event):
@@ -635,8 +638,13 @@ class ChronopointCanvas(FigureCanvas):
         self.selected_point, = self.ax.plot([self.selected_x], [self.selected_y], 'ro', markersize = 8)
         self.ax.set_title(f'Time: {self.selected_x}   Current density: {round(self.selected_y*1000, 2)} [mA/cm²]')
 
+        # Always computed for the current experiment, so nothing is carried over from the
+        # previous one; the iR-corrected value exists only when Ru is set
+        self.selected_potential = self.potential
         if self.Ru != 0:
-            self.selected_potential = self.potential - self.Ru*self.selected_y*self.geometrical_area
+            self.selected_potential_iR = self.potential - self.Ru*self.selected_y*self.geometrical_area
+        else:
+            self.selected_potential_iR = float('nan')
 
 
         if self.callback:
@@ -664,10 +672,8 @@ class ChronopointCanvas(FigureCanvas):
             return False
 
     def get_data(self):
-        if hasattr(self, 'selected_potential'):
-            return self.selected_x, self.selected_potential, self.selected_y,
-        else:            
-            return self.selected_x, self.selected_y,
+        """Always (T, E vs RHE, E_iR vs RHE or NaN, J_GEO), so rows of different experiments line up."""
+        return self.selected_x, self.selected_potential, self.selected_potential_iR, self.selected_y
 
 
 
