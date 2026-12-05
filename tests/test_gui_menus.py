@@ -1,0 +1,77 @@
+"""GUI stage 2: Polish menus, one toolbar, every former function still reachable."""
+from PyQt5.QtWidgets import QAction, QToolBar, QToolButton
+
+from conftest import input_files
+
+
+# Every action the panel had before stage 2 (plus the new "Średnia krzywa…" entry)
+ALL_ACTIONS = ['action_load_files', 'action_load_folder', 'action_load_pickle', 'action_save_pickle',
+               'action_delete', 'action_copy', 'action_set_tag', 'action_select_samples',
+               'action_select_experiments', 'action_expand_all', 'action_open_area_dialog',
+               'action_set_ecsa', 'action_double_layer', 'action_overpotentials', 'action_tafel',
+               'action_chronopoints', 'action_mean', 'action_mini_origin', 'action_deareis',
+               'action_save_all', 'action_save_excel_summary', 'action_export_to_hd5',
+               'action_export_samples_to_origin']
+
+
+def menu_titles(window):
+    return [a.text() for a in window.menuBar().actions()]
+
+
+def test_menus_in_polish(main_window):
+    assert menu_titles(main_window) == ['&Plik', '&Edycja', 'P&arametry', 'A&nalizy', 'E&ksport']
+
+
+def test_every_action_is_in_exactly_one_menu(main_window):
+    panel = main_window.experiment_panel
+    in_menus = [a for menu in main_window.menus.values() for a in menu.actions() if not a.isSeparator()]
+    for name in ALL_ACTIONS:
+        action = getattr(panel, name)
+        assert in_menus.count(action) == 1, name
+    assert len(in_menus) == len(ALL_ACTIONS)
+
+
+def test_one_toolbar_with_text_and_menu_buttons(main_window):
+    toolbars = main_window.findChildren(QToolBar)
+    assert len(toolbars) == 1
+    buttons = {b.text(): b for b in toolbars[0].findChildren(QToolButton) if b.menu()}
+    assert set(buttons) == {'Analizy', 'Eksport'}
+    assert buttons['Analizy'].menu() is main_window.menus['A&nalizy']
+    texts = [a.iconText() for a in toolbars[0].actions() if not a.isSeparator() and a.iconText()]
+    assert {'Wczytaj', 'Folder', 'Parametry', 'ECSA', 'Mini Origin'} <= set(texts)
+
+
+def test_every_action_has_a_tooltip_or_is_self_explaining(main_window):
+    panel = main_window.experiment_panel
+    for name in ['action_load_files', 'action_open_area_dialog', 'action_set_ecsa', 'action_double_layer',
+                 'action_mini_origin', 'action_save_excel_summary']:
+        action: QAction = getattr(panel, name)
+        assert action.toolTip() and action.toolTip() != action.text().replace('&', ''), name
+
+
+def test_mean_menu_entry_opens_mean_calculator(main_window, monkeypatch):
+    import gui.mean_calculator
+    opened = []
+    monkeypatch.setattr(gui.mean_calculator, 'MeanCalculator', lambda parent, exps: opened.append(exps))
+    panel = main_window.experiment_panel
+    panel.load_data(input_files('HER_#1_*.DTA')[:2])
+    panel.select_all_experiments_globally()
+    panel.action_mean.trigger()
+    assert len(opened) == 1 and len(opened[0]) == 2
+
+
+def test_mean_without_selection_says_what_to_do(main_window, messages):
+    main_window.experiment_panel.action_mean.trigger()
+    assert any(title == 'Brak zaznaczenia' for _, title, _ in messages)
+
+
+def test_polish_qt_translation_installs(qapp):
+    import main_app
+    from PyQt5.QtWidgets import QApplication
+    translators = main_app.install_translations(qapp)
+    try:
+        assert translators, 'qtbase_pl.qm not found'
+        assert QApplication.translate('QPlatformTheme', '&Yes') == '&Tak'
+    finally:
+        for t in translators:
+            qapp.removeTranslator(t)

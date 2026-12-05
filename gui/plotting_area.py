@@ -200,15 +200,15 @@ class OCPPlot(FigureCanvas):
     def contextMenuEvent(self, event):
         menu = QMenu(self)
 
-        action_save_graph = menu.addAction("Save the graph")
-        action_copy_graph = menu.addAction("Copy numerical data")
-        action_add_entry = menu.addAction("Add entry")
+        action_save_graph = menu.addAction("Zapisz wykres…")
+        action_copy_graph = menu.addAction("Kopiuj dane liczbowe")
+        action_add_entry = menu.addAction("Dodaj wpis")
 
         action = menu.exec_(event.globalPos())
 
         if action == action_save_graph:
             path, _ = QFileDialog.getSaveFileName(
-                self, "Save graph as", "", "PNG (*.png);;PDF (*.pdf);;All Files (*)"
+                self, "Zapisz wykres jako", "", "PNG (*.png);;PDF (*.pdf);;Wszystkie pliki (*)"
             )
             if path:
                 self.fig.savefig(path)
@@ -281,9 +281,10 @@ class PlotManagerPanel(QWidget):
         self.my_layout = QVBoxLayout(self)
         self.list_widget = MyListWidget()
 
-        self.my_layout.addWidget(QLabel("Active Plots"))
+        self.my_layout.addWidget(QLabel("Krzywe na wykresie"))
         self.my_layout.addWidget(self.list_widget)
-        btn = QPushButton("Delete")
+        btn = QPushButton("Usuń z wykresu")
+        btn.setToolTip("Usuń zaznaczone krzywe z wykresu (pomiary zostają na liście)")
 
         btn.clicked.connect(self.delete_plot)
         btn = self.my_layout.addWidget(btn)
@@ -364,7 +365,8 @@ class PlottingArea(QWidget):
         self.Canvas = PlottingCanvas()
         self.axes = self.Canvas.axes
         my_layout = QVBoxLayout()
-        self.btn = QPushButton('Press to plot')
+        self.btn = QPushButton('Dodaj zaznaczone do wykresu')
+        self.btn.setToolTip('Dodaj zaznaczone pomiary do wykresu')
 
         my_layout.addWidget(self.Canvas)
         my_layout.addWidget(self.btn)

@@ -17,8 +17,8 @@ def test_no_shortcut_clashes_with_quit_or_close_window(main_window):
     # Qt turns Ctrl into ⌘ on macOS: Ctrl+Q would be ⌘Q (quit) and Ctrl+W ⌘W (close window)
     used = [key for keys in shortcuts_of(main_window).values() for key in keys]
     assert 'Ctrl+Q' not in used and 'Ctrl+W' not in used
-    assert shortcuts_of(main_window)['Set ECSA'] == ['Ctrl+Shift+C']
-    assert shortcuts_of(main_window)['Parameters'] == ['Ctrl+Shift+P']
+    assert shortcuts_of(main_window)['Ustaw ECSA…'] == ['Ctrl+Shift+C']
+    assert shortcuts_of(main_window)['Parametry pomiaru…'] == ['Ctrl+Shift+P']
 
 
 @pytest.mark.parametrize('platform, expected', [('darwin', ['Del', 'Backspace']),
@@ -32,7 +32,7 @@ def test_delete_keys_per_system(qapp, monkeypatch, platform, expected):
 def test_delete_keys_in_tree_and_plot_list(main_window):
     from gui.gui_functions import delete_shortcuts
     expected = [k.toString() for k in delete_shortcuts()]
-    assert shortcuts_of(main_window)['Delete'] == expected
+    assert shortcuts_of(main_window)['Usuń z listy'] == expected
     assert [s.key().toString() for s in main_window.plot_manager.delete_shortcuts] == expected
 
 

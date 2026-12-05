@@ -3,14 +3,13 @@ from gui.experiment_panel import ExperimentPanel
 from gui.plotting_area import PlottingArea, PlotManagerPanel
 from gui.toolbar import MainToolbar
 from core.experiments import *
-from PyQt5.Qt import QApplication, QMainWindow, QWidget, QHBoxLayout, QSplitter
-from PyQt5.QtCore import Qt, QCoreApplication
+from PyQt5.QtWidgets import QApplication, QMainWindow, QWidget, QHBoxLayout, QSplitter, QToolButton
+from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QTranslator
 from sys import argv
 import sys
 import traceback
 from gui.configuration.config import defaults
 from gui.analysis_window import AnalysisWindow
-from PyQt5.QtWidgets import QAction, QMenu, QMenuBar
 
 # Ustawiamy metadane aplikacji raz na samym początku
 
@@ -28,13 +27,6 @@ class MainWindow(QMainWindow):
             self.manager = ExperimentManager()        
 
 
-        self.menus = {
-            "file": self.menuBar().addMenu("&File"),
-            "edit": self.menuBar().addMenu("&Edit"),
-            "analysis": self.menuBar().addMenu("&Analysis"),
-            "selection": self.menuBar().addMenu("&Selection")
-        }
-
         self.analysis_manager = analysis_manager
 
         self.setWindowTitle('Gamry Processer')
@@ -47,13 +39,9 @@ class MainWindow(QMainWindow):
         
         self.analysis_window = AnalysisWindow()
         self.experiment_panel = ExperimentPanel(self.loader, self.manager, self.analysis_manager)
-        self.top_toolbar = MainToolbar("Top Toolbar", self)
-        self.left_toolbar = MainToolbar("Left Toolbar", self)
-        self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, self.left_toolbar)
-        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.top_toolbar)
-
-
-        self._feed_interface(self.experiment_panel.get_actions())
+        self.toolbar = MainToolbar("Pasek narzędzi", self)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
+        self._build_menus_and_toolbar()
 
 
         self.draw_panel = PlottingArea()
@@ -85,29 +73,48 @@ class MainWindow(QMainWindow):
             self.plot_manager.add_plots(current_exps)
 
 
-    def _feed_interface(self, actions: dict[str, list[QAction]]):
-        """
-        Uniwersalna metoda, która potrafi przyjąć paczkę akcji z DOWOLNEGO widżetu
-        i odpowiednio rozlokować je w istniejących już menu i toolbarach.
-        """
-        for group, act_list in actions.items():
-            if not act_list:
-                continue
-                
-            # 1. Doklejamy do odpowiedniego menu (jeśli istnieje)
-            if group in self.menus:
-                self.menus[group].addActions(act_list)
-                
-            # 2. Decydujemy na podstawie grupy, na który toolbar to leci
-            if group in ["file", "edit"]:
-                if self.top_toolbar.actions(): # Jeśli coś już jest, dajemy separator
-                    self.top_toolbar.addSeparator()
-                self.top_toolbar.addActions(act_list)
-                
-            elif group == "analysis":
-                self.left_toolbar.addActions(act_list)
-            elif group == "experiment":
-                self.left_toolbar.addActions(act_list)
+    def _build_menus_and_toolbar(self):
+        """Menu bar and the single toolbar, from the layout defined by the experiment panel."""
+        self.menus = {}
+        for title, actions in self.experiment_panel.menu_layout():
+            menu = self.menuBar().addMenu(title)
+            for act in actions:
+                if act is None:
+                    menu.addSeparator()
+                else:
+                    menu.addAction(act)
+            self.menus[title] = menu
+
+        self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        for item in self.experiment_panel.toolbar_layout():
+            if item is None:
+                self.toolbar.addSeparator()
+            elif isinstance(item, str):
+                # A button that opens one of the menus, e.g. "Analizy ▾"
+                menu = self.menus[item]
+                button = QToolButton(self.toolbar)
+                button.setText(item.replace('&', ''))
+                button.setIcon(next(a.icon() for a in menu.actions() if not a.isSeparator()))
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+                button.setMenu(menu)
+                button.setToolTip(f"Menu {item.replace('&', '')}")
+                self.toolbar.addWidget(button)
+            else:
+                self.toolbar.addAction(item)
+
+
+def install_translations(app):
+    """Polish texts of Qt's own buttons and dialogs (Tak/Nie, Anuluj, ...)."""
+    path = QLibraryInfo.location(QLibraryInfo.TranslationsPath)
+    app._translators = []
+    for name in ('qtbase_pl', 'qt_pl'):
+        translator = QTranslator(app)
+        if translator.load(name, path):
+            app.installTranslator(translator)
+            app._translators.append(translator)
+    return app._translators
+
 
 def handle_uncaught_exception(exc_type, exc_value, exc_traceback):
     """
@@ -144,6 +151,7 @@ if __name__ == '__main__':
     QCoreApplication.setApplicationName("ElectrodeAnalyzer")
 
     app = QApplication(argv)
+    install_translations(app)
     mainwindow = MainWindow(argv)
     mainwindow.show()
     app.exec_()

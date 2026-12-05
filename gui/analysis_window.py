@@ -15,7 +15,7 @@ class AnalysisTreeModel(QStandardItemModel):
 
 
         self.manager = manager
-        self.setHorizontalHeaderLabels(['Name', 'Value'])
+        self.setHorizontalHeaderLabels(['Nazwa', 'Wartość'])
 
         # Registering the callback
         self.manager.register_on_added(self._handle_analysis_added)
@@ -65,7 +65,8 @@ class AnalysisWindow(QWidget):
         main_layout = QVBoxLayout()
         main_layout.addWidget(self.tree_view)
 
-        save_btn = QPushButton('Save!')
+        save_btn = QPushButton('Zapisz analizy…')
+        save_btn.setToolTip('Zapisz wyniki analiz do pliku Excel')
         save_btn.clicked.connect(self.analysis_manager.save_iteratively)
 
         main_layout.addWidget(save_btn)

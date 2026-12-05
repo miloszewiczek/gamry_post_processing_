@@ -42,7 +42,7 @@ class ExperimentInfoDialog(QDialog):
         
         layout.addLayout(form)
 
-        self.btn_change_class = QPushButton("Show Data")
+        self.btn_change_class = QPushButton("Pokaż dane")
         self.btn_change_class.clicked.connect(self.show_data)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok)
         buttons.addButton(self.btn_change_class, QDialogButtonBox.ButtonRole.ActionRole)
@@ -75,7 +75,7 @@ class ExperimentPanel(QWidget):
         # 1. Inicjalizacja Modelu i Widoku
         self.tree_view = QTreeView()
         self.model = QStandardItemModel()
-        self.model.setHorizontalHeaderLabels(['Experiment', 'Class', 'ID'])
+        self.model.setHorizontalHeaderLabels(['Pomiar', 'Typ / tag', 'ID'])
 
         self.proxy_model = TreeFilterProxyModel()
         self.proxy_model.setSourceModel(self.model)
@@ -91,10 +91,10 @@ class ExperimentPanel(QWidget):
         self.tree_view.customContextMenuRequested.connect(self.open_menu)
 
         self.search_layout = QHBoxLayout()
-        search_label = QLabel('Filter: ')
+        search_label = QLabel('Szukaj:')
         
         self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Type to search")
+        self.search_input.setPlaceholderText("Wpisz fragment nazwy (⌘D)" if sys.platform == "darwin" else "Wpisz fragment nazwy (Ctrl+D)")
         self.search_layout.addWidget(search_label)
         self.search_layout.addWidget(self.search_input)
 
@@ -119,113 +119,112 @@ class ExperimentPanel(QWidget):
         self._init_actions()
 
     def _init_actions(self):
-        self.action_load_files = QAction(QIcon(":file-load.png"), "&Load Files...", self)
-        self.action_load_files.setShortcut("Ctrl+O")
-        self.action_load_files.triggered.connect(self.load_files)
+        def action(icon, text, slot, shortcut=None, icon_text=None, tip=None, parent=self):
+            """A QAction with a Polish name; icon_text is the short label shown in the toolbar."""
+            act = QAction(QIcon(icon), text, parent)
+            if shortcut:
+                act.setShortcut(shortcut)
+            if icon_text:
+                act.setIconText(icon_text)
+            act.setToolTip(tip or text.replace('&', '').rstrip('…'))
+            act.triggered.connect(slot)
+            return act
 
-        self.action_load_folder = QAction(QIcon(":folder-load.png"), "Load &Folder...", self)
-        self.action_load_folder.setShortcut("Ctrl+Shift+O")
-        self.action_load_folder.triggered.connect(self.load_folder)
+        # --- Plik
+        self.action_load_files = action(":file-load.png", "&Wczytaj pliki…", self.load_files, "Ctrl+O",
+                                        "Wczytaj", "Wczytaj pliki .DTA")
+        self.action_load_folder = action(":folder-load.png", "Wczytaj &folder…", self.load_folder, "Ctrl+Shift+O",
+                                         "Folder", "Wczytaj wszystkie pliki .DTA z folderu")
+        self.action_load_pickle = action(':leaf_arrow.png', 'Otwórz zapisany &stan…', self.restore_pickle,
+                                         tip='Wczytaj stan programu zapisany wcześniej (plik .pkl)')
+        self.action_save_pickle = action(":leaf_plus.png", "&Zapisz stan programu…", self.save_to_pickle,
+                                         tip='Zapisz wczytane pomiary, parametry i analizy do pliku .pkl')
 
-        self.action_delete = QAction(QIcon(":file-delete.png"), "&Delete", self)
+        # --- Edycja
+        self.action_delete = action(":file-delete.png", "&Usuń z listy", self.delete_selected_items,
+                                    tip='Usuń zaznaczone pomiary lub próbki z listy (pliki na dysku zostają)')
         self.action_delete.setShortcuts(delete_shortcuts())    # on macOS also ⌫ (Backspace)
-        self.action_delete.triggered.connect(self.delete_selected_items)
+        self.action_copy = action(":file-copy.png", "&Duplikuj zaznaczone", self.copy_selected_items, "Ctrl+C",
+                                  tip='Utwórz kopie zaznaczonych pomiarów lub próbek na liście')
+        self.action_set_tag = action(":tag.png", "Ustaw &tag…", self.set_tag, "Ctrl+T",
+                                     tip='Ustaw tag, który łączy kilka próbek w grupę')
+        self.action_select_samples = action(":select-samples.png", "Zaznacz wszystkie &próbki",
+                                            self.select_all_samples, "Ctrl+Shift+A")
+        self.action_select_experiments = action(":select-experiments.png", "Zaznacz wszystkie po&miary",
+                                                self.select_all_experiments_globally, "Ctrl+Shift+E")
+        self.action_expand_all = action(":expand.png", "&Rozwiń/zwiń wszystko", self.toggle_expand, "Ctrl+E")
 
-        self.action_save_pickle = QAction(QIcon(":leaf_plus.png"), "Save to &Pickle...", self)
-        self.action_save_pickle.triggered.connect(self.save_to_pickle)
+        # --- Parametry
+        # not Ctrl+W / Ctrl+Q: on macOS they are ⌘W (close window) and ⌘Q (quit)
+        self.action_open_area_dialog = action(":parameters.png", "&Parametry pomiaru…", self._open_area_dialog,
+                                              "Ctrl+Shift+P", "Parametry",
+                                              'Powierzchnia elektrody, elektroda odniesienia i pH, Ru')
+        self.action_set_ecsa = action(":set_ecsa.png", "Ustaw &ECSA…", self.set_ecsa, "Ctrl+Shift+C", "ECSA",
+                                      'Ustaw elektrochemicznie aktywną powierzchnię (ECSA) zaznaczonych pomiarów')
 
-        self.action_load_pickle = QAction(QIcon(':leaf_arrow.png'), 'Load P&ickle object')
-        self.action_load_pickle.triggered.connect(self.restore_pickle)
+        # --- Analizy
+        self.action_double_layer = action(":double_layer_analysis.png", "&CDL i ECSA…", lambda: self.double_layer(),
+                                          "Alt+1", tip='Pojemność warstwy podwójnej (Cdl) i ECSA z pomiarów CV')
+        self.action_overpotentials = action(":overpotential_analysis.png", "&Nadpotencjały…", self.overpotentials,
+                                            "Alt+2", tip='Nadpotencjały przy zadanych gęstościach prądu (LSV)')
+        self.action_tafel = action(":tafel_analysis.png", "Analiza &Tafela…", self.tafel_analysis, "Alt+3",
+                                   tip='Nachylenia Tafela (LSV)')
+        self.action_chronopoints = action(":chronopoint_analysis.png", "C&hronopunkty…", self.chronopoint_analysis,
+                                          "Alt+4", tip='Potencjał i prąd w wybranych momentach chronoamperometrii')
+        self.action_mean = action(":group.png", "Ś&rednia krzywa…", self.open_mean_calculator,
+                                  tip='Średnia z zaznaczonych krzywych, z odchyleniem standardowym')
+        self.action_mini_origin = action(":mini_origin.png", "&Mini Origin…", self.open_mini_origin, "Alt+5",
+                                         "Mini Origin", 'Dopracowany wykres zaznaczonych pomiarów do publikacji')
+        self.action_deareis = action(":dear_eis.png", "&DearEIS (analiza EIS)…", lambda: self.open_deareis(), "Alt+6",
+                                     tip='Otwórz zaznaczone pomiary EIS w programie DearEIS')
 
-        self.action_expand_all = QAction(QIcon(":expand.png"), "&Expand/Collapse all", self)
-        self.action_expand_all.setShortcut("Ctrl+E")
-        self.action_expand_all.triggered.connect(self.toggle_expand)
-
-        self.action_copy = QAction(QIcon(":file-copy.png"),"&Copy", self)
-        self.action_copy.setShortcut("Ctrl+C")
-        self.action_copy.triggered.connect(self.copy_selected_items)
-
-        self.action_select_samples = QAction(QIcon(":select-samples.png"), "Select all &Samples", self)
-        self.action_select_samples.setShortcut("Ctrl+Shift+A")
-        self.action_select_samples.triggered.connect(self.select_all_samples)
-
-        self.action_select_experiments = QAction(QIcon(":select-experiments.png"), "Select all &Experiments", self)
-        self.action_select_experiments.setShortcut("Ctrl+Shift+E")
-        self.action_select_experiments.triggered.connect(self.select_all_experiments_globally)
-
-        self.action_double_layer = QAction(QIcon(":double_layer_analysis.png"), "Double Layer &Capacitance", self)
-        self.action_double_layer.setShortcut("Alt+1")
-        self.action_double_layer.triggered.connect(lambda: self.double_layer())
-
-        self.action_overpotentials = QAction(QIcon(":overpotential_analysis.png"), "&Overpotentials", self)
-        self.action_overpotentials.setShortcut("Alt+2")
-        self.action_overpotentials.triggered.connect(self.overpotentials)
-
-        self.action_tafel = QAction(QIcon(":tafel_analysis.png"), "&Tafel analysis", self)
-        self.action_tafel.setShortcut("Alt+3")
-        self.action_tafel.triggered.connect(self.tafel_analysis)
-
-        self.action_chronopoints = QAction(QIcon(":chronopoint_analysis.png"), "C&hronopoints", self)
-        self.action_chronopoints.setShortcut("Alt+4")
-        self.action_chronopoints.triggered.connect(self.chronopoint_analysis)
-
-        self.action_set_tag = QAction(QIcon(":tag.png"), "Set &tag", self)
-        self.action_set_tag.setShortcut("Ctrl+T")
-        self.action_set_tag.triggered.connect(self.set_tag)
-
-        self.action_set_ecsa = QAction(QIcon(":set_ecsa.png"), "Set ECSA", self)
-        self.action_set_ecsa.setShortcut("Ctrl+Shift+C")    # not Ctrl+Q: that is ⌘Q (quit) on macOS
-        self.action_set_ecsa.triggered.connect(self.set_ecsa)
-
-        self.action_open_area_dialog = QAction(QIcon(":parameters.png"), "Parameters", self)
-        self.action_open_area_dialog.setShortcut("Ctrl+Shift+P")    # not Ctrl+W: that is ⌘W (close window) on macOS
-        self.action_open_area_dialog.triggered.connect(self._open_area_dialog)
-
-        self.action_save_all = QAction(QIcon(":disk.png"), 'Save &All Samples', self)
-        self.action_save_all.setShortcut("Ctrl+Shift+S")
-        self.action_save_all.triggered.connect(self.save_all)
-
-        self.action_export_samples_to_origin = QAction(QIcon(":origin.ico"), 'Export to Origin', self)
-        self.action_export_samples_to_origin.triggered.connect(self.export_samples_to_origin)
+        # --- Eksport
+        self.action_save_all = action(":disk.png", 'Wszystkie &próbki do Excela', self.save_all, "Ctrl+Shift+S",
+                                      tip='Zapisz każdą próbkę do pliku Excel w jej folderze')
+        self.action_save_excel_summary = action(":lab_plot.png", "&Analizy do Excela (LabPlot)…",
+                                                self.save_summary_to_excel, "Alt+7",
+                                                tip='Zapisz wyniki analiz i krzywe do jednego pliku Excel (np. dla LabPlot)')
+        self.action_export_to_hd5 = action(":save_hd5.png", 'Do &HDF5…', self.save_both_to_hd5,
+                                           tip='Zapisz dane zaznaczonych próbek i analizy do pliku HDF5')
+        self.action_export_samples_to_origin = action(":origin.ico", 'Do &Origin…', self.export_samples_to_origin,
+                                                      tip='Eksportuj zaznaczone próbki do Origin')
         # Shown only where Origin export can work (Windows with originpro), hidden on macOS and Linux
         self.action_export_samples_to_origin.setVisible(origin_available())
 
-        self.action_export_to_hd5 = QAction(QIcon(":save_hd5.png"), 'Export to HD5', self)
-        self.action_export_to_hd5.triggered.connect(self.save_both_to_hd5)
+    def menu_layout(self) -> list[tuple[str, list]]:
+        """Menus of the main window, in order; None in a list is a separator. Every action is in one menu."""
+        return [
+            ('&Plik', [self.action_load_files, self.action_load_folder, None,
+                       self.action_load_pickle, self.action_save_pickle]),
+            ('&Edycja', [self.action_delete, self.action_copy, self.action_set_tag, None,
+                         self.action_select_samples, self.action_select_experiments, self.action_expand_all]),
+            ('P&arametry', [self.action_open_area_dialog, self.action_set_ecsa]),
+            ('A&nalizy', [self.action_double_layer, self.action_overpotentials, self.action_tafel,
+                          self.action_chronopoints, self.action_mean, None,
+                          self.action_mini_origin, self.action_deareis]),
+            ('E&ksport', [self.action_save_all, self.action_save_excel_summary, self.action_export_to_hd5,
+                          self.action_export_samples_to_origin]),
+        ]
 
-        self.action_mini_origin = QAction(QIcon(":mini_origin.png"), "Mini &Origin Plotter", self)
-        self.action_mini_origin.setShortcut("Alt+5")
-        self.action_mini_origin.triggered.connect(self.open_mini_origin)
+    def toolbar_layout(self) -> list:
+        """
+        The single toolbar: actions, None for a separator, or the name of a menu from menu_layout,
+        which becomes a button that opens that menu.
+        """
+        return [self.action_load_files, self.action_load_folder, None,
+                self.action_open_area_dialog, self.action_set_ecsa, None,
+                'A&nalizy', self.action_mini_origin, None,
+                'E&ksport']
 
-        # NOWA AKCJA 1: Kafelek otwierający DearEIS (Alt+6)
-        self.action_deareis = QAction(QIcon(":dear_eis.png"), "Analiza &EIS (DearEIS)", self)
-        self.action_deareis.setShortcut("Alt+6")
-        self.action_deareis.triggered.connect(lambda: self.open_deareis())
-
-        # NOWA AKCJA 2: Zbiorczy zapis wszystkich analiz (CDL, LSV, Tafel) do jednego pliku Excel (.xlsx) pod LabPlot (Alt+7)
-        self.action_save_excel_summary = QAction(QIcon(":lab_plot.png"), "Zapisz &Analizy do Excela (LabPlot)", self)
-        self.action_save_excel_summary.setShortcut("Alt+7")
-        self.action_save_excel_summary.triggered.connect(self.save_summary_to_excel)
-
-    def get_actions(self):
-        action_dict = {
-            'file': [self.action_load_files, self.action_load_folder, self.action_delete, self.action_copy, self.action_save_all, self.action_save_excel_summary],
-            'edit': [self.action_set_tag, self.action_export_samples_to_origin, self.action_export_to_hd5, self.action_save_excel_summary],
-            'selection': [self.action_expand_all, self.action_select_samples, self.action_select_experiments],
-            'analysis': [
-                self.action_double_layer,
-                self.action_overpotentials,
-                self.action_tafel,
-                self.action_chronopoints,
-                self.action_mini_origin,
-                self.action_deareis,
-                self.action_save_excel_summary,
-                self.action_load_pickle, 
-                self.action_save_pickle
-            ],
-            'experiment': [self.action_set_ecsa, self.action_open_area_dialog]
-        }
-        return action_dict
+    def open_mean_calculator(self, experiments=None):
+        """Mean curve of the given experiments (default: the selected ones)."""
+        from gui.mean_calculator import MeanCalculator
+        if not experiments:
+            experiments = self.get_selected_experiments()
+        if not experiments:
+            QMessageBox.information(self, 'Brak zaznaczenia', 'Zaznacz pomiary, z których ma powstać średnia krzywa.')
+            return None
+        return MeanCalculator(self, experiments)
 
     # =========================================================================
     # URUCHAMIANIE DEAREIS ORAZ ZBIORCZY ZAPIS PODSUMOWANIA DO EXCELA (.XLSX)
@@ -328,7 +327,7 @@ class ExperimentPanel(QWidget):
             else:
                 QMessageBox.information(
                     self, "Brak przeliczonych danych",
-                    "Nie znaleziono zapisanych analiz ani przeliczonych próbek (najpierw kliknij 'Process' na próbkach lub zapisz analizę CDL)."
+                    "Nie znaleziono zapisanych analiz ani przeliczonych próbek (najpierw wybierz „Przelicz” w menu pomiarów lub zapisz analizę CDL)."
                 )
         except Exception as e:
             QMessageBox.critical(self, "Błąd zapisu Excel", f"Nie udało się zapisać podsumowania:\n{e}")
@@ -346,10 +345,7 @@ class ExperimentPanel(QWidget):
         sample_objects:list[Sample]
 
         if len(sample_objects) == 0:
-            QMessageBox.information(None,
-                                    'Select Samples', 
-                                    'Please select at least one Sample object and try again'
-                                    )
+            QMessageBox.information(None, 'Zaznacz próbki', 'Zaznacz co najmniej jedną próbkę (folder) i spróbuj ponownie.')
             return
 
         for sample_object in sample_objects:
@@ -365,10 +361,7 @@ class ExperimentPanel(QWidget):
         sample_objects:list[Sample]
 
         if len(sample_objects) == 0:
-            QMessageBox.information(None,
-                                    'Select Samples', 
-                                    'Please select at least one Sample object and try again'
-                                    )
+            QMessageBox.information(None, 'Zaznacz próbki', 'Zaznacz co najmniej jedną próbkę (folder) i spróbuj ponownie.')
             return
 
         hd5_dict = {}
@@ -390,7 +383,7 @@ class ExperimentPanel(QWidget):
         if exp_dict is None:
             return
 
-        file_path, _ = QFileDialog.getSaveFileName(self, 'Save to HDF5', '', 'HDF5 files (*.h5);;All files (*)')
+        file_path, _ = QFileDialog.getSaveFileName(self, 'Zapisz do HDF5', '', 'Pliki HDF5 (*.h5);;Wszystkie pliki (*)')
         if not file_path:
             return
 
@@ -404,7 +397,7 @@ class ExperimentPanel(QWidget):
             for key, data in exp_dict.items():
                 store[key] = data
 
-        QMessageBox.information(self, 'Saved', f'Saved {len(exp_dict)} tables to:\n{file_path}')
+        QMessageBox.information(self, 'Zapisano', f'Zapisano {len(exp_dict)} tabel do pliku:\n{file_path}')
 
     def save_all(self):
         sample_items = self.select_all_samples()
@@ -416,7 +409,7 @@ class ExperimentPanel(QWidget):
 
     def set_tag(self):
         _, items, indexes = self._get_business_objects_from_selection()
-        user_tag_string, ok = QInputDialog.getText(self, 'Set tag', 'Specify the tag used to combine multiple samples:')
+        user_tag_string, ok = QInputDialog.getText(self, 'Ustaw tag', 'Tag, który łączy kilka próbek w grupę:')
         if user_tag_string and ok:
             try:
                 self.manager.apply_parameter(items, 'user_tag', user_tag_string)
@@ -428,14 +421,14 @@ class ExperimentPanel(QWidget):
 
     def set_ecsa(self):
         _, items, indexes = self._get_business_objects_from_selection()
-        ecsa_string, ok = QInputDialog.getText(self, 'Set ECSA', 'Specify the electrochemically active area (ECSA) in cm2.')
+        ecsa_string, ok = QInputDialog.getText(self, 'Ustaw ECSA', 'Elektrochemicznie aktywna powierzchnia (ECSA) w cm²:')
 
         if ecsa_string and ok:
             try:
                 ecsa_float = float(ecsa_string)
                 self.manager.apply_parameter(items, 'ecsa', ecsa_float)
             except:
-                QMessageBox.information(self, 'Ru not set', f'ECSA could not be set. Try again.', QMessageBox.Ok)
+                QMessageBox.information(self, 'Nie ustawiono ECSA', 'Wpisz liczbę, np. 1.25 (kropka jako separator dziesiętny).', QMessageBox.Ok)
                 return
 
     def _get_business_objects_from_selection(self, clicked_proxy_index=None) -> tuple[str, list]:
@@ -524,7 +517,7 @@ class ExperimentPanel(QWidget):
         for s in samples:
             all_experiments.extend(s.experiments)
 
-        batch_act = menu.addAction(f"Batch process all in {len(samples)} Sample(s)")
+        batch_act = menu.addAction(f"Przelicz i zapisz wszystkie pomiary (próbki: {len(samples)})")
         
         def process_sample_and_ui():
             self._bulk_process(all_experiments)
@@ -539,57 +532,56 @@ class ExperimentPanel(QWidget):
         batch_act.triggered.connect(process_sample_and_ui)
         
         menu.addSeparator()
-        origin_sample_act = menu.addAction("Stylizuj w Mini Origin")
+        origin_sample_act = menu.addAction("Mini Origin…")
         origin_sample_act.triggered.connect(self.open_mini_origin)
 
-        excel_summary_act = menu.addAction("Zapisz Analizy do Excela (.xlsx pod LabPlot)")
+        excel_summary_act = menu.addAction("Analizy do Excela (LabPlot)…")
         excel_summary_act.triggered.connect(self.save_summary_to_excel)
 
         menu.addSeparator()
-        delete_folder_act = menu.addAction("Delete Selected Sample(s)")
+        delete_folder_act = menu.addAction("Usuń zaznaczone próbki z listy")
         delete_folder_act.triggered.connect(lambda: self._delete_samples_logic(samples))
 
-        batch_apply_parameters = menu.addAction("Apply parameters to all experiments")
+        batch_apply_parameters = menu.addAction("Parametry dla wszystkich pomiarów próbki…")
         batch_apply_parameters.triggered.connect(lambda: self._open_area_dialog(all_experiments))
 
     def _build_experiment_menu(self, menu: QMenu, experiments: list[Experiment]):
         amount = len(experiments)
 
-        info_act = menu.addAction("Show details")
+        info_act = menu.addAction("Szczegóły pomiaru…")
         info_act.setEnabled(amount == 1)
         if amount == 1:
             info_act.triggered.connect(lambda: self._show_experiment_info(experiments[0]))
 
-        note_act = menu.addAction("Open in text editor")
+        note_act = menu.addAction("Otwórz w edytorze tekstu")
         note_act.triggered.connect(lambda: [open_file_in_system_editor(e.file_path) for e in experiments])
 
         menu.addSeparator()
-        proc_act = menu.addAction("Process")
+        proc_act = menu.addAction("Przelicz")
         proc_act.triggered.connect(lambda: self._bulk_process(experiments))
 
-        param_act = menu.addAction("Set Geometrical Area")
+        param_act = menu.addAction("Parametry pomiaru…")
         param_act.triggered.connect(lambda: self._open_area_dialog(experiments))
 
-        ecsa_act = menu.addAction("Set ECSA")
+        ecsa_act = menu.addAction("Ustaw ECSA…")
         ecsa_act.triggered.connect(self.set_ecsa)
         
-        save_act = menu.addAction('Save to Excel')
+        save_act = menu.addAction('Zapisz do Excela…')
         save_act.triggered.connect(lambda: self.quick_save_logic(experiments))
 
-        plot_act = menu.addAction('Plot')
+        plot_act = menu.addAction('Pokaż na wykresie')
         plot_act.triggered.connect(lambda: self.plotRequested.emit(experiments))
         
-        origin_act = menu.addAction("Stylizuj w Mini Origin")
+        origin_act = menu.addAction("Mini Origin…")
         origin_act.triggered.connect(self.open_mini_origin)
 
-        from gui.mean_calculator import MeanCalculator
-        mean_act = menu.addAction('Mean')
-        mean_act.triggered.connect(lambda: MeanCalculator(self, experiments))
+        mean_act = menu.addAction('Średnia krzywa…')
+        mean_act.triggered.connect(lambda: self.open_mean_calculator(experiments))
 
         ecsa_exps = [e for e in experiments if getattr(e, 'object_type', None) == 'ECSA' or e.__class__.__name__ == 'ECSA']
         if ecsa_exps:
             menu.addSeparator()
-            ecsa_menu = menu.addMenu("ECSA Options")
+            ecsa_menu = menu.addMenu("ECSA")
             ecsa_calc_act = ecsa_menu.addAction(f"Oblicz Cdl i ECSA w oknie CDL ({len(ecsa_exps)})")
             ecsa_calc_act.triggered.connect(lambda: self.double_layer(ecsa_exps))
 
@@ -599,11 +591,11 @@ class ExperimentPanel(QWidget):
             from gui.small_widgets import DataSelector
             eis_exps: list[EIS]
             menu.addSeparator()
-            eis_menu = menu.addMenu("EIS Options")
-            eis_ru_act = eis_menu.addAction(f"Quick Ru")
+            eis_menu = menu.addMenu("EIS")
+            eis_ru_act = eis_menu.addAction("Ru automatycznie (z widma)")
             eis_ru_act.triggered.connect(lambda: self.get_and_set_Ru(eis_exps[0]))
 
-            eis_ru_interactive_act = eis_menu.addAction(f"Select Ru Value")
+            eis_ru_interactive_act = eis_menu.addAction("Wybierz Ru na wykresie…")
             eis_ru_interactive_act.triggered.connect(lambda x: DataSelector(self.manager, experiments, object_type = EIS, callback = apply))
 
             eis_deareis_act = eis_menu.addAction("Otwórz w programie DearEIS")
@@ -613,7 +605,7 @@ class ExperimentPanel(QWidget):
                 sample = self.manager.find_sample(experiments[0])
                 for experiment in sample:
                     experiment.set_Ru(Ru_value[0])
-                QMessageBox.information(self, 'Ru set', f'Ru was set to {Ru_value[0]} for sample: \n {sample.sample_name}', QMessageBox.Ok)
+                QMessageBox.information(self, 'Ustawiono Ru', f'Ru = {Ru_value[0]} dla próbki:\n{sample.sample_name}', QMessageBox.Ok)
 
     def get_and_set_Ru(self, selected_experiment = None):
         if selected_experiment:
@@ -621,7 +613,7 @@ class ExperimentPanel(QWidget):
             sample = self.manager.find_sample(selected_experiment)
             for exp in sample:
                 exp.set_Ru(Ru_to_set)
-            QMessageBox.information(self, 'Ru set', f'Ru was set to {Ru_to_set} for sample: \n {sample.sample_name}', QMessageBox.Ok)
+            QMessageBox.information(self, 'Ustawiono Ru', f'Ru = {Ru_to_set} dla próbki:\n{sample.sample_name}', QMessageBox.Ok)
 
     def copy_selected_items(self):
         node_type, objects, _ = self._get_business_objects_from_selection()
@@ -629,7 +621,7 @@ class ExperimentPanel(QWidget):
             return
 
         if node_type == "SAMPLE":
-            reply = QMessageBox.question(self, 'Copying folder', 'Copy selected folders?', QMessageBox.Yes | QMessageBox.No)
+            reply = QMessageBox.question(self, 'Duplikowanie próbek', 'Utworzyć kopie zaznaczonych próbek na liście?', QMessageBox.Yes | QMessageBox.No)
             if reply == QMessageBox.Yes:
                 for sample in objects:
                     for experiment in sample.experiments:
@@ -653,7 +645,7 @@ class ExperimentPanel(QWidget):
         node_type, objects, _ = self._get_business_objects_from_selection(checked_index)
         if not objects:
             if checked_index is None:
-                QMessageBox.information(self, 'Select node', 'No node selected...')
+                QMessageBox.information(self, 'Brak zaznaczenia', 'Zaznacz pomiary lub próbki do usunięcia z listy.')
             return
 
         if node_type == "SAMPLE":
@@ -688,7 +680,7 @@ class ExperimentPanel(QWidget):
                     return
 
     def _delete_samples_logic(self, samples: list[Sample]):
-        reply = QMessageBox.question(self, 'Deleting Folder', f'Delete all {len(samples)} selected samples?', QMessageBox.Yes | QMessageBox.No)
+        reply = QMessageBox.question(self, 'Usuwanie próbek', f'Usunąć z listy {len(samples)} zaznaczonych próbek?\n\nPliki na dysku nie zostaną usunięte.', QMessageBox.Yes | QMessageBox.No)
         if reply == QMessageBox.Yes:
             for sample in samples:
                 self.manager.delete_sample(sample)
@@ -699,7 +691,7 @@ class ExperimentPanel(QWidget):
                         break
 
     def quick_save_logic(self, experiments: list[Experiment]):
-        name, done = QInputDialog.getText(self, 'Save name', 'Enter name of file')
+        name, done = QInputDialog.getText(self, 'Zapisz do Excela', 'Nazwa pliku:')
         if done and name:
             self.manager.batch_process_selected_experiments(experiments, name, 'tag')
 
@@ -796,7 +788,7 @@ class ExperimentPanel(QWidget):
                     for child_row in range(parent.rowCount()):
                         item = parent.child(child_row, 0)
                         if item and item.data(Qt.UserRole) == exp:
-                            item.setToolTip(f"Area: {data['geometrical_area']}")
+                            item.setToolTip(f"Powierzchnia: {data['geometrical_area']} cm²")
             dialog.save_to_settings()
 
     def color_items(self, items: list[QStandardItem], color=None):
@@ -869,8 +861,8 @@ class ExperimentPanel(QWidget):
         if not ok:
             return
         if not files:
-            QMessageBox.information(self, 'No files found',
-                                    'No .DTA or .GSequence files were found in the chosen folder(s).')
+            QMessageBox.information(self, 'Nie znaleziono plików',
+                                    'W wybranych folderach nie ma plików .DTA ani .GSequence.')
             return
         sequence_files = self.load_data(files)
         for gsequence in sequence_files:
@@ -902,7 +894,7 @@ class ExperimentPanel(QWidget):
                 skipped.append((file.name, f'{type(e).__name__}: {e}'))
                 continue
             if experiment is None:
-                skipped.append((file.name, 'empty file'))
+                skipped.append((file.name, 'pusty plik'))
                 continue
 
             sample = self.manager.add_experiment(experiment, sample_name=str(file.parent))
@@ -920,25 +912,24 @@ class ExperimentPanel(QWidget):
             max_listed = 20
             lines = [f'• {name} ({reason})' for name, reason in skipped[:max_listed]]
             if len(skipped) > max_listed:
-                lines.append(f'… and {len(skipped) - max_listed} more')
-            QMessageBox.warning(self, 'Some files were not loaded',
-                                f'{len(skipped)} file(s) could not be loaded:\n\n' + '\n'.join(lines))
+                lines.append(f'… i {len(skipped) - max_listed} więcej')
+            QMessageBox.warning(self, 'Nie wczytano części plików',
+                                f'Nie udało się wczytać plików: {len(skipped)}\n\n' + '\n'.join(lines))
 
         if vs_eoc_files and show_report:
             max_listed = 20
             lines = [f'• {name}: {", ".join(setpoints)}' for name, setpoints in vs_eoc_files[:max_listed]]
             if len(vs_eoc_files) > max_listed:
-                lines.append(f'… and {len(vs_eoc_files) - max_listed} more')
+                lines.append(f'… i {len(vs_eoc_files) - max_listed} więcej')
             QMessageBox.warning(
-                self, 'Setpoints defined vs Eoc',
-                f'{len(vs_eoc_files)} file(s) have potential setpoints defined vs the open circuit '
-                f'potential (flag T in the header):\n\n' + '\n'.join(lines) + '\n\n'
-                'The measured potential (Vf) is vs the reference electrode and is used unchanged. '
-                'However, values taken from these header setpoints are relative to Eoc, not to the '
-                'reference electrode: the CV scan limits (potential range check and default '
-                'potential in the CDL window), the step potential of chronoamperometry '
-                '(Chronopoints potential and table labels) and the DC potential of EIS (table labels). '
-                'No correction is applied.')
+                self, 'Nastawy potencjału względem Eoc',
+                f'Pliki z nastawami potencjału względem potencjału obwodu otwartego '
+                f'(flaga T w nagłówku): {len(vs_eoc_files)}\n\n' + '\n'.join(lines) + '\n\n'
+                'Zmierzony potencjał (Vf) jest względem elektrody odniesienia i nie jest zmieniany. '
+                'Wartości wzięte z tych nastaw w nagłówku są jednak względem Eoc, a nie elektrody '
+                'odniesienia: granice skanu CV (sprawdzanie zakresu i domyślny potencjał w oknie CDL), '
+                'potencjał skoku chronoamperometrii (potencjał w Chronopunktach i opisy tabel) '
+                'oraz potencjał DC w EIS (opisy tabel). Nie jest stosowana żadna korekta.')
 
         return sequence_files
 
