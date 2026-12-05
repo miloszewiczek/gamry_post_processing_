@@ -5,6 +5,7 @@ from random import sample
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QKeySequence, QColor
 from .painting import create_line_icon, ColorManager
+import numpy as np
 import pandas as pd
 import matplotlib.dates as mdates
 from core.functions.functions import calc_closest_2D
@@ -16,6 +17,44 @@ from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as Navigatio
 
 
 ColorRole = Qt.UserRole + 1
+
+EMPTY_PLOT_HINT = 'Zaznacz pomiary na liście i kliknij „Dodaj zaznaczone do wykresu”'
+
+
+class PlotToolbar(NavigationToolbar):
+    """Matplotlib toolbar with Polish tooltips. "Configure subplots" is left out: the margins
+    of the main plot are set automatically, so the curves and axis labels are never cut off."""
+    toolitems = [
+        ('Home', 'Cały wykres (widok początkowy)', 'home', 'home'),
+        ('Back', 'Poprzedni widok', 'back', 'back'),
+        ('Forward', 'Następny widok', 'forward', 'forward'),
+        (None, None, None, None),
+        ('Pan', 'Przesuwanie: lewy przycisk przesuwa, prawy rozciąga\n'
+                'Klawisz x lub y: tylko wzdłuż jednej osi', 'move', 'pan'),
+        ('Zoom', 'Przybliżanie: zaznacz prostokąt\nKlawisz x lub y: tylko wzdłuż jednej osi',
+         'zoom_to_rect', 'zoom'),
+        ('Customize', 'Osie i krzywe: zakresy, opisy, kolory, style', 'qt4_editor_options', 'edit_parameters'),
+        (None, None, None, None),
+        ('Save', 'Zapisz wykres do pliku (PNG, PDF, SVG…)', 'filesave', 'save_figure'),
+    ]
+
+
+def plot_labels(experiments) -> list[str]:
+    """
+    Names for the legend and the list of curves: the file name without .DTA. When two curves
+    have the same file name (the same file name in two sample folders), the folder is added;
+    when even that is the same (a duplicated measurement), the ID is added.
+    """
+    from pathlib import Path
+    stems = [Path(str(e.file_path)).stem for e in experiments]
+    labels = []
+    for exp, stem in zip(experiments, stems):
+        label = stem
+        if stems.count(stem) > 1:
+            label = f'{Path(str(exp.file_path)).parent.name}/{stem}'
+        labels.append(label)
+    return [f'{label} (ID {exp.id})' if labels.count(label) > 1 else label
+            for exp, label in zip(experiments, labels)]
 
 class PlottingCanvasTest(FigureCanvas):
     def __init__(self):
@@ -34,9 +73,12 @@ class PlottingCanvasTest(FigureCanvas):
 class PlottingCanvas(FigureCanvas):
 
     data_requested = pyqtSignal(list)
+    plotStatus = pyqtSignal(object)      # what plot_experiments left out or warns about
 
-    def __init__(self, toolbar = False):
-        self.fig = Figure(figsize = (5, 4), dpi=100)
+    def __init__(self, toolbar = False, auto_margins = False):
+        # auto_margins: matplotlib places the axes so that tick labels, axis titles and the
+        # legend always fit, also after resizing the window
+        self.fig = Figure(figsize = (5, 4), dpi=100, layout = 'constrained' if auto_margins else None)
         super().__init__(self.fig)
         self.axes = self.fig.add_subplot(111)
         self.selected_point_scatter = None
@@ -56,20 +98,89 @@ class PlottingCanvas(FigureCanvas):
             return
 
 
-    def plot_experiments(self, experiments_list: list[tuple[Experiment, QColor]] = None):
-        self.axes.clear()
-        
-        if experiments_list:
-            for exp, color in experiments_list:
-                # Wywołujemy nową, mądrzejszą metodę z klasy Experiment
-                exp.plot(ax=self.axes, color=color)
-            
-            # Dodatki estetyczne, o których Experiment nie musi wiedzieć
-            self.axes.set_xlabel(experiments_list[0][0].default_x_plot)
-            self.axes.set_ylabel(experiments_list[0][0].default_y_plot)
-            self.axes.grid(True, alpha=0.3)
-            # self.axes.legend() # Opcjonalnie
+    def plot_experiments(self, experiments_list: list[tuple] = None):
+        """
+        Draw (experiment, colour) or (experiment, colour, label) entries. Each experiment
+        gets one legend entry, also when it has several curves (cycles).
 
+        The axis titles come from the columns that are drawn. Curves whose axes differ from
+        the first curve (e.g. I next to j_GEO) are not drawn; E and E_iR may share the axis,
+        with a warning. What was left out is in self.plot_status and sent by plotStatus.
+        """
+        from gui.plot_units import quantity_of, choose_scale
+        self.axes.clear()
+        status = {'skipped': [], 'message': '', 'level': ''}
+
+        if experiments_list:
+            labels = [entry[2] if len(entry) > 2 else None for entry in experiments_list]
+            if None in labels:
+                labels = plot_labels([entry[0] for entry in experiments_list])
+            entries = [(exp, color, label, quantity_of(exp.default_x, exp), quantity_of(exp.default_y, exp))
+                       for (exp, color, *_), label in zip(experiments_list, labels)]
+
+            # Only curves with the same quantities on both axes as the first one
+            _, _, _, ref_x, ref_y = entries[0]
+            drawn = []
+            for entry in entries:
+                exp, _, label, qx, qy = entry
+                differences = [f'{q.plain_label()} zamiast {ref.plain_label()}'
+                               for q, ref in ((qx, ref_x), (qy, ref_y)) if q.key != ref.key]
+                if differences:
+                    status['skipped'].append((exp, ', '.join(differences)))
+                else:
+                    drawn.append(entry)
+
+            data = [exp.get_plot_data() for exp, *_ in drawn]
+            all_x = [df.iloc[:, 0].to_numpy() for dfs in data for df in dfs]
+            all_y = [df.iloc[:, 1].to_numpy() for dfs in data for df in dfs]
+            fx, unit_x = choose_scale(np.concatenate(all_x) if all_x else [], ref_x)
+            fy, unit_y = choose_scale(np.concatenate(all_y) if all_y else [], ref_y)
+
+            # E and E_iR on one axis: allowed, the iR-corrected curves are marked in the legend
+            mixed_ir = [axis for axis, i in (('x', 3), ('y', 4))
+                        if len({entry[i].ir_corrected for entry in drawn}) > 1]
+
+            for (exp, color, label, qx, qy), dfs in zip(drawn, data):
+                if mixed_ir and (qx.ir_corrected or qy.ir_corrected):
+                    label = f'{label} (korekcja iR)'
+                for i, df in enumerate(dfs):
+                    self.axes.plot(df.iloc[:, 0] * fx, df.iloc[:, 1] * fy, color=color,
+                                   label=label if i == 0 else '_nolegend_')
+
+            def axis_title(q, unit, axis):
+                if axis in mixed_ir:
+                    reference = q.key.split(' vs ')[-1]
+                    return f'E, E$_{{iR}}$ vs {reference} [{unit}]'
+                return q.label(unit)
+
+            self.axes.set_xlabel(axis_title(ref_x, unit_x, 'x'))
+            self.axes.set_ylabel(axis_title(ref_y, unit_y, 'y'))
+            # Plain numbers on the axes: the unit is in the title, never a "1e-6" above the axis
+            self.axes.ticklabel_format(useOffset=False, style='plain')
+            self.axes.grid(True, alpha=0.3)
+            if self.axes.lines:
+                legend = self.axes.legend(fontsize='small', framealpha=0.85)
+                legend.set_draggable(True)      # the legend can be moved with the mouse
+
+            messages = []
+            if status['skipped']:
+                messages.append(
+                    f'Nie narysowano krzywych: {len(status["skipped"])}. Mają inne osie niż pierwsza krzywa '
+                    f'({status["skipped"][0][1]}). Ustaw parametry (Parametry → Parametry pomiaru…) '
+                    f'albo usuń je z wykresu.')
+            if mixed_ir:
+                messages.append('Na wykresie są krzywe z korekcją iR i bez niej; '
+                                'krzywe z korekcją mają w legendzie dopisek „korekcja iR”.')
+            status['message'] = '\n'.join(messages)
+            status['level'] = 'block' if status['skipped'] else ('warning' if mixed_ir else '')
+        else:
+            self.axes.text(0.5, 0.5, EMPTY_PLOT_HINT, ha='center', va='center', wrap=True,
+                           color='gray', transform=self.axes.transAxes)
+            self.axes.set_xticks([])
+            self.axes.set_yticks([])
+
+        self.plot_status = status
+        self.plotStatus.emit(status)
         self.draw_idle()
 
     def plot_experiments_no_color(self, experiments_list: list[Experiment] = None, curves = None, **kwargs):
@@ -281,7 +392,8 @@ class PlotManagerPanel(QWidget):
         self.my_layout = QVBoxLayout(self)
         self.list_widget = MyListWidget()
 
-        self.my_layout.addWidget(QLabel("Krzywe na wykresie"))
+        self.list_widget.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        self.list_widget.setToolTip('Odznacz, żeby ukryć krzywą; ⌫ usuwa zaznaczone z wykresu')
         self.my_layout.addWidget(self.list_widget)
         btn = QPushButton("Usuń z wykresu")
         btn.setToolTip("Usuń zaznaczone krzywe z wykresu (pomiary zostają na liście)")
@@ -319,23 +431,55 @@ class PlotManagerPanel(QWidget):
                     break
             
             if not already_exists:
-                
-                name = self.list_widget.get_current_index()
-                item = QListWidgetItem(name)
-                item.setData(Qt.UserRole, exp)
-                
 
-                color = self.color_manager.get_next_color('List 1')
+                item = QListWidgetItem(str(exp.file_name))
+                item.setData(Qt.UserRole, exp)
+                item.setToolTip(str(exp.file_path))
+
+                # A colour that no other curve on the plot has
+                color = self.color_manager.get_free_color(self.used_colors())
+                self.list_widget.blockSignals(True)       # the first redraw is done below
                 item.setCheckState(Qt.CheckState.Checked)
                 item.setIcon(create_line_icon(color))
                 item.setData(ColorRole, color)
 
                 self.list_widget.addItem(item)
+                self.list_widget.blockSignals(False)
                 changed = True
                 
         # Odświeżamy wykres tylko jeśli faktycznie coś dodano
         if changed:
             self.update_canvas()
+
+    def items(self) -> list[QListWidgetItem]:
+        return [self.list_widget.item(i) for i in range(self.list_widget.count())]
+
+    def used_colors(self) -> list[str]:
+        return [item.data(ColorRole) for item in self.items()]
+
+    def mark_skipped(self, status: dict):
+        """Grey out the curves the plot could not draw, with the reason in the tooltip."""
+        skipped = {id(exp): reason for exp, reason in status.get('skipped', [])}
+        self.list_widget.blockSignals(True)
+        for item in self.items():
+            exp = item.data(Qt.UserRole)
+            if id(exp) in skipped:
+                item.setForeground(QColor('gray'))
+                item.setToolTip(f'Nie narysowano: {skipped[id(exp)]}\n{exp.file_path}')
+            else:
+                item.setData(Qt.ItemDataRole.ForegroundRole, None)
+                item.setToolTip(str(exp.file_path))
+        self.list_widget.blockSignals(False)
+
+    def _refresh_labels(self):
+        """Names on the list = names in the legend (folder or ID added only where needed)."""
+        items = self.items()
+        labels = plot_labels([item.data(Qt.UserRole) for item in items])
+        self.list_widget.blockSignals(True)
+        for item, label in zip(items, labels):
+            item.setText(label)
+        self.list_widget.blockSignals(False)
+        return labels
     
     def delete_plot(self):
             selected_items = self.list_widget.selectedItems()
@@ -350,10 +494,10 @@ class PlotManagerPanel(QWidget):
 
     def update_canvas(self):
         remaining_experiments = []
-        for i in range(self.list_widget.count()):
-            item = self.list_widget.item(i)
+        labels = self._refresh_labels()
+        for item, label in zip(self.items(), labels):
             if item.checkState() == Qt.CheckState.Checked:
-                remaining_experiments.append((item.data(Qt.UserRole), item.data(ColorRole)))
+                remaining_experiments.append((item.data(Qt.UserRole), item.data(ColorRole), label))
         
         self.plotsUpdated.emit(remaining_experiments)
 
@@ -362,16 +506,34 @@ class PlottingArea(QWidget):
     def __init__(self):
         super().__init__()
 
-        self.Canvas = PlottingCanvas()
+        self.Canvas = PlottingCanvas(auto_margins = True)
+        self.Canvas.setMinimumSize(300, 200)
         self.axes = self.Canvas.axes
+        self.toolbar = PlotToolbar(self.Canvas, self)
         my_layout = QVBoxLayout()
+        my_layout.setContentsMargins(0, 0, 0, 0)
         self.btn = QPushButton('Dodaj zaznaczone do wykresu')
         self.btn.setToolTip('Dodaj zaznaczone pomiary do wykresu')
 
+        # Yellow bar above the plot: curves left out (other axes) or E and E_iR mixed
+        self.notice = QLabel()
+        self.notice.setWordWrap(True)
+        self.notice.setStyleSheet('background: #fff3b0; color: #4a3b00; border: 1px solid #e0c200;'
+                                  'border-radius: 3px; padding: 4px;')
+        self.notice.hide()
+        self.Canvas.plotStatus.connect(self.show_status)
+
+        my_layout.addWidget(self.toolbar)
+        my_layout.addWidget(self.notice)
         my_layout.addWidget(self.Canvas)
         my_layout.addWidget(self.btn)
 
         self.setLayout(my_layout)
+        self.Canvas.plot_experiments([])          # empty plot with a hint what to do
+
+    def show_status(self, status: dict):
+        self.notice.setText(status.get('message', ''))
+        self.notice.setVisible(bool(status.get('message')))
 
     def get_canvas(self):
         return self.Canvas

@@ -23,15 +23,16 @@ def create_line_icon(color_hex):
     return QIcon(pixmap)
 
 
+PALETTE = ('#1f77b4', '#d62728', '#2ca02c', '#ff7f0e', '#9467bd',
+           '#8c564b', '#e377c2', '#17becf', '#7f7f7f', '#bcbd22')
+
+
 class ColorManager():
     def __init__(self):
 
         self.last_used = None
-        self.colors = {'List 1': 
-                       ['#FF00FF',
-                        '#FF0F00',
-                        '#00F0FF',
-                        '#000000',]}
+        # Ten well-distinguishable colours (matplotlib "tab10"), readable on white
+        self.colors = {'List 1': list(PALETTE)}
         
     def get_next_color(self, list):
         
@@ -45,6 +46,12 @@ class ColorManager():
         self.last_used = color
         
         return color
-    
 
-        
+    def get_free_color(self, used, list = 'List 1'):
+        """First colour of the palette that no curve uses; when all are taken, start again."""
+        colors = self.colors[list]
+        used = [str(c).lower() for c in used]
+        for color in colors:
+            if color.lower() not in used:
+                return color
+        return colors[len(used) % len(colors)]

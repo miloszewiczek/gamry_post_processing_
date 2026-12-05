@@ -19,7 +19,7 @@ def menu_titles(window):
 
 
 def test_menus_in_polish(main_window):
-    assert menu_titles(main_window) == ['&Plik', '&Edycja', 'P&arametry', 'A&nalizy', 'E&ksport']
+    assert menu_titles(main_window) == ['&Plik', '&Edycja', 'P&arametry', 'A&nalizy', 'E&ksport', '&Widok']
 
 
 def test_every_action_is_in_exactly_one_menu(main_window):
@@ -28,11 +28,15 @@ def test_every_action_is_in_exactly_one_menu(main_window):
     for name in ALL_ACTIONS:
         action = getattr(panel, name)
         assert in_menus.count(action) == 1, name
-    assert len(in_menus) == len(ALL_ACTIONS)
+    assert in_menus.count(main_window.action_toggle_bottom) == 1         # Widok
+    assert len(in_menus) == len(ALL_ACTIONS) + 1
 
 
 def test_one_toolbar_with_text_and_menu_buttons(main_window):
-    toolbars = main_window.findChildren(QToolBar)
+    # toolbars of the window itself; the plot has its own (matplotlib) toolbar inside the plot area
+    from PyQt5.QtCore import Qt
+    toolbars = [t for t in main_window.findChildren(QToolBar)
+                if main_window.toolBarArea(t) != Qt.ToolBarArea.NoToolBarArea]
     assert len(toolbars) == 1
     buttons = {b.text(): b for b in toolbars[0].findChildren(QToolButton) if b.menu()}
     assert set(buttons) == {'Analizy', 'Eksport'}

@@ -1,0 +1,80 @@
+"""
+What a plotted column is (quantity, unit) and how to show it on an axis.
+
+The axis title is built from the column that is really drawn, not from the measurement type.
+Currents and current densities are shown in A, mA, µA or nA chosen from the data, so the axis
+never needs a hidden multiplier such as "1e-6". Only the drawing is scaled: the data of the
+measurements stay in A.
+"""
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class Quantity:
+    key: str            # curves can share an axis only when their keys are equal
+    symbol: str         # matplotlib text, e.g. 'j$_{GEO}$'
+    plain: str          # the same in plain text, for messages, e.g. 'j_GEO'
+    unit: str           # base unit of the column: 'A', 'A/cm²', 'V', 's', 'Ω'
+    scalable: bool = False   # True for currents: shown in A, mA, µA or nA
+    ir_corrected: bool = False
+
+    def label(self, unit: str | None = None) -> str:
+        return f'{self.symbol} [{unit or self.unit}]'
+
+    def plain_label(self) -> str:
+        return f'{self.plain} [{self.unit}]'
+
+
+def _potential(exp, corrected: bool) -> Quantity:
+    # Without a reference potential the column holds the potential vs the reference electrode,
+    # even though its name says "vs RHE"
+    reference = 'RHE' if getattr(exp, 'reference_potential', 0) else 'odn.'
+    symbol = 'E$_{iR}$' if corrected else 'E'
+    plain = 'E_iR' if corrected else 'E'
+    return Quantity(key=f'E vs {reference}', symbol=f'{symbol} vs {reference}', plain=f'{plain} vs {reference}',
+                    unit='V', ir_corrected=corrected)
+
+
+_FIXED = {
+    'I [A]': Quantity('I', 'I', 'I', 'A', scalable=True),
+    'J_GEO [A/cm2]': Quantity('j_GEO', 'j$_{GEO}$', 'j_GEO', 'A/cm²', scalable=True),
+    'J_ECSA [A/cm2]': Quantity('j_ECSA', 'j$_{ECSA}$', 'j_ECSA', 'A/cm²', scalable=True),
+    'T [s]': Quantity('t', 't', 't', 's'),
+    'Zreal [Ohm]': Quantity("Z'", "Z′", "Z′", 'Ω'),
+    '-Zimag [Ohm]': Quantity('-Z"', "−Z″", "−Z″", 'Ω'),
+}
+
+
+def quantity_of(column: str, exp=None) -> Quantity:
+    """The quantity stored in a processed-data column of the given measurement."""
+    if column == 'E vs RHE [V]':
+        return _potential(exp, corrected=False)
+    if column == 'E_iR vs RHE [V]':
+        return _potential(exp, corrected=True)
+    if column in _FIXED:
+        return _FIXED[column]
+    # Unknown column: its own name, never shared with a different column
+    return Quantity(column, column, column, '')
+
+
+PREFIXES = ((1.0, ''), (1e-3, 'm'), (1e-6, 'µ'), (1e-9, 'n'))
+
+
+def choose_scale(values, quantity: Quantity) -> tuple[float, str]:
+    """
+    (factor, unit) for drawing: values * factor are shown in unit. For currents the prefix is
+    chosen so that the largest value is at least 1 (e.g. 0.0175 A → 17.5 mA, 6e-6 A → 6 µA).
+    """
+    if not quantity.scalable:
+        return 1.0, quantity.unit
+    finite = np.abs(np.asarray(values, dtype=float))
+    finite = finite[np.isfinite(finite)]
+    largest = finite.max() if finite.size else 0.0
+    if largest == 0:
+        return 1.0, quantity.unit
+    for size, prefix in PREFIXES:
+        if largest >= size:
+            return 1.0 / size, prefix + quantity.unit
+    return 1.0 / PREFIXES[-1][0], PREFIXES[-1][1] + quantity.unit

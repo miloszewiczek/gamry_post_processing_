@@ -62,6 +62,7 @@ class ExperimentPanel(QWidget):
 
     itemsExported = pyqtSignal(list)
     plotRequested = pyqtSignal(list)
+    parametersChanged = pyqtSignal()     # area, reference potential, Ru or ECSA changed
 
     def __init__(self, loader: ExperimentLoader, manager: ExperimentManager, analysis_manager: AnalysisManager, parent=None, settings=None):
         super().__init__(parent)
@@ -427,6 +428,7 @@ class ExperimentPanel(QWidget):
             try:
                 ecsa_float = float(ecsa_string)
                 self.manager.apply_parameter(items, 'ecsa', ecsa_float)
+                self.parametersChanged.emit()
             except:
                 QMessageBox.information(self, 'Nie ustawiono ECSA', 'Wpisz liczbę, np. 1.25 (kropka jako separator dziesiętny).', QMessageBox.Ok)
                 return
@@ -605,6 +607,7 @@ class ExperimentPanel(QWidget):
                 sample = self.manager.find_sample(experiments[0])
                 for experiment in sample:
                     experiment.set_Ru(Ru_value[0])
+                self.parametersChanged.emit()
                 QMessageBox.information(self, 'Ustawiono Ru', f'Ru = {Ru_value[0]} dla próbki:\n{sample.sample_name}', QMessageBox.Ok)
 
     def get_and_set_Ru(self, selected_experiment = None):
@@ -613,6 +616,7 @@ class ExperimentPanel(QWidget):
             sample = self.manager.find_sample(selected_experiment)
             for exp in sample:
                 exp.set_Ru(Ru_to_set)
+            self.parametersChanged.emit()
             QMessageBox.information(self, 'Ustawiono Ru', f'Ru = {Ru_to_set} dla próbki:\n{sample.sample_name}', QMessageBox.Ok)
 
     def copy_selected_items(self):
@@ -790,6 +794,7 @@ class ExperimentPanel(QWidget):
                         if item and item.data(Qt.UserRole) == exp:
                             item.setToolTip(f"Powierzchnia: {data['geometrical_area']} cm²")
             dialog.save_to_settings()
+            self.parametersChanged.emit()
 
     def color_items(self, items: list[QStandardItem], color=None):
         if isinstance(color, QColor):

@@ -25,6 +25,12 @@ GUI fixes (do together with the GUI work)
 - Dialogs still inside core/ (core should have no windows): the analysis name prompt
   (QInputDialog in core/experiments/analysis.py, BaseAnalysis, and in
   core/managers/analysis_manager.py, ask_for_analysis_name) and the file dialog of
-  AnalysisManager.save_iteratively (the "Save!" button of the analysis list). Move them to gui/
+  AnalysisManager.save_iteratively (the "Zapisz analizy..." button, formerly "Save!", of the analysis list). Move them to gui/
   and pass the name / file path into core; this changes how analyses are created, so do it
   with the GUI work, with tests.
+- Column names in exports (Excel, HDF5, Origin, analysis tables): the column
+  'E vs RHE [V]' (and 'E_iR vs RHE [V]') is used also when no reference potential is
+  set; then it holds the potential vs the reference electrode, not vs RHE. The main plot
+  already says "E vs odn." in that case. Renaming the columns changes exported files and
+  the analyses that read the columns by name (and old pickles), so decide first with the
+  user; not changed yet (2026-12-05).
