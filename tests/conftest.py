@@ -48,6 +48,17 @@ def run_from_project_root():
     os.chdir(previous)
 
 
+@pytest.fixture(scope='session', autouse=True)
+def separate_settings(tmp_path_factory):
+    """Settings written by tests go to a temporary file, never to the user's own program settings."""
+    from PyQt5.QtCore import QCoreApplication, QSettings
+    QSettings.setDefaultFormat(QSettings.IniFormat)
+    QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path_factory.mktemp('settings')))
+    QCoreApplication.setOrganizationName('GamryProcesserTests')
+    QCoreApplication.setApplicationName('Tests')
+    yield
+
+
 @pytest.fixture(scope='session')
 def qapp():
     from PyQt5.QtWidgets import QApplication

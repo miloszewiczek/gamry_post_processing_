@@ -17,10 +17,8 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MultipleLocator
 
 
-PALETA_DOMYSLNA = [
-    "#1f77b4", "#d62728", "#2ca02c", "#ff7f0e",
-    "#9467bd", "#000000", "#8c564b", "#e377c2", "#17becf"
-]
+from gui.plot_style import PALETTE
+PALETA_DOMYSLNA = list(PALETTE)      # the same colours in every plot
 
 
 def formatuj_tekst_osi(tekst):
@@ -282,63 +280,22 @@ class MiniOriginDialog(QDialog):
         v_mean.addLayout(f_mean)
         left_layout.addWidget(grp_mean)
 
-        # 3. Czcionki (pt) i rozmiar pod Worda (zsynchronizowany z CDL)
-        grp_font = QGroupBox("3. Czcionka (pt), Styl i Rozmiar Warstwy (identyczny z CDL)")
-        f_font = QFormLayout(grp_font)
-
-        self.cmb_font_family = QComboBox()
-        self.cmb_font_family.addItems(["Arial", "Times New Roman", "Calibri", "Helvetica", "DejaVu Sans"])
-        self.cmb_font_family.currentTextChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Krój czcionki:", self.cmb_font_family)
-
-        self.cmb_font_style = QComboBox()
-        self.cmb_font_style.addItems(["Normalny", "Pogrubiony (Bold)", "Kursywa (Italic)", "Pogrubiona kursywa"])
-        self.cmb_font_style.currentTextChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Styl podpisów osi:", self.cmb_font_style)
-
-        self.cmb_tick_style = QComboBox()
-        self.cmb_tick_style.addItems(["Normalny", "Pogrubiony (Bold)"])
-        self.cmb_tick_style.currentTextChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Styl liczb na osiach:", self.cmb_tick_style)
-
-        self.spn_label_pt = QSpinBox()
-        self.spn_label_pt.setRange(6, 36)
-        self.spn_label_pt.setValue(11)
-        self.spn_label_pt.setSuffix(" pt")
-        self.spn_label_pt.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Podpisy osi X/Y:", self.spn_label_pt)
-
-        self.spn_tick_pt = QSpinBox()
-        self.spn_tick_pt.setRange(6, 32)
-        self.spn_tick_pt.setValue(10)
-        self.spn_tick_pt.setSuffix(" pt")
-        self.spn_tick_pt.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Liczby na osiach:", self.spn_tick_pt)
-
-        self.spn_legend_pt = QSpinBox()
-        self.spn_legend_pt.setRange(6, 32)
-        self.spn_legend_pt.setValue(10)
-        self.spn_legend_pt.setSuffix(" pt")
-        self.spn_legend_pt.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Legenda i tytuł:", self.spn_legend_pt)
-
-        self.spn_width_cm = QDoubleSpinBox()
-        self.spn_width_cm.setRange(5.0, 30.0)
-        self.spn_width_cm.setSingleStep(0.5)
-        self.spn_width_cm.setValue(15.0)
-        self.spn_width_cm.setSuffix(" cm")
-        self.spn_width_cm.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Szerokość w Wordzie:", self.spn_width_cm)
-
-        self.spn_height_cm = QDoubleSpinBox()
-        self.spn_height_cm.setRange(4.0, 25.0)
-        self.spn_height_cm.setSingleStep(0.5)
-        self.spn_height_cm.setValue(10.0)
-        self.spn_height_cm.setSuffix(" cm")
-        self.spn_height_cm.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Wysokość w Wordzie:", self.spn_height_cm)
-
-        left_layout.addWidget(grp_font)
+        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plot_style.py)
+        from gui.plot_style import PlotStylePanel
+        self.style_panel = PlotStylePanel("3. Czcionki i wygląd (wspólne z innymi oknami), rozmiar w Wordzie",
+                                          with_size=True)
+        self.style_panel.changed.connect(self.odswiez_wykres)
+        # the former names of the controls, kept for code that uses them
+        self.cmb_font_family = self.style_panel.family
+        self.cmb_font_style = self.style_panel.label_style
+        self.cmb_tick_style = self.style_panel.tick_style
+        self.spn_label_pt = self.style_panel.label_pt
+        self.spn_tick_pt = self.style_panel.tick_pt
+        self.spn_legend_pt = self.style_panel.legend_pt
+        self.spn_width_cm = self.style_panel.width_cm
+        self.spn_height_cm = self.style_panel.height_cm
+        self.cmb_grid = self.style_panel.grid
+        left_layout.addWidget(self.style_panel)
 
         # 4. Zakres osi X i Y oraz krok podziałki
         grp_scale = QGroupBox("4. Zakres osi X i Y oraz krok podziałki (puste = Auto)")
@@ -440,10 +397,6 @@ class MiniOriginDialog(QDialog):
         v_axes.addLayout(h_sup)
 
         f_grid_leg = QFormLayout()
-        self.cmb_grid = QComboBox()
-        self.cmb_grid.addItems(["Włączona (Przerywana)", "Włączona (Ciągła)", "Wyłączona"])
-        self.cmb_grid.currentIndexChanged.connect(self.odswiez_wykres)
-        f_grid_leg.addRow("Siatka (Grid):", self.cmb_grid)
 
         self.cmb_legend_loc = QComboBox()
         self.cmb_legend_loc.addItems([
@@ -745,16 +698,8 @@ class MiniOriginDialog(QDialog):
         fig.patch.set_facecolor("white")
         ax = fig.add_subplot(111)
 
-        family = self.cmb_font_family.currentText()
-        styl_txt = self.cmb_font_style.currentText()
-        weight = "bold" if "Pogrub" in styl_txt else "normal"
-        fstyle = "italic" if "Kursyw" in styl_txt or "kursyw" in styl_txt else "normal"
-
-        tick_weight = "bold" if "Pogrub" in self.cmb_tick_style.currentText() else "normal"
-
-        label_pt = self.spn_label_pt.value()
-        tick_pt = self.spn_tick_pt.value()
-        legend_pt = self.spn_legend_pt.value()
+        from gui.plot_style import apply_grid
+        style = self.style_panel.style()
 
         mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
         alpha_tla = self.spn_alpha.value()
@@ -810,28 +755,17 @@ class MiniOriginDialog(QDialog):
                     ax.yaxis.set_major_locator(MultipleLocator(ystep))
 
         if self.inp_title.text().strip():
-            ax.set_title(
-                formatuj_tekst_osi(self.inp_title.text()),
-                fontname=family, fontsize=legend_pt + 1,
-                fontweight=weight, fontstyle=fstyle, pad=8
-            )
+            ax.set_title(formatuj_tekst_osi(self.inp_title.text()), pad=8, **style.title_font())
 
-        ax.set_xlabel(formatuj_tekst_osi(self.inp_xlabel.text()), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
-        ax.set_ylabel(formatuj_tekst_osi(self.inp_ylabel.text()), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
+        ax.set_xlabel(formatuj_tekst_osi(self.inp_xlabel.text()), **style.label_font())
+        ax.set_ylabel(formatuj_tekst_osi(self.inp_ylabel.text()), **style.label_font())
 
+        ax.tick_params(labelsize=style.tick_pt, labelfontfamily=style.family)
         for tick in ax.get_xticklabels() + ax.get_yticklabels():
-            tick.set_fontname(family)
-            tick.set_fontsize(tick_pt)
-            tick.set_fontweight(tick_weight)
+            tick.set_fontweight(style.tick_weight)
             tick.set_fontstyle("normal")
 
-        grid_idx = self.cmb_grid.currentIndex()
-        if grid_idx == 0:
-            ax.grid(True, linestyle="--", alpha=0.35)
-        elif grid_idx == 1:
-            ax.grid(True, linestyle="-", alpha=0.25)
-        else:
-            ax.grid(False)
+        apply_grid(ax, style)
 
         leg_idx = self.cmb_legend_loc.currentIndex()
         if leg_idx < 5 and widoczne_serie:
@@ -842,8 +776,7 @@ class MiniOriginDialog(QDialog):
                 3: "lower left",
                 4: "lower right"
             }
-            prop = {"family": family, "size": legend_pt, "weight": "normal", "style": "normal"}
-            ax.legend(prop=prop, loc=mapa_loc.get(leg_idx, "best"), frameon=True)
+            ax.legend(prop=style.legend_prop(), loc=mapa_loc.get(leg_idx, "best"), frameon=True)
 
         fig.tight_layout(pad=0.6)
         return ax

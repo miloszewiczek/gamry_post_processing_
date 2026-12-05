@@ -34,3 +34,14 @@ GUI fixes (do together with the GUI work)
   already says "E vs odn." in that case. Renaming the columns changes exported files and
   the analyses that read the columns by name (and old pickles), so decide first with the
   user; not changed yet (2026-12-05).
+
+GUI stages put off (decided with the user on 2026-12-05; do them after the analysis windows)
+- Stage 4, main plot options: choice of the X and Y columns and of the cycle (curve) to
+  draw, a refresh button, and a preview of a measurement on a single click in the list
+  (then the "Dodaj zaznaczone do wykresu" button may go, only with the user's consent).
+- Stage 5, the "Parametry pomiaru" dialog: clear Polish labels, units, which measurements
+  the values go to, and showing the current values.
+- Stage 6, one Export menu where every export asks for the location (remembering the last
+  folder) and asks before overwriting; the formats of the exported files stay the same.
+- Also: the analysis list ("Wyniki analiz") and the result tables (AnalysisViewer) in
+  Polish; the "Osie i krzywe" dialog of the plot toolbar comes from matplotlib (English).

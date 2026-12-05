@@ -76,10 +76,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.previous_selection = None
 
     def get_sample_color(self, sample, index=0):
-        default_palette = [
-            "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", 
-            "#9467bd", "#8c564b", "#e377c2", "#000000"
-        ]
+        from gui.plot_style import PALETTE
+        default_palette = list(PALETTE)       # the same colours in every plot
         if sample not in self.sample_colors:
             self.sample_colors[sample] = default_palette[index % len(default_palette)]
         return self.sample_colors[sample]
@@ -120,27 +118,15 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.color_btn = QPushButton("Ustaw kolory próbek...")
         self.color_btn.clicked.connect(self.choose_sample_colors)
 
-        # --- KONTROLKI CZCIONKI (PUNKTACJA PT I STYL POD WORDA) ---
-        self.font_family_combo = QComboBox()
-        self.font_family_combo.addItems(["Arial", "Times New Roman", "Calibri", "Helvetica", "DejaVu Sans"])
-        
-        self.font_style_combo = QComboBox()
-        self.font_style_combo.addItems(["Normalny", "Pogrubiony (Bold)", "Kursywa (Italic)"])
-
-        self.axis_font_spin = QSpinBox()
-        self.axis_font_spin.setRange(6, 32)
-        self.axis_font_spin.setValue(11)
-        self.axis_font_spin.setSuffix(" pt")
-
-        self.tick_font_spin = QSpinBox()
-        self.tick_font_spin.setRange(6, 28)
-        self.tick_font_spin.setValue(10)
-        self.tick_font_spin.setSuffix(" pt")
-
-        self.title_font_spin = QSpinBox()
-        self.title_font_spin.setRange(6, 36)
-        self.title_font_spin.setValue(12)
-        self.title_font_spin.setSuffix(" pt")
+        # --- CZCIONKI I WYGLĄD: the common panel of all analysis windows (gui/plot_style.py) ---
+        from gui.plot_style import PlotStylePanel
+        self.style_panel = PlotStylePanel()
+        # the former names of the controls, kept for code that uses them
+        self.font_family_combo = self.style_panel.family
+        self.font_style_combo = self.style_panel.label_style
+        self.axis_font_spin = self.style_panel.label_pt
+        self.tick_font_spin = self.style_panel.tick_pt
+        self.title_font_spin = self.style_panel.title_pt
 
         self.export_excel_btn = QPushButton("Eksportuj CDL + CV do Excela (LabPlot)")
         self.export_excel_btn.setStyleSheet("background-color: #15803D; color: white; font-weight: bold; padding: 5px;")
@@ -162,17 +148,11 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         control_layout.setContentsMargins(0, 0, 0, 0)
         
         settings_group = QGroupBox("Plotting & Analysis Settings")
-        settings_group.setMaximumWidth(340) 
         
         form_layout = QFormLayout()
         form_layout.setLabelAlignment(Qt.AlignLeft)
         form_layout.addRow(QLabel("Curve Index:"), self.curve_combobox)
         form_layout.addRow(QLabel("Potential [V]:"), self.potential_spinbox)
-        form_layout.addRow(QLabel("Krój czcionki:"), self.font_family_combo)
-        form_layout.addRow(QLabel("Styl czcionki:"), self.font_style_combo)
-        form_layout.addRow(QLabel("Podpisy osi [pt]:"), self.axis_font_spin)
-        form_layout.addRow(QLabel("Liczby osi [pt]:"), self.tick_font_spin)
-        form_layout.addRow(QLabel("Tytuł/Legenda [pt]:"), self.title_font_spin)
         
         settings_layout = QVBoxLayout(settings_group)
         settings_layout.addLayout(form_layout)
@@ -192,7 +172,17 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.save_analysis_btn.clicked.connect(self.create_analysis)
         
         control_layout.addWidget(settings_group)
+        control_layout.addWidget(self.style_panel)
         control_layout.addStretch()
+        # the controls scroll when the window is low (e.g. on a MacBook Air)
+        from PyQt5.QtWidgets import QScrollArea, QFrame
+        control_scroll = QScrollArea()
+        control_scroll.setWidgetResizable(True)
+        control_scroll.setFrameShape(QFrame.NoFrame)
+        control_scroll.setWidget(control_widget)
+        control_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        control_scroll.setMinimumWidth(control_widget.sizeHint().width()
+                                       + control_scroll.verticalScrollBar().sizeHint().width())
 
         # --- PRAWY PANEL (WYKRES) ---
         canvas_widget = QWidget()
@@ -202,7 +192,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         canvas_layout.addWidget(self.canvas.toolbar)
 
         internal_splitter = QSplitter(Qt.Horizontal)
-        internal_splitter.addWidget(control_widget)
+        internal_splitter.addWidget(control_scroll)
         internal_splitter.addWidget(canvas_widget)
         internal_splitter.setSizes([340, 820])
         internal_splitter.setCollapsible(0, False)
@@ -219,45 +209,14 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.add_analysis_btn.clicked.connect(self.add_data)
 
         # Sygnały natychmiastowej aktualizacji czcionki na wykresach CV i CDL
-        self.font_family_combo.currentTextChanged.connect(self.apply_font_settings)
-        self.font_style_combo.currentTextChanged.connect(self.apply_font_settings)
-        self.axis_font_spin.valueChanged.connect(self.apply_font_settings)
-        self.tick_font_spin.valueChanged.connect(self.apply_font_settings)
-        self.title_font_spin.valueChanged.connect(self.apply_font_settings)
+        self.style_panel.changed.connect(self.apply_font_settings)
 
-    def apply_font_settings(self):
-        """Stosuje wybrany rozmiar czcionki (pt) i krój do wykresów CV i CDL."""
+    def apply_font_settings(self, *args):
+        """Stosuje wspólne ustawienia „Czcionki i wygląd” (pt, krój, styl, siatka) do wykresów CV i CDL."""
         if not hasattr(self, 'canvas') or not hasattr(self.canvas, 'figure'):
             return
-
-        family = self.font_family_combo.currentText()
-        style_txt = self.font_style_combo.currentText()
-        weight = 'bold' if 'Pogrub' in style_txt else 'normal'
-        fstyle = 'italic' if 'Kursyw' in style_txt else 'normal'
-
-        label_pt = self.axis_font_spin.value()
-        tick_pt = self.tick_font_spin.value()
-        title_pt = self.title_font_spin.value()
-
-        for ax in self.canvas.figure.axes:
-            if ax.get_title():
-                ax.set_title(ax.get_title(), fontname=family, fontsize=title_pt, fontweight=weight, fontstyle=fstyle)
-            ax.set_xlabel(ax.get_xlabel(), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
-            ax.set_ylabel(ax.get_ylabel(), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
-
-            for tick in ax.get_xticklabels() + ax.get_yticklabels():
-                tick.set_fontname(family)
-                tick.set_fontsize(tick_pt)
-                tick.set_fontweight(weight)
-                tick.set_fontstyle(fstyle)
-
-            leg = ax.get_legend()
-            if leg is not None:
-                for txt in leg.get_texts():
-                    txt.set_fontname(family)
-                    txt.set_fontsize(max(6, title_pt - 1))
-                    txt.set_fontweight(weight)
-                    txt.set_fontstyle(fstyle)
+        from gui.plot_style import apply_style
+        apply_style(self.canvas.figure, self.style_panel.style())
 
         try:
             self.canvas.figure.tight_layout()
