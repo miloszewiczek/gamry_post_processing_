@@ -85,6 +85,8 @@ class ChronopointsAnalysisWindow(QDialog):
 
 
         self._bootstrap_data(selected_indices)
+        from gui.area_warning import AreaWarning
+        self.area_warning = AreaWarning(selected_indices)   # only a message, the calculation is unchanged
         self.build_ui()
 
     def _bootstrap_data(self, selected_indices):
@@ -104,6 +106,9 @@ class ChronopointsAnalysisWindow(QDialog):
         main_layout = QHBoxLayout()
         main_layout.addWidget(self.selector, stretch = 2)
         main_layout.addWidget(self.chronop_analyzer)
-        self.setLayout(main_layout)
+        outer_layout = QVBoxLayout()
+        outer_layout.addWidget(self.area_warning)
+        outer_layout.addLayout(main_layout)
+        self.setLayout(outer_layout)
 
     
