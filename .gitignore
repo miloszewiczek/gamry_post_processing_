@@ -7,7 +7,6 @@ venv/
 .pytest_cache/
 .env
 Fugue_icons/*
-gui/resources/gamry_music/*
 *.xlsx
 .DS_Store
 
