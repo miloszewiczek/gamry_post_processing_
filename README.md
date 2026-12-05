@@ -189,20 +189,38 @@ Pliki, które testy zapisują (HDF5, pickle, kopie plików `.DTA`), trafiają do
 
 ## Struktura projektu
 
+Obliczenia (`core/`) są oddzielone od okien programu (`gui/`). `core/` nie korzysta z niczego w `gui/`.
+
 ```
-main_app.py            uruchomienie programu (okno główne)
-core/                  obliczenia
-  experiments/         typy pomiarów: CV, LSV, ECSA, chronoamperometria, OCP, EIS, próbka
-  managers/            wczytywanie plików, lista pomiarów i analiz
-  functions/           wspólne obliczenia (dopasowania, średnie krzywe)
-gui/              okna i widżety programu
-  configuration/       ustawienia domyślne i elektrody odniesienia
-  resources/           ikony i plik zasobów Qt
-tests/                 testy (pytest)
-input/                 przykładowe pliki .DTA używane przez testy
-requirements*.txt      listy pakietów
-todo.txt               lista planowanych zmian
+main_app.py              uruchomienie programu (okno główne)
+core/                    obliczenia
+  experiments/           typy pomiarów: CV, LSV, ECSA, chronoamperometria, OCP, EIS, próbka, analizy
+  managers/              wczytywanie plików, lista pomiarów, lista analiz
+  functions/             wspólne obliczenia: dopasowania (functions.py), średnie krzywe (mean_curves.py),
+                         symbole jednostek (unicode_mapping.py)
+gui/                     okna i widżety programu
+  experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
+  parameters_dialog.py   okno Parameters (powierzchnia, elektroda odniesienia, Ru)
+  analysis_window.py     lista analiz
+  double_layer.py        Cdl i ECSA
+  overpotentials.py      nadpotencjały
+  tafel.py               analiza Tafela
+  chronopoints.py        chronopunkty
+  mean_calculator.py     średnie krzywe
+  mini_origin.py         Mini Origin Plotter
+  deareis.py             uruchamianie DearEIS
+  origin_export.py       eksport do Origin
+  plotting_area.py, small_widgets.py, pandas_viewer.py, gui_functions.py, ...   wspólne elementy okien
+  configuration/         ustawienia domyślne i elektrody odniesienia
+  resources/             ikony i plik zasobów Qt
+tests/                   testy (pytest)
+input/                   przykładowe pliki .DTA używane przez testy
+requirements*.txt        listy pakietów
+todo.txt                 lista planowanych zmian
 ```
+
+Klasy pomiarów są w `core/experiments/`, a pliki pickle (*Save to Pickle*) zapisują ścieżki do tych klas.
+Dlatego przenoszenie tego folderu albo zmiana nazw klas w nim sprawi, że starych plików pickle nie da się wczytać.
 
 Ikony: [Fugue Icons](https://p.yusukekamiyamane.com/) (Yusuke Kamiyamane), licencja CC BY 3.0, zobacz
 `gui/resources/Fugue_icons/fugue-icons-3.5.6/README.txt`.
