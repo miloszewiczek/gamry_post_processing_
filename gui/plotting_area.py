@@ -290,9 +290,14 @@ class PlotManagerPanel(QWidget):
 
         self.list_widget.itemChanged.connect(self.update_canvas)
 
-        btn_delete_shortcut = QShortcut(QKeySequence("Delete"), self.list_widget)
-        btn_delete_shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
-        btn_delete_shortcut.activated.connect(self.delete_plot)    
+        # Delete (and ⌫ on macOS) removes the selected curves from the plot
+        from gui.gui_functions import delete_shortcuts
+        self.delete_shortcuts = []
+        for key in delete_shortcuts():
+            shortcut = QShortcut(key, self.list_widget)
+            shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
+            shortcut.activated.connect(self.delete_plot)
+            self.delete_shortcuts.append(shortcut)
         
 
     def add_plots(self, experiments):

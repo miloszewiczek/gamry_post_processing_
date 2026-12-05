@@ -16,6 +16,7 @@ from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelection
 from core import ExperimentLoader, ExperimentManager, Experiment
 from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
 from gui.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
+from gui.gui_functions import origin_available, delete_shortcuts
 from gui.parameters_dialog import AreaDialogBox, AreaDialog
 from gui.configuration.config import icon_path
 from core.experiments.sample import Sample
@@ -127,7 +128,7 @@ class ExperimentPanel(QWidget):
         self.action_load_folder.triggered.connect(self.load_folder)
 
         self.action_delete = QAction(QIcon(":file-delete.png"), "&Delete", self)
-        self.action_delete.setShortcut("Delete")
+        self.action_delete.setShortcuts(delete_shortcuts())    # on macOS also ⌫ (Backspace)
         self.action_delete.triggered.connect(self.delete_selected_items)
 
         self.action_save_pickle = QAction(QIcon(":leaf_plus.png"), "Save to &Pickle...", self)
@@ -173,11 +174,11 @@ class ExperimentPanel(QWidget):
         self.action_set_tag.triggered.connect(self.set_tag)
 
         self.action_set_ecsa = QAction(QIcon(":set_ecsa.png"), "Set ECSA", self)
-        self.action_set_ecsa.setShortcut("Ctrl+Q")
+        self.action_set_ecsa.setShortcut("Ctrl+Shift+C")    # not Ctrl+Q: that is ⌘Q (quit) on macOS
         self.action_set_ecsa.triggered.connect(self.set_ecsa)
 
         self.action_open_area_dialog = QAction(QIcon(":parameters.png"), "Parameters", self)
-        self.action_open_area_dialog.setShortcut("Ctrl+W")
+        self.action_open_area_dialog.setShortcut("Ctrl+Shift+P")    # not Ctrl+W: that is ⌘W (close window) on macOS
         self.action_open_area_dialog.triggered.connect(self._open_area_dialog)
 
         self.action_save_all = QAction(QIcon(":disk.png"), 'Save &All Samples', self)
@@ -186,8 +187,8 @@ class ExperimentPanel(QWidget):
 
         self.action_export_samples_to_origin = QAction(QIcon(":origin.ico"), 'Export to Origin', self)
         self.action_export_samples_to_origin.triggered.connect(self.export_samples_to_origin)
-        if sys.platform.startswith('linux'):
-            self.action_export_samples_to_origin.setDisabled(True)
+        # Shown only where Origin export can work (Windows with originpro), hidden on macOS and Linux
+        self.action_export_samples_to_origin.setVisible(origin_available())
 
         self.action_export_to_hd5 = QAction(QIcon(":save_hd5.png"), 'Export to HD5', self)
         self.action_export_to_hd5.triggered.connect(self.save_both_to_hd5)
@@ -658,6 +659,16 @@ class ExperimentPanel(QWidget):
         if node_type == "SAMPLE":
             self._delete_samples_logic(objects)
         elif node_type == "EXPERIMENT":
+            # Ask first, like for samples: on macOS the ⌫ key now deletes, so a slip is easier
+            names = '\n'.join(f'• {exp.file_name}' for exp in objects[:10])
+            if len(objects) > 10:
+                names += f'\n... i {len(objects) - 10} więcej'
+            reply = QMessageBox.question(self, 'Usuwanie pomiarów',
+                                         f'Usunąć z listy {len(objects)} zaznaczonych pomiarów?\n\n{names}\n\n'
+                                         'Pliki na dysku nie zostaną usunięte.',
+                                         QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if reply != QMessageBox.Yes:
+                return
             for exp in objects:
                 self.manager.delete_experiment_by_id(exp.id)
                 self._remove_experiment_from_model(exp)
@@ -747,10 +758,9 @@ class ExperimentPanel(QWidget):
         source_index = self.proxy_model.mapToSource(proxy_index)
         identity = source_index.data(Qt.UserRole)
 
+        # A double click on a sample only expands or collapses it (the tree view does that itself)
         if isinstance(identity, Experiment):
             self._show_experiment_info(identity)
-        elif isinstance(identity, Sample):
-            print('DUPA')
 
     def _show_experiment_info(self, experiment: Experiment):
         dialog = ExperimentInfoDialog(experiment, self)

@@ -75,6 +75,29 @@ def add_category(combo: QComboBox, text):
     combo.insertSeparator(index + 1)
 
 
+def origin_available() -> bool:
+    """
+    True when export to Origin can work: on Windows with the "originpro" package installed
+    (it needs OriginLab Origin). Elsewhere (macOS, Linux) the Origin export buttons are hidden.
+    """
+    import importlib.util
+    import sys
+    return sys.platform == 'win32' and importlib.util.find_spec('originpro') is not None
+
+
+def delete_shortcuts() -> list:
+    """
+    Keys that delete the selected items. On a Mac keyboard the key labelled "delete" (⌫) is
+    Backspace for Qt, and the forward Delete key exists only as fn+⌫, so both are used there.
+    """
+    import sys
+    from PyQt5.QtGui import QKeySequence
+    keys = [QKeySequence('Delete')]
+    if sys.platform == 'darwin':
+        keys.append(QKeySequence('Backspace'))
+    return keys
+
+
 def show_origin_unavailable(parent = None):
     """Inform the user that Origin export needs Windows with Origin and the originpro package."""
     from PyQt5.QtWidgets import QMessageBox

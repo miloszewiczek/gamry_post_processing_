@@ -83,6 +83,9 @@ class AnalysisViewer(QDialog):
 
         self.to_origin_btn = QToolButton()
         self.to_origin_btn.setDefaultAction(self.action_origin_export)
+        # Shown only where Origin export can work (Windows with originpro), hidden on macOS and Linux
+        from gui.gui_functions import origin_available
+        self.to_origin_btn.setVisible(origin_available())
 
         # 3. Opcjonalnie: ustawiasz rozmiar ikony, jeśli domyślny Ci nie odpowiada
         from PyQt5.QtCore import QSize
