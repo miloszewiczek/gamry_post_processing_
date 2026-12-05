@@ -42,16 +42,17 @@ class MeanCalculator(QDialog):
                                      'branch by branch, only where all curves overlap (no extrapolation).'))
         main_layout.addWidget(self.table)
 
-        button_layout = QHBoxLayout()
+        # Common frame: one row of buttons at the bottom, the calculation highlighted
+        from gui.analysis_frame import ButtonRow
         calculate_button = QPushButton('Calculate mean')
         calculate_button.clicked.connect(self.calculate_mean)
-        button_layout.addStretch()
-        button_layout.addWidget(calculate_button)
-        main_layout.addLayout(button_layout)
+        self.buttons = ButtonRow(self, primary=[calculate_button])
+        main_layout.addLayout(self.buttons)
 
         self.table.setColumnWidth(0, 400)
         self.table.setColumnWidth(1, 40)
-        self.resize(550, 400)
+        from gui.analysis_frame import fit_to_screen
+        fit_to_screen(self, 600, 450)
         self.table.horizontalHeader().setStretchLastSection(True)
 
     def populate(self, experiments: list[Experiment]):

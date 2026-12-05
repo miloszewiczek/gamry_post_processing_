@@ -78,3 +78,42 @@ def choose_scale(values, quantity: Quantity) -> tuple[float, str]:
         if largest >= size:
             return 1.0 / size, prefix + quantity.unit
     return 1.0 / PREFIXES[-1][0], PREFIXES[-1][1] + quantity.unit
+
+
+def tick_text(value: float, factor: float = 1.0) -> str:
+    """A tick number shown in the scaled unit: no rounding noise, no '-0', a real minus sign."""
+    shown = round(value * factor, 9)
+    text = f'{shown:.6g}'
+    if text in ('-0', '0'):
+        return '0'
+    return text.replace('-', '−')
+
+
+def show_in_units(ax, quantity: Quantity, values, axis: str = 'y') -> tuple[float, str]:
+    """
+    Show an axis in a readable unit (A, mA, µA, nA) instead of a "1e-6" multiplier. Only the
+    numbers on the axis are scaled; the drawn data stay in the base unit, so lines, cursors and
+    clicks keep their values.
+    """
+    from matplotlib.ticker import FuncFormatter
+    factor, unit = choose_scale(values, quantity)
+    target = ax.yaxis if axis == 'y' else ax.xaxis
+    target.set_major_formatter(FuncFormatter(lambda v, _pos, f=factor: tick_text(v, f)))
+    target.set_label_text(quantity.label(unit))
+    return factor, unit
+
+
+def with_prefix(value: float, unit: str, digits: int = 3) -> str:
+    """A single result with a readable prefix, e.g. 3.51e-6 F → '3.51 µF'."""
+    if value is None or not np.isfinite(value):
+        return f'– {unit}'
+    for size, prefix in PREFIXES:
+        if abs(value) >= size:
+            break
+    if value == 0:
+        size, prefix = 1.0, ''
+    return f'{value / size:.{digits}g} {prefix}{unit}'.replace('-', '−')
+
+
+# Quantity of the CDL fit plot: the current difference Ia − Ic, stored in A
+DELTA_I = Quantity('ΔI', r'$\Delta I = I_a - I_c$', 'ΔI = Ia − Ic', 'A', scalable=True)

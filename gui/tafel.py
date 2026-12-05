@@ -30,7 +30,8 @@ class TafelAnalysisWindow(QDialog):
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
         self.setWindowTitle("Tafel Analysis")
-        self.resize(1400, 600)
+        from gui.analysis_frame import fit_to_screen
+        fit_to_screen(self, 1400, 760)
         
         self.manager = manager
         
@@ -47,6 +48,7 @@ class TafelAnalysisWindow(QDialog):
 
 
         self._bootstrap_data(selected_indices)
+        self.selected_indices = selected_indices
         self.build_ui()
 
     def _bootstrap_data(self, selected_indices):
@@ -60,11 +62,12 @@ class TafelAnalysisWindow(QDialog):
                         LSV_experiment.process_data()
 
     def build_ui(self):
-
-        main_layout = QHBoxLayout()
-        main_layout.addWidget(self.selector, stretch = 2)
-        main_layout.addWidget(self.tafel_analyzer)
-        self.setLayout(main_layout)
+        from gui.analysis_frame import analysis_layout, ButtonRow
+        from gui.area_warning import AreaWarning
+        # Tafel slopes use j_GEO: warn when the area is not set (the calculation is unchanged)
+        self.area_warning = AreaWarning(self.selected_indices)
+        self.buttons = ButtonRow(self, primary=[self.tafel_analyzer.plot_btn])
+        analysis_layout(self, self.selector, self.tafel_analyzer, top=[self.area_warning], buttons=self.buttons)
 
 
 class TafelCoreWidget(QWidget):
@@ -87,16 +90,34 @@ class TafelCoreWidget(QWidget):
         # Wywołujemy metodę budującą interfejs (może być nadpisana w potomku)
         self.setup_ui()
 
+    # What to do with each measurement of the queue (shown in the blue bar)
+    INSTRUCTION = 'zaznacz myszą zakres do dopasowania na górnym wykresie; Enter = zatwierdź i dalej, Esc = przerwij'
+
     def setup_ui(self):
-        """Domyślny, pionowy układ dla TafelCoreWidget."""
+        """Domyślny, pionowy układ dla TafelCoreWidget: pasek wykresu, pasek instrukcji, wykres.
+        Przycisk startu (plot_btn) umieszcza okno w dolnym rzędzie przycisków."""
+        from gui.analysis_frame import InfoBar
 
         self.plot_btn = QPushButton('Start Analysis Queue')
         self.plot_btn.clicked.connect(self.start_analysis_queue)
+        self.info_bar = InfoBar('Przenieś pomiary na listę „To analysis” i kliknij „Start Analysis Queue”.')
         plot_layout = QVBoxLayout()
-        plot_layout.addWidget(self.canvas)
+        plot_layout.setContentsMargins(0, 0, 0, 0)
         plot_layout.addWidget(self.canvas.toolbar)
-        plot_layout.addWidget(self.plot_btn)
+        plot_layout.addWidget(self.info_bar)
+        plot_layout.addWidget(self.canvas, 1)
         self.setLayout(plot_layout)
+
+    def show_progress(self, sample, cycle_num, exp):
+        """Which measurement of the queue is shown, in the blue bar and in the window title."""
+        number, total = self.current_exp_index + 1, len(self.experiment_queue)
+        window = self.window()
+        if not hasattr(self, '_base_title'):
+            self._base_title = window.windowTitle()
+        window.setWindowTitle(f'{self._base_title} – pomiar {number} z {total}')
+        if hasattr(self, 'info_bar'):
+            self.info_bar.setText(f'<b>Pomiar {number} z {total}:</b> {exp.file_name} '
+                                  f'(próbka {sample.sample_name}, cykl {cycle_num}) – {self.INSTRUCTION}.')
 
     def set_experiments(self, experiments):
         self.experiments = experiments
@@ -129,14 +150,17 @@ class TafelCoreWidget(QWidget):
     def load_current_experiment(self):
         """Ładuje i rysuje wykres dla bieżącego eksperymentu z kolejki."""
         if self.current_exp_index >= len(self.experiment_queue):
-            
+            if hasattr(self, 'info_bar'):
+                self.info_bar.setText(f'Gotowe: przeanalizowano pomiary: {len(self.experiment_queue)}. '
+                                      'Wynik jest na liście „Wyniki analiz” w głównym oknie.')
             print(self.create_analysis())
             QMessageBox.information(self, "Koniec", "Przeanalizowano wszystkie próbki z kolejki!")
             return
 
         sample, cycle_num, exp = self.experiment_queue[self.current_exp_index]
         
-        self.setWindowTitle(f"Tafel Analysis - [{sample.sample_name}] Cykl {cycle_num} ({self.current_exp_index + 1}/{len(self.experiment_queue)})")
+        # (this widget sits inside the window, so its own title was never visible)
+        self.show_progress(sample, cycle_num, exp)
         self.get_data_from_experiment(exp)
         self.plot_on_canvas()
         self.setFocus()

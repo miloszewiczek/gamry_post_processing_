@@ -13,6 +13,7 @@ from core.experiments import Experiment
 from matplotlib.widgets import SpanSelector
 from scipy.stats import linregress
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
+from gui.plot_units import quantity_of, show_in_units, with_prefix, DELTA_I
 
 
 
@@ -37,6 +38,22 @@ class PlotToolbar(NavigationToolbar):
         (None, None, None, None),
         ('Save', 'Zapisz wykres do pliku (PNG, PDF, SVG…)', 'filesave', 'save_figure'),
     ]
+
+
+class AnalysisPlotToolbar(PlotToolbar):
+    """The Polish plot toolbar of the analysis windows; they keep the margins button they had."""
+    toolitems = PlotToolbar.toolitems[:6] + [
+        ('Subplots', 'Marginesy wykresu', 'subplots', 'configure_subplots'),
+    ] + PlotToolbar.toolitems[6:]
+
+    def configure_subplots(self, *args):
+        # A figure with automatic (constrained) margins ignores manual margins: switch the
+        # automatic margins off first, so the "Marginesy wykresu" sliders work as before.
+        figure = self.canvas.figure
+        engine = figure.get_layout_engine()
+        if engine is not None and not engine.adjust_compatible:
+            figure.set_layout_engine(None)
+        return super().configure_subplots(*args)
 
 
 def plot_labels(experiments) -> list[str]:
@@ -540,34 +557,73 @@ class PlottingArea(QWidget):
     
 
 class DoubleLayerCanvas(FigureCanvas):
+    """
+    Two plots of the CDL window: the CV curves (left or top) and the linear fit of the current
+    difference vs scan rate (right or bottom).
+
+    The layout does not depend on what is drawn: both plots keep the same proportions, the
+    margins are computed once for the labels (constrained layout), and the fit result is a box
+    in the upper-left corner of the fit plot (not a legend, which used to squeeze the plots).
+    When the canvas is narrow the plots are placed one above the other.
+    """
     data_requested = pyqtSignal(list)
 
-    def __init__(self):
-        # Tworzymy figurę o panoramicznych proporcjach pod dwa wykresy obok siebie
-        self.fig = Figure(figsize=(10, 4.5), dpi=100)
-        super().__init__(self.fig)
-        
-        self.toolbar = NavigationToolbar(self)
+    BOX_ASPECT = 0.75           # height / width of each plot
+    STACK_BELOW = 1.25          # canvas width / height under which the plots are stacked
+    MAX_BOX_LINES = 3           # more fit results than this: only in the table under the plots
+    SHORT_NAME = 14             # characters of a sample name shown in the box
 
-        # Tworzymy od razu 2 podwykresy (1 wiersz, 2 kolumny)
+    def __init__(self):
+        self.fig = Figure(figsize=(10, 4.5), dpi=100, layout='constrained')
+        super().__init__(self.fig)
+
+        self.toolbar = AnalysisPlotToolbar(self)
+
         self.ax_cv, self.ax_cdl = self.fig.subplots(1, 2)
-        
-        # Inicjalne przygotowanie osi (żeby okno nie było puste na starcie)
+        self.stacked = False
+        self.fit_results = []               # [{'label', 'color', 'slope', 'cdl', 'r2'}]
+        self.results_box = None
+        self.results_font = {}
+        self.cv_quantity = None
         self.clear_all()
 
+    # ---- layout ------------------------------------------------------------------------
+    def _prepare_axes(self):
+        for ax in (self.ax_cv, self.ax_cdl):
+            ax.set_box_aspect(self.BOX_ASPECT)
+            ax.grid(True, alpha=0.3)
+        self.ax_cv.set_title("Cyclic Voltammetry")
+        self.ax_cdl.set_title("$C_{dl}$ Linear Fit")
+        self.ax_cdl.set_xlabel("Scan rate [V/s]")
+        self.ax_cdl.set_ylabel(DELTA_I.label())
+
+    def arrange(self, stacked: bool):
+        """Side by side, or one above the other."""
+        if stacked == self.stacked:
+            return
+        self.stacked = stacked
+        grid = self.fig.add_gridspec(2, 1) if stacked else self.fig.add_gridspec(1, 2)
+        self.ax_cv.set_subplotspec(grid[0])
+        self.ax_cdl.set_subplotspec(grid[1])
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        width, height = self.width(), self.height()
+        if width > 0 and height > 0:
+            self.arrange(width < self.STACK_BELOW * height)
+            self.update_results_box()
+            self.draw_idle()
+
+    # ---- CV curves -----------------------------------------------------------------------
     def clear_all(self):
         """Resetuje oba wykresy i nakłada domyślne siatki."""
         self.ax_cv.clear()
         self.ax_cdl.clear()
-        
-        self.ax_cv.set_title("Cyclic Voltammetry")
-        self.ax_cv.grid(True, alpha=0.3)
-        
-        self.ax_cdl.set_title("$C_{dl}$ Linear Fit")
-        self.ax_cdl.grid(True, alpha=0.3)
-        
+        self.results_box = None
+        self.fit_results = []
+        self.cv_quantity = None
+        self._prepare_axes()
         self.v_line = self.ax_cv.axvline(color='gray', linestyle="--", linewidth=0.8, visible=True)
-        self.fig.tight_layout()
         self.draw_idle()
 
     def clear_except_line(self):
@@ -577,47 +633,43 @@ class DoubleLayerCanvas(FigureCanvas):
 
     def plot_cv_curves(self, experiments_dict: dict[Experiment, list[pd.DataFrame]], **kwargs):
         """Rysuje TYLKO lewy wykres z woltamperometrią."""
-        self.ax_cv.set_title("Cyclic Voltammetry")
-        self.ax_cv.grid(True, alpha=0.3)
-
+        if not experiments_dict:
+            return
         first_exp = list(experiments_dict.keys())[0]
-        self.ax_cv.set_xlabel(first_exp.default_x_plot)
-        self.ax_cv.set_ylabel(first_exp.default_y_plot)
+        for experiment, data in experiments_dict.items():
+            for df in data:
+                self.ax_cv.plot(df.iloc[:, 0], df.iloc[:, 1], label=experiment.file_name, **kwargs)
+                # the axis titles come from the columns that are really drawn
+                self.cv_quantity = (quantity_of(df.columns[0], experiment), quantity_of(df.columns[1], experiment))
 
-        if experiments_dict:
-            for experiment, data in experiments_dict.items():
-                for df in data:
-                    self.ax_cv.plot(df.iloc[:,0], df.iloc[:,1], label = 'Dupa', **kwargs)
-            
         self.move_vline(first_exp.get_half_potential())
         self.ax_cv.relim()
         self.ax_cv.autoscale_view()
-        self.fig.tight_layout()
+        self.update_units()
         self.draw_idle()
 
-    def plot_cdl_fit(self, sample:str, data, clear = False, **kwargs):
+    # ---- CDL fit ---------------------------------------------------------------------------
+    def clear_fit(self):
+        """Empty fit plot, with the same axes, titles and proportions."""
+        self.ax_cdl.clear()
+        self.results_box = None
+        self.fit_results = []
+        self._prepare_axes()
+        self.draw_idle()
+
+    def plot_cdl_fit(self, sample: str, data, clear=False, **kwargs):
         """Rysuje TYLKO prawy wykres na podstawie wyników z funkcji obliczeniowej."""
         if clear == True:
-            self.ax_cdl.clear()
-        self.ax_cdl.set_title("$C_{dl}$ Linear Fit")
-        self.ax_cdl.grid(True, alpha=0.3)
+            self.clear_fit()
 
-        # BEZPIECZNE SPRAWDZENIE: 
-        # Jeśli dostaliśmy pojedynczy DataFrame, zamieniamy go w listę jednoelementową.
-        # Sprawdzanie pustki robimy za pomocą właściwości .empty dedykowanej dla Pandasa.
         if isinstance(data, pd.DataFrame):
             if data.empty:
                 self.draw_idle()
                 return
             data = [data]
-        
-        # Jeśli to zwykła lista i jest pusta
         elif not data:
             self.draw_idle()
             return
-
-        #Right now it's only 1 dataframe. Need to fix it TODO.
-
 
         df = data['df_data']
         fitting_data_df = data['df_fitting']
@@ -625,28 +677,83 @@ class DoubleLayerCanvas(FigureCanvas):
         r_square = fitting_data_df['R^2'].iloc[0]
         cdl = fitting_data_df['Cdl [F]'].iloc[0] if 'Cdl [F]' in fitting_data_df else slope / 2
 
-        # 1. Rysujemy punkty pomiarowe (Scanrate vs Difference)
-        self.ax_cdl.plot(
-            df['Scanrate [V/s]'], 
-            df['Difference [A]'], 
-            'o', 
-            **kwargs
-        )
-        # 2. Rysujemy dopasowaną prostą regresji
-        self.ax_cdl.plot(
-            df['Scanrate [V/s]'], 
-            df['Line fit [A]'], 
-            '--', 
-            label=f'{sample}\nSlope: {slope:.2e}, C$_{{dl}}$ = {cdl:.2e} F, r$^2$ = {r_square:.2f}',
-            **kwargs
-        )
+        # 1. Punkty pomiarowe (Scanrate vs Difference), 2. dopasowana prosta
+        self.ax_cdl.plot(df['Scanrate [V/s]'], df['Difference [A]'], 'o', **kwargs)
+        self.ax_cdl.plot(df['Scanrate [V/s]'], df['Line fit [A]'], '--', label=sample or None, **kwargs)
 
-        self.ax_cdl.set_xlabel("Scan rate [V/s]")
-        self.ax_cdl.set_ylabel(r"$\Delta I = I_a - I_c$ [A]")
-        self.ax_cdl.legend()
-        
-        self.fig.tight_layout()
+        self.fit_results.append({'label': sample, 'color': kwargs.get('color'),
+                                 'slope': slope, 'cdl': cdl, 'r2': r_square})
+        self.update_units()
+        self.update_results_box()
         self.draw_idle()
+
+    # ---- units and the result box ----------------------------------------------------------
+    def update_units(self):
+        """Axis numbers in A, mA, µA … (only the drawing; the data stay in A)."""
+        if self.cv_quantity is not None:
+            x_quantity, y_quantity = self.cv_quantity
+            curves = [line for line in self.ax_cv.lines if line is not self.v_line]
+            y_values = np.concatenate([np.asarray(l.get_ydata(), float) for l in curves]) if curves else []
+            show_in_units(self.ax_cv, y_quantity, y_values, axis='y')
+            show_in_units(self.ax_cv, x_quantity, [], axis='x')
+        fit_values = [np.asarray(l.get_ydata(), float) for l in self.ax_cdl.lines]
+        show_in_units(self.ax_cdl, DELTA_I, np.concatenate(fit_values) if fit_values else [], axis='y')
+
+    def set_results_font(self, font: dict):
+        """Font of the result box (the legend font of the common "Czcionki i wygląd" settings)."""
+        self.results_font = dict(font)
+        self.update_results_box()
+
+    def _short(self, label: str) -> str:
+        return label if len(label) <= self.SHORT_NAME else label[:self.SHORT_NAME - 1] + '…'
+
+    def _box_variants(self) -> list[str]:
+        """Texts for the box, from the most detailed to the shortest."""
+        results = self.fit_results
+        if len(results) == 1:
+            r = results[0]
+            lines = [f"Slope = {with_prefix(r['slope'], 'A·s/V')}",
+                     f"C$_{{dl}}$ = {with_prefix(r['cdl'], 'F')}",
+                     f"r$^2$ = {r['r2']:.4f}"]
+            if r['label']:
+                lines.insert(0, self._short(r['label']))
+            return ['\n'.join(lines), '\n'.join(lines[-3:])]
+        table_note = 'Wyniki: tabela pod wykresami'
+        if len(results) <= self.MAX_BOX_LINES:
+            full = '\n'.join(f"{self._short(r['label'])}: C$_{{dl}}$ = {with_prefix(r['cdl'], 'F')}, "
+                             f"r$^2$ = {r['r2']:.4f}" for r in results)
+            short = '\n'.join(f"{self._short(r['label'])}: C$_{{dl}}$ = {with_prefix(r['cdl'], 'F')}" for r in results)
+            return [full, short, table_note]
+        return [table_note]
+
+    def update_results_box(self):
+        """The fit result in the upper-left corner of the fit plot, always inside the plot."""
+        if self.results_box is not None:
+            self.results_box.remove()
+            self.results_box = None
+        if not self.fit_results:
+            return
+        variants = self._box_variants()
+        box = self.ax_cdl.text(0.03, 0.97, variants[0], transform=self.ax_cdl.transAxes,
+                               ha='left', va='top', clip_on=True, zorder=5,
+                               bbox=dict(boxstyle='round,pad=0.35', facecolor='white',
+                                         edgecolor='0.7', alpha=0.9),
+                               **self.results_font)
+        box.set_in_layout(False)            # the box never moves the plots
+        self.results_box = box
+        # take the first text that fits inside the plot at its current size
+        try:
+            self.fig.draw_without_rendering()
+            renderer = self.get_renderer()
+            inside = self.ax_cdl.get_window_extent(renderer)
+            pad = 0.35 * box.get_fontsize() * self.fig.dpi / 72 + 2      # the frame around the text
+            for text in variants:
+                box.set_text(text)
+                extent = box.get_window_extent(renderer)
+                if extent.x1 + pad <= inside.x1 and extent.y0 - pad >= inside.y0:
+                    break
+        except Exception:
+            pass
 
     def move_vline(self, position):
 
@@ -671,7 +778,7 @@ class TafelCanvas(FigureCanvas):
         # Tworzymy pierwszy wykres (górny)
         self.tafel_cv = self.fig.add_subplot(2, 1, 1)
         self.regression_line = None
-        self.toolbar = NavigationToolbar(self)
+        self.toolbar = AnalysisPlotToolbar(self)
 
         # Tworzymy drugi wykres (dolny) i łączymy oś X z górnym
         self.tafel_derivative = self.fig.add_subplot(2, 1, 2, sharex=self.tafel_cv)
@@ -772,7 +879,7 @@ class ChronopointCanvas(FigureCanvas):
         self.ax.set_ylabel('$j_{GEO}$ [A/cm²]')
 
         self.callback = storage
-        self.toolbar = NavigationToolbar(self)
+        self.toolbar = AnalysisPlotToolbar(self)
 
         # (A second super().__init__ call used to be here; it re-created the canvas and
         # left the toolbar pointing to a deleted widget, so the window showed no toolbar.)

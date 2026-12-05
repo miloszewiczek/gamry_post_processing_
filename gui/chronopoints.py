@@ -31,6 +31,8 @@ class ChronopointsCoreWidget(TafelCoreWidget):
         self.stored_points = []
         self.default_analysis_prefix = 'Chronop'
 
+    INSTRUCTION = 'kliknij punkt na wykresie; Enter = zatwierdź i dalej, Esc = przerwij'
+
     
     def _bootstrap_data(self, selected_indices):
         return super()._bootstrap_data(selected_indices, Chronoamperometry)
@@ -68,7 +70,8 @@ class ChronopointsAnalysisWindow(QDialog):
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
         self.setWindowTitle("ChronoPoint Analysis")
-        self.resize(1400, 600)
+        from gui.analysis_frame import fit_to_screen
+        fit_to_screen(self, 1400, 760)
         
         self.manager = manager
         
@@ -103,12 +106,8 @@ class ChronopointsAnalysisWindow(QDialog):
 
     def build_ui(self):
 
-        main_layout = QHBoxLayout()
-        main_layout.addWidget(self.selector, stretch = 2)
-        main_layout.addWidget(self.chronop_analyzer)
-        outer_layout = QVBoxLayout()
-        outer_layout.addWidget(self.area_warning)
-        outer_layout.addLayout(main_layout)
-        self.setLayout(outer_layout)
+        from gui.analysis_frame import analysis_layout, ButtonRow
+        self.buttons = ButtonRow(self, primary=[self.chronop_analyzer.plot_btn])
+        analysis_layout(self, self.selector, self.chronop_analyzer, top=[self.area_warning], buttons=self.buttons)
 
     

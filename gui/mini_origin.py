@@ -121,7 +121,8 @@ class MiniOriginDialog(QDialog):
     def __init__(self, selected_experiments=None, manager=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Mini Origin – Stylizacja Wykresu, Jednostki (m²/cm⁻²), Skala Osi & Eksport LabPlot")
-        self.resize(1420, 890)
+        from gui.analysis_frame import fit_to_screen
+        fit_to_screen(self, 1400, 860)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
 
         self.manager = manager
@@ -182,15 +183,14 @@ class MiniOriginDialog(QDialog):
             })
 
     def _zbuduj_interfejs(self):
-        main_layout = QHBoxLayout(self)
+        main_layout = QVBoxLayout(self)
         splitter = QSplitter(Qt.Horizontal)
-        main_layout.addWidget(splitter)
+        main_layout.addWidget(splitter, 1)
 
         # ================= LEWY PANEL USTAWIEŃ (PRZEWIJANY) =================
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
-        left_scroll.setMinimumWidth(440)
-        left_scroll.setMaximumWidth(485)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         left_scroll.setFrameShape(QFrame.NoFrame)
 
         left_widget = QWidget()
@@ -213,7 +213,6 @@ class MiniOriginDialog(QDialog):
         btn_unsel_all = QPushButton("Odznacz wszystkie")
         btn_unsel_all.clicked.connect(lambda: self.ustaw_widocznosc_wszystkich(False))
         btn_del_cur = QPushButton("Usuń wybraną")
-        btn_del_cur.setStyleSheet("color: #DC2626;")
         btn_del_cur.clicked.connect(self.usun_wybrana_krzywa)
         h_sel_btns.addWidget(btn_sel_all)
         h_sel_btns.addWidget(btn_unsel_all)
@@ -238,7 +237,6 @@ class MiniOriginDialog(QDialog):
         f_krzywa.addRow("Grubość linii:", self.spn_line_width)
 
         btn_kolor = QPushButton("Zmień kolor zaznaczonej krzywej / tła...")
-        btn_kolor.setStyleSheet("background-color: #2563EB; color: white; font-weight: bold; padding: 5px;")
         btn_kolor.clicked.connect(self.zmien_kolor)
         f_krzywa.addRow(btn_kolor)
 
@@ -250,12 +248,10 @@ class MiniOriginDialog(QDialog):
         v_mean = QVBoxLayout(grp_mean)
 
         btn_add_mean = QPushButton("Dodaj średnią + obszar tła z zaznaczonych krzywych")
-        btn_add_mean.setStyleSheet("background-color: #0D9488; color: white; font-weight: bold; padding: 6px;")
         btn_add_mean.clicked.connect(self.utworz_srednia_z_zaznaczonych)
         v_mean.addWidget(btn_add_mean)
 
         btn_auto_group_mean = QPushButton("Uśrednij osobno każdą próbkę (wg folderu / tagu)")
-        btn_auto_group_mean.setStyleSheet("background-color: #0284C7; color: white; font-weight: bold; padding: 5px;")
         btn_auto_group_mean.clicked.connect(self.utworz_srednie_wg_probek)
         v_mean.addWidget(btn_auto_group_mean)
 
@@ -415,16 +411,15 @@ class MiniOriginDialog(QDialog):
 
         # 6. Przyciski zapisu
         btn_save_excel = QPushButton("Zapisz kolumny X i Y do Excela / CSV (pod LabPlot)")
-        btn_save_excel.setStyleSheet("background-color: #15803D; color: white; font-weight: bold; padding: 8px;")
         btn_save_excel.clicked.connect(self.eksportuj_xy_do_pliku)
-        left_layout.addWidget(btn_save_excel)
 
         btn_save_img = QPushButton("Zapisz wykres w skali 1:1 dla Worda (300 DPI)")
-        btn_save_img.setStyleSheet("background-color: #2563EB; color: white; font-weight: bold; padding: 8px;")
         btn_save_img.clicked.connect(self.zapisz_obrazek)
-        left_layout.addWidget(btn_save_img)
+        self.btn_save_excel, self.btn_save_img = btn_save_excel, btn_save_img
 
         left_layout.addStretch()
+        # the settings column is as wide as its content; it scrolls only up and down
+        left_scroll.setMinimumWidth(left_widget.sizeHint().width() + left_scroll.verticalScrollBar().sizeHint().width())
         splitter.addWidget(left_scroll)
 
         # ================= PRAWY PANEL WYKRESU (WYŚRODKOWANA KARTKA 1:1) =================
@@ -435,7 +430,8 @@ class MiniOriginDialog(QDialog):
         self.fig = Figure(figsize=(15.0 / 2.54, 10.0 / 2.54), dpi=100, facecolor="white")
         self.canvas = FigureCanvas(self.fig)
         self.ax = self.fig.add_subplot(111)
-        self.toolbar = NavigationToolbar(self.canvas, self)
+        from gui.plotting_area import AnalysisPlotToolbar
+        self.toolbar = AnalysisPlotToolbar(self.canvas, self)
 
         self.canvas_scroll = QScrollArea()
         self.canvas_scroll.setWidgetResizable(False)
@@ -447,6 +443,11 @@ class MiniOriginDialog(QDialog):
         right_layout.addWidget(self.canvas_scroll)
         splitter.addWidget(right_widget)
         splitter.setStretchFactor(1, 1)
+
+        # Common frame: the save buttons in one row at the bottom, the figure highlighted
+        from gui.analysis_frame import ButtonRow
+        self.buttons = ButtonRow(self, primary=[btn_save_img], secondary=[btn_save_excel])
+        main_layout.addLayout(self.buttons)
 
         self._odswiez_liste_widget()
         if self.serie:

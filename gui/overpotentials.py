@@ -98,7 +98,6 @@ class OverpotentialsWindow(QDialog):
         button_layout = QHBoxLayout()
         button_layout.addWidget(QLabel('Chosen current densities [A/cm²]'))
         button_layout.addWidget(self.reset_btn)
-        button_layout.addWidget(self.calculate_btn)
 
         self.current_densities_layout = QVBoxLayout()        
 
@@ -110,8 +109,14 @@ class OverpotentialsWindow(QDialog):
         main_layout.addLayout(current_densities_layout)
         main_layout.addLayout(button_layout)
         main_layout.addLayout(self.current_densities_layout)
+        main_layout.addStretch()
+        # Common frame: one row of buttons at the bottom, the calculation highlighted
+        from gui.analysis_frame import ButtonRow, fit_to_screen
+        self.buttons = ButtonRow(self, primary=[self.calculate_btn])
+        main_layout.addLayout(self.buttons)
 
         self.setLayout(main_layout)
+        fit_to_screen(self, 640, 560)
         self.line_edit.setFocus()
 
     def bootstrap_data(self, sample_dict):

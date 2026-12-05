@@ -111,5 +111,6 @@ def test_cdl_window(qapp):
 
     assert {'Slope', 'Cdl [F]', 'Cdl integral [F]'} <= set(widget.fitting_data.columns)
     assert widget.curve_combobox.currentText() == '2'      # default: last cycle common to all files
-    legend = [t.get_text() for t in widget.canvas.ax_cdl.get_legend().get_texts()]
-    assert legend and all('C$_{dl}$' in text for text in legend)
+    # the result is in a box on the fit plot and in the table under the plots (no legend)
+    assert 'C$_{dl}$' in widget.canvas.results_box.get_text()
+    assert widget.results_table.rowCount() == len(widget.fitting_data)
