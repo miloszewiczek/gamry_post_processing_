@@ -7,7 +7,7 @@ venv/
 .pytest_cache/
 .env
 Fugue_icons/*
-gui_PtQt/resources/gamry_music/*
+gui/resources/gamry_music/*
 *.xlsx
 .DS_Store
 
@@ -16,8 +16,8 @@ gui_PtQt/resources/gamry_music/*
 *.pkl
 dane.csv
 song1.mp3
-gui_PtQt/Parametry_EIS_Tabela_Doktorat.csv
-gui_PtQt/Warstwy_EIS_Zestawienie.jpg
+gui/Parametry_EIS_Tabela_Doktorat.csv
+gui/Warstwy_EIS_Zestawienie.jpg
 
 # input/: only the files the tests need are tracked; everything else stays local
 input/*

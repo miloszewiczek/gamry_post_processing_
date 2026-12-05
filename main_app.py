@@ -1,14 +1,14 @@
 from core import ExperimentLoader, ExperimentManager, analysis_manager
-from gui_PtQt.loading_bar import ExperimentPanel
-from gui_PtQt.plotting_area import PlottingArea, PlotManagerPanel
-from gui_PtQt.toolbar import MainToolbar
+from gui.loading_bar import ExperimentPanel
+from gui.plotting_area import PlottingArea, PlotManagerPanel
+from gui.toolbar import MainToolbar
 from core.experiments import *
 from PyQt5.Qt import QApplication, QMainWindow, QWidget, QHBoxLayout, QSplitter
 from PyQt5.QtCore import Qt, QCoreApplication
 from sys import argv
 import sys
 import traceback
-from gui_PtQt.configuration.config import defaults
+from gui.configuration.config import defaults
 from core import AnalysisWindow
 from PyQt5.QtWidgets import QAction, QMenu, QMenuBar
 from PyQt5.QtMultimedia import QMediaPlayer, QMediaContent
@@ -89,7 +89,7 @@ class MainWindow(QMainWindow):
 
     # def play_gejtos(self):
     #     from PyQt5.QtCore import QUrl
-    #     from gui_PtQt.resources.music import get_song, get_cursor
+    #     from gui.resources.music import get_song, get_cursor
     #     url = get_song()
     #     cursor = get_cursor()
     #     self.setCursor(cursor)

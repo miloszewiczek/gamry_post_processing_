@@ -11,7 +11,7 @@ class ReferenceElectrode():
     of a known potential the so called Mother Electrode.
 
     After each calibration, the data is saved to:
-    gui_PtQt/reference_potentials.json file
+    gui/reference_potentials.json file
 
     Currently the following electrode types are implemented:
     - AgCl/Ag (3M KCl)

@@ -3,8 +3,8 @@ from PyQt5.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout, QPushButton, QCom
 from PyQt5.QtGui import QIcon, QKeySequence
 from PyQt5.QtCore import Qt
 from core.experiments import Voltammetry, LinearVoltammetry
-from gui_PtQt.small_widgets import TreeSelectorWithCheckboxes, SimpleDoubleSpinBox, Selector, SelectorWithSample
-from gui_PtQt.plotting_area import DoubleLayerCanvas
+from gui.small_widgets import TreeSelectorWithCheckboxes, SimpleDoubleSpinBox, Selector, SelectorWithSample
+from gui.plotting_area import DoubleLayerCanvas
 from core.functions.functions import calc_closest_value, convert_to_overpotential_scale
 import matplotlib.cm as cm
 from core.experiments.sample import Sample

@@ -195,7 +195,7 @@ core/                  obliczenia
   experiments/         typy pomiarów: CV, LSV, ECSA, chronoamperometria, OCP, EIS, próbka
   managers/            wczytywanie plików, lista pomiarów i analiz
   functions/           wspólne obliczenia (dopasowania, średnie krzywe)
-gui_PtQt/              okna i widżety programu
+gui/              okna i widżety programu
   configuration/       ustawienia domyślne i elektrody odniesienia
   resources/           ikony i plik zasobów Qt
 tests/                 testy (pytest)
@@ -205,4 +205,4 @@ todo.txt               lista planowanych zmian
 ```
 
 Ikony: [Fugue Icons](https://p.yusukekamiyamane.com/) (Yusuke Kamiyamane), licencja CC BY 3.0, zobacz
-`gui_PtQt/resources/Fugue_icons/fugue-icons-3.5.6/README.txt`.
+`gui/resources/Fugue_icons/fugue-icons-3.5.6/README.txt`.

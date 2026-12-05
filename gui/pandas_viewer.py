@@ -117,7 +117,7 @@ class AnalysisViewer(QDialog):
         # Imported here: originpro exists only on Windows with Origin installed, and a
         # module-level import would also be circular (core -> analysis_manager -> this file)
         try:
-            from gui_PtQt.test_origin import create_sheet, create_or_get_book
+            from gui.test_origin import create_sheet, create_or_get_book
         except ImportError:
             from core.functions.gui_functions import show_origin_unavailable
             show_origin_unavailable(self)

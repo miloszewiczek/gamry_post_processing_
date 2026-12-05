@@ -16,12 +16,12 @@ from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelection
 from core import ExperimentLoader, ExperimentManager, Experiment
 from core.functions.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
 from core.functions.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
-from gui_PtQt.calculate_diameter import AreaDialogBox, AreaDialog
-from gui_PtQt.configuration.config import icon_path
+from gui.calculate_diameter import AreaDialogBox, AreaDialog
+from gui.configuration.config import icon_path
 from core.experiments.sample import Sample
-from gui_PtQt.small_widgets import TreeFilterProxyModel
-from gui_PtQt.pandas_viewer import DataPreviewDialog
-from gui_PtQt.resources import qrc_resources
+from gui.small_widgets import TreeFilterProxyModel
+from gui.pandas_viewer import DataPreviewDialog
+from gui.resources import qrc_resources
 
 
 class ExperimentInfoDialog(QDialog):
@@ -232,10 +232,10 @@ class ExperimentPanel(QWidget):
     def open_deareis(self, experiments=None):
         """
         Start DearEIS with the files of the given EIS experiments (default: the selected ones);
-        without EIS experiments DearEIS opens empty. See gui_PtQt/deareis.py.
+        without EIS experiments DearEIS opens empty. See gui/deareis.py.
         """
         from core.experiments import EIS
-        from gui_PtQt import deareis
+        from gui import deareis
         if experiments is None:
             experiments = self.get_selected_experiments()
         files = [e.file_path for e in experiments if isinstance(e, EIS)]
@@ -581,7 +581,7 @@ class ExperimentPanel(QWidget):
         origin_act = menu.addAction("Stylizuj w Mini Origin")
         origin_act.triggered.connect(self.open_mini_origin)
 
-        from gui_PtQt.mean_calculator import MeanCalculator
+        from gui.mean_calculator import MeanCalculator
         mean_act = menu.addAction('Mean')
         mean_act.triggered.connect(lambda: MeanCalculator(self, experiments))
 
@@ -595,7 +595,7 @@ class ExperimentPanel(QWidget):
         eis_exps = [e for e in experiments if getattr(e, 'object_type', None) == 'EIS' or e.__class__.__name__ == 'EIS']
         if eis_exps:
             from core.experiments import EIS
-            from gui_PtQt.small_widgets import DataSelector
+            from gui.small_widgets import DataSelector
             eis_exps: list[EIS]
             menu.addSeparator()
             eis_menu = menu.addMenu("EIS Options")
@@ -693,7 +693,7 @@ class ExperimentPanel(QWidget):
             self.manager.batch_process_selected_experiments(experiments, name, 'tag')
 
     def double_layer(self):
-        from gui_PtQt.double_layer import DoubleLayerDialog
+        from gui.double_layer import DoubleLayerDialog
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type='ECSA')
         sample_experiment_tree = self.manager.construct_tree(filtered)
@@ -703,7 +703,7 @@ class ExperimentPanel(QWidget):
             print('elo')
 
     def overpotentials(self):
-        from gui_PtQt.overpotentials import OverpotentialsWindow
+        from gui.overpotentials import OverpotentialsWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
@@ -712,7 +712,7 @@ class ExperimentPanel(QWidget):
             print('naura')
 
     def tafel_analysis(self):
-        from gui_PtQt.tafel import TafelAnalysisWindow
+        from gui.tafel import TafelAnalysisWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
@@ -721,7 +721,7 @@ class ExperimentPanel(QWidget):
             print('elo')
 
     def chronopoint_analysis(self):
-        from gui_PtQt.chronopoints import ChronopointsAnalysisWindow
+        from gui.chronopoints import ChronopointsAnalysisWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'Chronoamperometry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
@@ -730,7 +730,7 @@ class ExperimentPanel(QWidget):
             print('elo')
 
     def open_mini_origin(self):
-        from gui_PtQt.mini_origin import MiniOriginDialog
+        from gui.mini_origin import MiniOriginDialog
         _, selected_objects, _ = self._get_business_objects_from_selection()
         
         if not selected_objects:

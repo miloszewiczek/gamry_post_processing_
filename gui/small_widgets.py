@@ -8,7 +8,7 @@ from PyQt5.QtWidgets import QWidget, QVBoxLayout, QTreeView, QLabel, QAbstractIt
 from PyQt5.QtGui import QStandardItemModel, QStandardItem
 from PyQt5.QtCore import Qt, pyqtSignal
 from core.experiments.sample import Sample
-from gui_PtQt.resources import qrc_resources
+from gui.resources import qrc_resources
 
 class SimpleDoubleSpinBox(QDoubleSpinBox):
     def __init__(self, value, range:tuple = None, minimum = 0, maximum = 100000):
@@ -684,7 +684,7 @@ class DataSelector(QDialog):
 
     def __init__(self, manager, experiments, canvas_type = None, parent=None, callback = None, *args, **kwargs):
         super().__init__(parent)
-        from gui_PtQt.plotting_area import PlottingCanvas
+        from gui.plotting_area import PlottingCanvas
 
         self.canvas = self.setup_canvas(PlottingCanvas)
         self.toolbar = self.canvas.get_toolbar()        

@@ -2,9 +2,9 @@ from PyQt5.QtWidgets import (QDialog, QDoubleSpinBox, QPushButton, QHBoxLayout, 
                              QDialog, QComboBox, QLabel, QLineEdit, QRadioButton, QButtonGroup,
                             QFormLayout, QGridLayout, QWidget)
 
-from gui_PtQt.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
+from gui.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
 from PyQt5.QtCore import QSettings
-from gui_PtQt.configuration.config import defaults, references
+from gui.configuration.config import defaults, references
 from .reference_manager import ReferenceManagerWindow
 from core.functions.gui_functions import add_category
 

@@ -134,7 +134,7 @@ def test_hdf5_export_without_selection_does_not_crash(loaded, messages):
 
 def test_pickle_restore_keeps_ids_unique(loaded, tmp_path, monkeypatch, qapp, messages, analyses):
     import main_app
-    import gui_PtQt.loading_bar as loading_bar
+    import gui.loading_bar as loading_bar
     window, panel, _ = loaded
     state = tmp_path / 'state'
     monkeypatch.setattr(loading_bar, 'get_save_filename', lambda *a, **k: state)
@@ -160,7 +160,7 @@ def test_origin_export_without_originpro_shows_message(qapp, messages, no_modal_
         pytest.skip('originpro is installed: the export would really run')
     except ImportError:
         pass
-    from gui_PtQt.pandas_viewer import AnalysisViewer
+    from gui.pandas_viewer import AnalysisViewer
     AnalysisViewer(pd.DataFrame({'a': [1]}), parent_name='x', df_name='y').export_to_origin()
     assert any(title == 'Origin not available' for _, title, _ in messages)
 
@@ -177,7 +177,7 @@ def lsv_tree(loaded):
 
 
 def test_overpotentials_reset(lsv_tree):
-    from gui_PtQt.overpotentials import OverpotentialsWindow
+    from gui.overpotentials import OverpotentialsWindow
     manager, lsv = lsv_tree
     window = OverpotentialsWindow(manager.construct_tree(lsv), manager=manager)
     window.line_edit.setText('-10 -20')
@@ -187,7 +187,7 @@ def test_overpotentials_reset(lsv_tree):
 
 
 def test_overpotentials_geo_and_ecsa_with_missing_ecsa(lsv_tree, analyses):
-    from gui_PtQt.overpotentials import OverpotentialsWindow
+    from gui.overpotentials import OverpotentialsWindow
     manager, lsv = lsv_tree
     lsv[0].apply_parameter('ecsa', 2.0)
     for e in lsv[:2]:
@@ -210,7 +210,7 @@ def test_overpotentials_geo_and_ecsa_with_missing_ecsa(lsv_tree, analyses):
 
 
 def test_escape_closes_tafel_window(lsv_tree, messages):
-    from gui_PtQt.tafel import TafelAnalysisWindow
+    from gui.tafel import TafelAnalysisWindow
     manager, lsv = lsv_tree
     window = TafelAnalysisWindow(manager.construct_tree(lsv), manager=manager)
     window.show()
@@ -222,8 +222,8 @@ def test_escape_closes_tafel_window(lsv_tree, messages):
 
 def test_chronopoints(qapp, analyses):
     from core import ExperimentManager
-    from gui_PtQt.chronopoints import ChronopointsAnalysisWindow
-    from gui_PtQt.plotting_area import ChronopointCanvas
+    from gui.chronopoints import ChronopointsAnalysisWindow
+    from gui.plotting_area import ChronopointCanvas
 
     manager = ExperimentManager()
     chrono = load_experiments('CHRONOPOINTS_#1_#1*.DTA', process=False)[:2]

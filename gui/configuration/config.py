@@ -90,7 +90,7 @@ class ReferenceManager(JsonManager):
     
     def save(self):
         """
-        Save data to path given by self.file path, in this case - gui_PtQt/reference_potentials.json"""
+        Save data to path given by self.file path, in this case - gui/reference_potentials.json"""
         
         electrode_dict = {
             electrode_type: {

@@ -12,12 +12,12 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 
 from core.experiments import Voltammetry, ECSA
-from gui_PtQt.small_widgets import TreeSelectorWithCheckboxes, SimpleDoubleSpinBox, Selector, SelectorWithSample
-from gui_PtQt.plotting_area import DoubleLayerCanvas
+from gui.small_widgets import TreeSelectorWithCheckboxes, SimpleDoubleSpinBox, Selector, SelectorWithSample
+from gui.plotting_area import DoubleLayerCanvas
 from core.functions.functions import calculate_ECSA_from_slope
 from core import ExperimentManager, analysis_manager
 from core.experiments.analysis import DoubleLayerAnalysis
-from gui_PtQt.tafel import TafelCoreWidget
+from gui.tafel import TafelCoreWidget
 
 
 class DoubleLayerDialog(QDialog):

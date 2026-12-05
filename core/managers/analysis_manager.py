@@ -2,7 +2,7 @@ from core.experiments.analysis import BaseAnalysis
 from typing import List, Callable
 import pandas as pd
 import numpy as np
-from gui_PtQt.pandas_viewer import AnalysisViewer
+from gui.pandas_viewer import AnalysisViewer
 from PyQt5.QtWidgets import QInputDialog
 
 class AnalysisManager():

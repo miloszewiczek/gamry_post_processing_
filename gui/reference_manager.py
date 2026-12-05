@@ -1,8 +1,8 @@
 from PyQt5.QtWidgets import QDialog, QHBoxLayout, QPushButton, QComboBox, QVBoxLayout, QLabel, QInputDialog, QGridLayout, QFormLayout, QGroupBox, QTextEdit
 from PyQt5.QtGui import QIcon
 from core.managers.experiment_loader import ExperimentLoader
-from gui_PtQt.configuration.config import references, icon_path
-from gui_PtQt.plotting_area import OCPPlot, PlottingCanvas
+from gui.configuration.config import references, icon_path
+from gui.plotting_area import OCPPlot, PlottingCanvas
 from core.functions.gui_functions import load_files, shorten_path
 from pandas import DataFrame
 from .small_widgets import BaseDataDialog
