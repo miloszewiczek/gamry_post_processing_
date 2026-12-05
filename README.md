@@ -71,9 +71,38 @@ Bez Origin program działa normalnie; po wybraniu eksportu do Origin pokazuje ty
 
 ### DearEIS (opcjonalnie)
 
-Pozycja „Analiza EIS (DearEIS)” (Alt+6) uruchamia zewnętrzny program DearEIS przez narzędzie
-[uv](https://docs.astral.sh/uv/) (`uv tool run deareis`). Bez uv i DearEIS pokaże się komunikat o błędzie;
-reszta programu działa normalnie.
+[DearEIS](https://vyrjana.github.io/DearEIS/) to osobny, darmowy program do analizy widm impedancyjnych.
+Gamry Processer może go uruchomić razem z wybranymi pomiarami EIS. Instalacja (jednorazowo), przez
+[uv](https://docs.astral.sh/uv/) albo pipx:
+
+```bash
+uv tool install --python 3.12 deareis      # albo: pipx install deareis
+```
+
+Jak uruchomić:
+- *Analysis → Analiza EIS (DearEIS)* (Alt+6) otwiera DearEIS z zaznaczonymi pomiarami EIS. Gdy żaden
+  nie jest zaznaczony, otwiera pusty DearEIS.
+- Prawy przycisk na pomiarach EIS → *EIS Options → Otwórz w programie DearEIS*.
+
+DearEIS tworzy wtedy nowy projekt z tymi plikami.
+
+Gdzie program szuka DearEIS:
+1. program wskazany wcześniej;
+2. polecenie `deareis` w systemie;
+3. folder `.local/bin` w folderze domowym (tam instalują uv i pipx).
+
+Jeśli go nie znajdzie, wyświetli listę sprawdzonych miejsc. Wtedy można:
+- wskazać plik programu (zostanie zapamiętany);
+- przeczytać instrukcję instalacji;
+- uruchomić DearEIS przez uv, jeśli jest dostępne. Za pierwszym razem wymaga to internetu.
+
+Jeśli plików z pomiarami nie ma już tam, skąd zostały wczytane (np. folder przeniesiono), program poprosi
+o wskazanie folderu, w którym są teraz, i też go zapamięta.
+
+Gdy DearEIS zamknie się z błędem zaraz po uruchomieniu, program pokaże ostatnie komunikaty i miejsce pełnego
+zapisu błędów (`gamry_processer_deareis.log` w katalogu tymczasowym systemu).
+
+DearEIS można też uruchomić bez Gamry Processera: `deareis` (pusty) albo `deareis -d plik1.DTA plik2.DTA`.
 
 ## Jak pracować z programem
 
@@ -152,7 +181,7 @@ Uruchamianie w folderze projektu:
 .venv/bin/python -m pytest -rs                   # z listą pominiętych testów i powodem
 ```
 
-Prawidłowy wynik kończy się linią typu `63 passed`.
+Prawidłowy wynik kończy się linią typu `84 passed`.
 
 Testy korzystają z 37 plików pomiarowych w [input/](input/), które są w repozytorium. Pozostałe pliki
 w `input/` są tylko lokalne (pomija je `.gitignore`), więc nowe pomiary nie trafią przypadkiem do repozytorium.

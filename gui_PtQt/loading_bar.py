@@ -3,7 +3,6 @@ from numpy.random import multinomial
 import os
 import sys
 import re
-import subprocess
 import pandas as pd
 from pathlib import Path
 from PyQt5.QtWidgets import (QTreeWidget, QWidget, QLayout, QPushButton, QHBoxLayout, 
@@ -200,7 +199,7 @@ class ExperimentPanel(QWidget):
         # NOWA AKCJA 1: Kafelek otwierający DearEIS (Alt+6)
         self.action_deareis = QAction(QIcon(":dear_eis.png"), "Analiza &EIS (DearEIS)", self)
         self.action_deareis.setShortcut("Alt+6")
-        self.action_deareis.triggered.connect(self.open_deareis)
+        self.action_deareis.triggered.connect(lambda: self.open_deareis())
 
         # NOWA AKCJA 2: Zbiorczy zapis wszystkich analiz (CDL, LSV, Tafel) do jednego pliku Excel (.xlsx) pod LabPlot (Alt+7)
         self.action_save_excel_summary = QAction(QIcon(":lab_plot.png"), "Zapisz &Analizy do Excela (LabPlot)", self)
@@ -230,16 +229,17 @@ class ExperimentPanel(QWidget):
     # =========================================================================
     # URUCHAMIANIE DEAREIS ORAZ ZBIORCZY ZAPIS PODSUMOWANIA DO EXCELA (.XLSX)
     # =========================================================================
-    def open_deareis(self):
-        """Uruchamia zewnętrzny program DearEIS w osobnym procesie macOS."""
-        sciezka_deareis = "/Users/jakub/.local/bin/deareis"
-        try:
-            if os.path.exists(sciezka_deareis):
-                subprocess.Popen([sciezka_deareis])
-            else:
-                subprocess.Popen(["uv", "tool", "run", "--python", "3.12", "deareis"])
-        except Exception as e:
-            QMessageBox.warning(self, "Błąd DearEIS", f"Nie udało się uruchomić programu DearEIS:\n{e}")
+    def open_deareis(self, experiments=None):
+        """
+        Start DearEIS with the files of the given EIS experiments (default: the selected ones);
+        without EIS experiments DearEIS opens empty. See gui_PtQt/deareis.py.
+        """
+        from core.experiments import EIS
+        from gui_PtQt import deareis
+        if experiments is None:
+            experiments = self.get_selected_experiments()
+        files = [e.file_path for e in experiments if isinstance(e, EIS)]
+        return deareis.open_deareis(self, files)
 
     def save_summary_to_excel(self):
         """
@@ -606,7 +606,7 @@ class ExperimentPanel(QWidget):
             eis_ru_interactive_act.triggered.connect(lambda x: DataSelector(self.manager, experiments, object_type = EIS, callback = apply))
 
             eis_deareis_act = eis_menu.addAction("Otwórz w programie DearEIS")
-            eis_deareis_act.triggered.connect(self.open_deareis)
+            eis_deareis_act.triggered.connect(lambda: self.open_deareis(eis_exps))
 
             def apply(Ru_value):
                 sample = self.manager.find_sample(experiments[0])
