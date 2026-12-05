@@ -155,7 +155,7 @@ class ExperimentPanel(QWidget):
 
         self.action_double_layer = QAction(QIcon(":double_layer_analysis.png"), "Double Layer &Capacitance", self)
         self.action_double_layer.setShortcut("Alt+1")
-        self.action_double_layer.triggered.connect(self.double_layer)
+        self.action_double_layer.triggered.connect(lambda: self.double_layer())
 
         self.action_overpotentials = QAction(QIcon(":overpotential_analysis.png"), "&Overpotentials", self)
         self.action_overpotentials.setShortcut("Alt+2")
@@ -590,8 +590,8 @@ class ExperimentPanel(QWidget):
         if ecsa_exps:
             menu.addSeparator()
             ecsa_menu = menu.addMenu("ECSA Options")
-            ecsa_calc_act = ecsa_menu.addAction(f"Calculate ECSA Capacity ({len(ecsa_exps)})")
-            ecsa_calc_act.triggered.connect(lambda: print(f"ECSA calculation for {len(ecsa_exps)} objects."))
+            ecsa_calc_act = ecsa_menu.addAction(f"Oblicz Cdl i ECSA w oknie CDL ({len(ecsa_exps)})")
+            ecsa_calc_act.triggered.connect(lambda: self.double_layer(ecsa_exps))
 
         eis_exps = [e for e in experiments if getattr(e, 'object_type', None) == 'EIS' or e.__class__.__name__ == 'EIS']
         if eis_exps:
@@ -703,9 +703,13 @@ class ExperimentPanel(QWidget):
         if done and name:
             self.manager.batch_process_selected_experiments(experiments, name, 'tag')
 
-    def double_layer(self):
+    def double_layer(self, experiments=None):
+        """Open the CDL window with the given experiments (default: the selected ones); only ECSA CVs are used."""
         from gui.double_layer import DoubleLayerDialog
-        _, selected_experiments, _ = self._get_business_objects_from_selection()
+        if experiments is None:
+            _, selected_experiments, _ = self._get_business_objects_from_selection()
+        else:
+            selected_experiments = experiments
         filtered = self.manager.filter(selected_experiments, object_type='ECSA')
         sample_experiment_tree = self.manager.construct_tree(filtered)
 
