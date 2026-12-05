@@ -29,8 +29,9 @@ class TafelAnalysisWindow(QDialog):
 
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
-        self.setWindowTitle("Tafel Analysis")
-        self.resize(1400, 600)
+        self.setWindowTitle("Analiza Tafela")
+        from gui.analysis_frame import fit_to_screen
+        fit_to_screen(self, 1400, 760)
         
         self.manager = manager
         
@@ -47,6 +48,7 @@ class TafelAnalysisWindow(QDialog):
 
 
         self._bootstrap_data(selected_indices)
+        self.selected_indices = selected_indices
         self.build_ui()
 
     def _bootstrap_data(self, selected_indices):
@@ -60,11 +62,20 @@ class TafelAnalysisWindow(QDialog):
                         LSV_experiment.process_data()
 
     def build_ui(self):
+        from gui.analysis_frame import analysis_layout, ButtonRow
+        from gui.area_warning import AreaWarning
+        # Tafel slopes use j_GEO: warn when the area is not set (the calculation is unchanged)
+        self.area_warning = AreaWarning(self.selected_indices)
+        self.save_plot_btn = QPushButton('Zapisz wykres…')
+        self.save_plot_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
+        self.save_plot_btn.clicked.connect(self.save_plot)
+        self.buttons = ButtonRow(self, primary=[self.tafel_analyzer.plot_btn], secondary=[self.save_plot_btn])
+        analysis_layout(self, self.selector, self.tafel_analyzer, top=[self.area_warning], buttons=self.buttons)
 
-        main_layout = QHBoxLayout()
-        main_layout.addWidget(self.selector, stretch = 2)
-        main_layout.addWidget(self.tafel_analyzer)
-        self.setLayout(main_layout)
+
+    def save_plot(self):
+        from gui.save_plot import save_figure
+        return save_figure(self, self.tafel_analyzer.canvas)
 
 
 class TafelCoreWidget(QWidget):
@@ -84,19 +95,44 @@ class TafelCoreWidget(QWidget):
 
         # Tworzymy widgety, które są specyficzne dla TEGO widżetu
         self.canvas = canvas_type()
+        from gui.save_plot import suggested_name
+        self.canvas.save_name = lambda: suggested_name(self.default_analysis_prefix)
         # Wywołujemy metodę budującą interfejs (może być nadpisana w potomku)
         self.setup_ui()
 
-    def setup_ui(self):
-        """Domyślny, pionowy układ dla TafelCoreWidget."""
+    # What to do with each measurement of the queue (shown in the blue bar)
+    INSTRUCTION = 'zaznacz myszą zakres do dopasowania na górnym wykresie; Enter = zatwierdź i dalej, Esc = przerwij'
 
-        self.plot_btn = QPushButton('Start Analysis Queue')
+    def setup_ui(self):
+        """Domyślny, pionowy układ dla TafelCoreWidget: pasek wykresu, pasek instrukcji, wykres.
+        Przycisk startu (plot_btn) umieszcza okno w dolnym rzędzie przycisków."""
+        from gui.analysis_frame import InfoBar
+
+        self.plot_btn = QPushButton('Rozpocznij analizę')
         self.plot_btn.clicked.connect(self.start_analysis_queue)
+        self.info_bar = InfoBar('Przenieś pomiary na listę „Do analizy” i kliknij „Rozpocznij analizę”.')
         plot_layout = QVBoxLayout()
-        plot_layout.addWidget(self.canvas)
+        plot_layout.setContentsMargins(0, 0, 0, 0)
         plot_layout.addWidget(self.canvas.toolbar)
-        plot_layout.addWidget(self.plot_btn)
+        plot_layout.addWidget(self.info_bar)
+        plot_layout.addWidget(self.canvas, 1)
         self.setLayout(plot_layout)
+
+    def show_progress(self, sample, cycle_num, exp):
+        """Which measurement of the queue is shown, in the blue bar and in the window title."""
+        number, total = self.current_exp_index + 1, len(self.experiment_queue)
+        window = self.window()
+        if not hasattr(self, '_base_title'):
+            self._base_title = window.windowTitle()
+        window.setWindowTitle(f'{self._base_title} – pomiar {number} z {total}')
+        # proposed file name of "Zapisz wykres…": the analysis, the sample and the file
+        from gui.save_plot import suggested_name
+        from pathlib import Path
+        self.canvas.save_name = suggested_name(self.default_analysis_prefix,
+                                               Path(str(sample.sample_name)).name, Path(exp.file_name).stem)
+        if hasattr(self, 'info_bar'):
+            self.info_bar.setText(f'<b>Pomiar {number} z {total}:</b> {exp.file_name} '
+                                  f'(próbka {sample.sample_name}, cykl {cycle_num}) – {self.INSTRUCTION}.')
 
     def set_experiments(self, experiments):
         self.experiments = experiments
@@ -129,14 +165,17 @@ class TafelCoreWidget(QWidget):
     def load_current_experiment(self):
         """Ładuje i rysuje wykres dla bieżącego eksperymentu z kolejki."""
         if self.current_exp_index >= len(self.experiment_queue):
-            
+            if hasattr(self, 'info_bar'):
+                self.info_bar.setText(f'Gotowe: przeanalizowano pomiary: {len(self.experiment_queue)}. '
+                                      'Wynik jest na liście „Wyniki analiz” w głównym oknie.')
             print(self.create_analysis())
             QMessageBox.information(self, "Koniec", "Przeanalizowano wszystkie próbki z kolejki!")
             return
 
         sample, cycle_num, exp = self.experiment_queue[self.current_exp_index]
         
-        self.setWindowTitle(f"Tafel Analysis - [{sample.sample_name}] Cykl {cycle_num} ({self.current_exp_index + 1}/{len(self.experiment_queue)})")
+        # (this widget sits inside the window, so its own title was never visible)
+        self.show_progress(sample, cycle_num, exp)
         self.get_data_from_experiment(exp)
         self.plot_on_canvas()
         self.setFocus()
@@ -178,6 +217,7 @@ class TafelCoreWidget(QWidget):
 
     def get_data_from_experiment(self, experiment:LinearVoltammetry):
 
+        self.current_experiment = experiment
         self.current_x, self.current_y = experiment.get_xy_tafel_data(0)
         self.current_dy_dx = gradient(self.current_y, self.current_x)
 
@@ -188,7 +228,7 @@ class TafelCoreWidget(QWidget):
         self.canvas.clear_only_lines()
 
         # Rysujemy nowe dane na tych samych osiach
-        self.canvas.plot_tafel(self.current_x, self.current_y)
+        self.canvas.plot_tafel(self.current_x, self.current_y, getattr(self, 'current_experiment', None))
         self.canvas.plot_derivative(self.current_x, self.current_dy_dx)
         
         # Wymuszamy automatyczne przeskalowanie osi do NOWYCH danych, 

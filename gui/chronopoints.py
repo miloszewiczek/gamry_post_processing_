@@ -31,18 +31,21 @@ class ChronopointsCoreWidget(TafelCoreWidget):
         self.stored_points = []
         self.default_analysis_prefix = 'Chronop'
 
+    INSTRUCTION = 'kliknij punkt na wykresie; Enter = zatwierdź i dalej, Esc = przerwij'
+
     
     def _bootstrap_data(self, selected_indices):
         return super()._bootstrap_data(selected_indices, Chronoamperometry)
     
     def get_data_from_experiment(self, experiment:Chronoamperometry):
+        self.current_experiment = experiment
         self.current_x, self.current_y = experiment.get_xy_data(0)
         self.current_Ru = experiment.Ru
         self.current_potential = experiment.potential
         self.current_geometrical_area = experiment.geometrical_area
 
     def plot_on_canvas(self):
-        self.canvas.plot_chrono(self.current_x, self.current_y)
+        self.canvas.plot_chrono(self.current_x, self.current_y, getattr(self, 'current_experiment', None))
         self.canvas.set_Ru_and_potential_and_area(self.current_Ru, self.current_potential, self.current_geometrical_area)
     
     def create_analysis(self):
@@ -67,8 +70,9 @@ class ChronopointsAnalysisWindow(QDialog):
 
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
-        self.setWindowTitle("ChronoPoint Analysis")
-        self.resize(1400, 600)
+        self.setWindowTitle("Analiza chronopunktów")
+        from gui.analysis_frame import fit_to_screen
+        fit_to_screen(self, 1400, 760)
         
         self.manager = manager
         
@@ -85,6 +89,8 @@ class ChronopointsAnalysisWindow(QDialog):
 
 
         self._bootstrap_data(selected_indices)
+        from gui.area_warning import AreaWarning
+        self.area_warning = AreaWarning(selected_indices)   # only a message, the calculation is unchanged
         self.build_ui()
 
     def _bootstrap_data(self, selected_indices):
@@ -99,11 +105,17 @@ class ChronopointsAnalysisWindow(QDialog):
                     if not hasattr(experiment, 'processed_data'):
                         experiment.process_data()
 
+    def save_plot(self):
+        from gui.save_plot import save_figure
+        return save_figure(self, self.chronop_analyzer.canvas)
+
     def build_ui(self):
 
-        main_layout = QHBoxLayout()
-        main_layout.addWidget(self.selector, stretch = 2)
-        main_layout.addWidget(self.chronop_analyzer)
-        self.setLayout(main_layout)
+        from gui.analysis_frame import analysis_layout, ButtonRow
+        self.save_plot_btn = QPushButton('Zapisz wykres…')
+        self.save_plot_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
+        self.save_plot_btn.clicked.connect(self.save_plot)
+        self.buttons = ButtonRow(self, primary=[self.chronop_analyzer.plot_btn], secondary=[self.save_plot_btn])
+        analysis_layout(self, self.selector, self.chronop_analyzer, top=[self.area_warning], buttons=self.buttons)
 
     

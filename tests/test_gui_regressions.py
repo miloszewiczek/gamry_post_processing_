@@ -74,7 +74,7 @@ def test_empty_files_are_reported_and_tree_has_one_row_per_sample(main_window, m
     panel.load_data(input_files('HER_#1_*.DTA')[:2] + input_files('CHRONOPOINTS_#1_*.DTA')[:2] + empty)
 
     assert len(main_window.manager.dict_of_experiments) == 4
-    assert any(kind == 'warning' and 'empty file' in text for kind, _, text in messages)
+    assert any(kind == 'warning' and 'pusty plik' in text for kind, _, text in messages)
     assert panel.model.rowCount() == len(main_window.manager.samples)
 
 
@@ -129,7 +129,7 @@ def test_hdf5_export_without_selection_does_not_crash(loaded, messages):
     _, panel, _ = loaded
     select(panel, [])
     panel.save_both_to_hd5()
-    assert any(title == 'Select Samples' for _, title, _ in messages)
+    assert any(title == 'Zaznacz próbki' for _, title, _ in messages)
 
 
 def test_pickle_restore_keeps_ids_unique(loaded, tmp_path, monkeypatch, qapp, messages, analyses):
@@ -162,7 +162,7 @@ def test_origin_export_without_originpro_shows_message(qapp, messages, no_modal_
         pass
     from gui.pandas_viewer import AnalysisViewer
     AnalysisViewer(pd.DataFrame({'a': [1]}), parent_name='x', df_name='y').export_to_origin()
-    assert any(title == 'Origin not available' for _, title, _ in messages)
+    assert any(title == 'Origin niedostępny' for _, title, _ in messages)
 
 
 # ---------- analysis windows

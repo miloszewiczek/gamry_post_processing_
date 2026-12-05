@@ -3,15 +3,14 @@ from gui.experiment_panel import ExperimentPanel
 from gui.plotting_area import PlottingArea, PlotManagerPanel
 from gui.toolbar import MainToolbar
 from core.experiments import *
-from PyQt5.Qt import QApplication, QMainWindow, QWidget, QHBoxLayout, QSplitter
-from PyQt5.QtCore import Qt, QCoreApplication
+from PyQt5.QtWidgets import QApplication, QMainWindow, QSplitter, QTabWidget, QToolButton, QAction
+from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QTranslator
 from sys import argv
 import sys
 import traceback
 from gui.configuration.config import defaults
 from gui.analysis_window import AnalysisWindow
-from PyQt5.QtWidgets import QAction, QMenu, QMenuBar
-from PyQt5.QtMultimedia import QMediaPlayer, QMediaContent
+from gui.measurement_details import MeasurementDetails
 
 # Ustawiamy metadane aplikacji raz na samym początku
 
@@ -29,49 +28,59 @@ class MainWindow(QMainWindow):
             self.manager = ExperimentManager()        
 
 
-        self.menus = {
-            "file": self.menuBar().addMenu("&File"),
-            "edit": self.menuBar().addMenu("&Edit"),
-            "analysis": self.menuBar().addMenu("&Analysis"),
-            "selection": self.menuBar().addMenu("&Selection")
-        }
-
         self.analysis_manager = analysis_manager
 
         self.setWindowTitle('Gamry Processer')
         self.setMinimumHeight(700)
         self.setMinimumWidth(700)
 
-        tmp_Qwidget = QWidget()
-        myLayout = QHBoxLayout()
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        
         self.analysis_window = AnalysisWindow()
         self.experiment_panel = ExperimentPanel(self.loader, self.manager, self.analysis_manager)
-        self.top_toolbar = MainToolbar("Top Toolbar", self)
-        self.left_toolbar = MainToolbar("Left Toolbar", self)
-        self.addToolBar(Qt.ToolBarArea.LeftToolBarArea, self.left_toolbar)
-        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.top_toolbar)
-
-
-        self._feed_interface(self.experiment_panel.get_actions())
-
+        self.toolbar = MainToolbar("Pasek narzędzi", self)
+        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)
 
         self.draw_panel = PlottingArea()
         self.plot_manager = PlotManagerPanel()
+        self.details = MeasurementDetails()
         self.experiment_panel.plotRequested.connect(self.plot_manager.add_plots)
         self.plot_manager.plotsUpdated.connect(self.draw_panel.Canvas.plot_experiments)
-        
-        splitter.addWidget(self.experiment_panel)
-        splitter.addWidget(self.draw_panel)
-        splitter.addWidget(self.plot_manager)
-        splitter.addWidget(self.analysis_window)
+        self.draw_panel.Canvas.plotStatus.connect(self.plot_manager.mark_skipped)
 
-        splitter.setSizes([600, 600, 300, 300])
+        # Layout B: the measurement list on the left; on the right the plot on top and,
+        # below it, tabs in a panel that can be made smaller or hidden
+        self.bottom_tabs = QTabWidget()
+        self.bottom_tabs.addTab(self.plot_manager, 'Krzywe na wykresie')
+        self.bottom_tabs.addTab(self.analysis_window, 'Wyniki analiz')
+        self.bottom_tabs.addTab(self.details, 'Szczegóły pomiaru')
 
-        myLayout.addWidget(splitter)
-        tmp_Qwidget.setLayout(myLayout)
-        self.setCentralWidget(tmp_Qwidget)
+        self.right_splitter = QSplitter(Qt.Orientation.Vertical)
+        self.right_splitter.addWidget(self.draw_panel)
+        self.right_splitter.addWidget(self.bottom_tabs)
+        self.right_splitter.setCollapsible(0, False)
+        self.right_splitter.setCollapsible(1, True)
+        self.right_splitter.setStretchFactor(0, 1)
+        self.right_splitter.setStretchFactor(1, 0)
+
+        self.main_splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.main_splitter.addWidget(self.experiment_panel)
+        self.main_splitter.addWidget(self.right_splitter)
+        self.main_splitter.setCollapsible(0, False)
+        self.main_splitter.setCollapsible(1, False)
+        self.main_splitter.setStretchFactor(0, 0)
+        self.main_splitter.setStretchFactor(1, 1)
+        self.setCentralWidget(self.main_splitter)
+
+        self._build_menus_and_toolbar()
+        self._fit_to_screen()
+        self.main_splitter.setSizes([440, self.width() - 440])
+        self._bottom_height = 230
+        self.right_splitter.setSizes([max(self.height() - 330, 300), self._bottom_height])
+        self.right_splitter.splitterMoved.connect(self._sync_bottom_panel_action)
+
+        self.experiment_panel.tree_view.selectionModel().selectionChanged.connect(self.show_selection_details)
+        # New parameters: redraw, so the axes and values follow the data (e.g. I → j_GEO)
+        self.experiment_panel.parametersChanged.connect(self.plot_manager.update_canvas)
+        self.experiment_panel.parametersChanged.connect(self.show_selection_details)
 
         # for testing
         for sample in self.manager.samples.values():
@@ -80,53 +89,97 @@ class MainWindow(QMainWindow):
         self.draw_panel.btn.clicked.connect(self.handle_plotting)
 
 
-        self.player = QMediaPlayer()
-
-    #     from PyQt5.QtGui import QIcon
-    #     self.action_play_gejtos = QAction(QIcon(":gejtos.png"), 'Ssij')
-    #     self.action_play_gejtos.triggered.connect(self.play_gejtos)
-    #     self.top_toolbar.addAction(self.action_play_gejtos)
-
-    # def play_gejtos(self):
-    #     from PyQt5.QtCore import QUrl
-    #     from gui.resources.music import get_song, get_cursor
-    #     url = get_song()
-    #     cursor = get_cursor()
-    #     self.setCursor(cursor)
-        
-    #     self.player = QMediaPlayer()
-    #     self.player.setMedia(QMediaContent(url))
-    #     self.player.play()
-
     def handle_plotting(self):
         current_exps = self.experiment_panel.get_selected_experiments()
         if current_exps:
             self.plot_manager.add_plots(current_exps)
 
 
-    def _feed_interface(self, actions: dict[str, list[QAction]]):
-        """
-        Uniwersalna metoda, która potrafi przyjąć paczkę akcji z DOWOLNEGO widżetu
-        i odpowiednio rozlokować je w istniejących już menu i toolbarach.
-        """
-        for group, act_list in actions.items():
-            if not act_list:
-                continue
-                
-            # 1. Doklejamy do odpowiedniego menu (jeśli istnieje)
-            if group in self.menus:
-                self.menus[group].addActions(act_list)
-                
-            # 2. Decydujemy na podstawie grupy, na który toolbar to leci
-            if group in ["file", "edit"]:
-                if self.top_toolbar.actions(): # Jeśli coś już jest, dajemy separator
-                    self.top_toolbar.addSeparator()
-                self.top_toolbar.addActions(act_list)
-                
-            elif group == "analysis":
-                self.left_toolbar.addActions(act_list)
-            elif group == "experiment":
-                self.left_toolbar.addActions(act_list)
+    def _build_menus_and_toolbar(self):
+        """Menu bar and the single toolbar, from the layout defined by the experiment panel."""
+        self.menus = {}
+        for title, actions in self.experiment_panel.menu_layout():
+            menu = self.menuBar().addMenu(title)
+            for act in actions:
+                if act is None:
+                    menu.addSeparator()
+                else:
+                    menu.addAction(act)
+            self.menus[title] = menu
+
+        self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        for item in self.experiment_panel.toolbar_layout():
+            if item is None:
+                self.toolbar.addSeparator()
+            elif isinstance(item, str):
+                # A button that opens one of the menus, e.g. "Analizy ▾"
+                menu = self.menus[item]
+                button = QToolButton(self.toolbar)
+                button.setText(item.replace('&', ''))
+                button.setIcon(next(a.icon() for a in menu.actions() if not a.isSeparator()))
+                button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+                button.setMenu(menu)
+                button.setToolTip(f"Menu {item.replace('&', '')}")
+                self.toolbar.addWidget(button)
+            else:
+                self.toolbar.addAction(item)
+
+        # Widok: show or hide the bottom panel (curves, analysis results, measurement details)
+        self.action_toggle_bottom = QAction('&Dolny panel (krzywe, analizy, szczegóły)', self)
+        self.action_toggle_bottom.setCheckable(True)
+        self.action_toggle_bottom.setChecked(True)
+        self.action_toggle_bottom.setShortcut('Ctrl+J')
+        self.action_toggle_bottom.setToolTip('Pokaż lub schowaj panel pod wykresem; można go też zmniejszyć, przeciągając krawędź')
+        self.action_toggle_bottom.toggled.connect(self.set_bottom_panel_visible)
+        self.menus['&Widok'] = self.menuBar().addMenu('&Widok')
+        self.menus['&Widok'].addAction(self.action_toggle_bottom)
+
+    def _fit_to_screen(self):
+        """Start at a size that fits the screen (e.g. MacBook Air), with room for the Dock."""
+        screen = QApplication.primaryScreen()
+        if screen is None:
+            self.resize(1400, 860)
+            return
+        available = screen.availableGeometry()
+        self.resize(min(1400, available.width() - 40), min(860, available.height() - 40))
+
+    def bottom_panel_visible(self) -> bool:
+        return self.right_splitter.sizes()[1] > 0
+
+    def set_bottom_panel_visible(self, visible: bool):
+        top, bottom = self.right_splitter.sizes()
+        total = top + bottom
+        if visible and bottom == 0:
+            height = max(self._bottom_height, 120)
+            self.right_splitter.setSizes([max(total - height, 200), height])
+        elif not visible and bottom > 0:
+            self._bottom_height = bottom          # remember the height the user set
+            self.right_splitter.setSizes([total, 0])
+        self._sync_bottom_panel_action()
+
+    def _sync_bottom_panel_action(self, *args):
+        """Keep the menu tick in step when the panel is dragged closed or open."""
+        self.action_toggle_bottom.blockSignals(True)
+        self.action_toggle_bottom.setChecked(self.bottom_panel_visible())
+        self.action_toggle_bottom.blockSignals(False)
+
+    def show_selection_details(self, *args):
+        node_type, objects, _ = self.experiment_panel._get_business_objects_from_selection()
+        self.details.show_selection(node_type, objects)
+
+
+def install_translations(app):
+    """Polish texts of Qt's own buttons and dialogs (Tak/Nie, Anuluj, ...)."""
+    path = QLibraryInfo.location(QLibraryInfo.TranslationsPath)
+    app._translators = []
+    for name in ('qtbase_pl', 'qt_pl'):
+        translator = QTranslator(app)
+        if translator.load(name, path):
+            app.installTranslator(translator)
+            app._translators.append(translator)
+    return app._translators
+
 
 def handle_uncaught_exception(exc_type, exc_value, exc_traceback):
     """
@@ -163,6 +216,7 @@ if __name__ == '__main__':
     QCoreApplication.setApplicationName("ElectrodeAnalyzer")
 
     app = QApplication(argv)
+    install_translations(app)
     mainwindow = MainWindow(argv)
     mainwindow.show()
     app.exec_()

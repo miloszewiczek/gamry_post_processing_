@@ -108,21 +108,21 @@ def mean_curves(curves: list[tuple], names: list[str], x_name: str = 'X', y_name
         ValueError: if the curves do not have the same sequence of branches.
     """
     if len(curves) != len(names):
-        raise ValueError('Every curve needs a name.')
+        raise ValueError('Każda krzywa musi mieć nazwę.')
     if not curves:
-        raise ValueError('No curves to average.')
+        raise ValueError('Brak krzywych do uśrednienia.')
     if len(set(names)) != len(names):
-        raise ValueError('Curve names must be unique.')
+        raise ValueError('Nazwy krzywych muszą być unikalne.')
 
     split = [split_monotonic_branches(x, y) for x, y in curves]
     patterns = [[direction for direction, _, _ in branches] for branches in split]
     if any(not p for p in patterns):
         empty = [name for name, p in zip(names, patterns) if not p]
-        raise ValueError('These curves have no usable data (fewer than two distinct x values): ' + ', '.join(empty))
+        raise ValueError('Te krzywe nie mają użytecznych danych (mniej niż dwie różne wartości x): ' + ', '.join(empty))
     if any(p != patterns[0] for p in patterns):
         described = '\n'.join(f'{name}: {" -> ".join(p)}' for name, p in zip(names, patterns))
-        raise ValueError('The curves do not have the same branches (direction of x), '
-                         'so they cannot be averaged branch by branch:\n' + described)
+        raise ValueError('Krzywe nie mają tych samych gałęzi (kierunku zmian x), '
+                         'więc nie da się ich uśrednić gałąź po gałęzi:\n' + described)
 
     summary_parts, interpolated_parts, notes = [], [], []
     for k, direction in enumerate(patterns[0]):
@@ -133,17 +133,17 @@ def mean_curves(curves: list[tuple], names: list[str], x_name: str = 'X', y_name
         low = max(np.min(x) for x in xs)
         high = min(np.max(x) for x in xs)
         if not high > low:
-            notes.append(f'Branch {branch_label} ({direction}): the curves have no common {x_name} range; skipped.')
+            notes.append(f'Gałąź {branch_label} ({direction}): krzywe nie mają wspólnego zakresu {x_name}; pominięto.')
             continue
 
         # The coarsest sampling among the curves, so the grid does not pretend a finer resolution
         step = max(_median_step(x) for x in xs)
         if step <= 0:
-            notes.append(f'Branch {branch_label} ({direction}): no x step could be determined; skipped.')
+            notes.append(f'Gałąź {branch_label} ({direction}): nie da się ustalić kroku x; pominięto.')
             continue
         n_points = int(np.floor((high - low) / step + 1e-9)) + 1
         if n_points < 2:
-            notes.append(f'Branch {branch_label} ({direction}): common {x_name} range is shorter than one step; skipped.')
+            notes.append(f'Gałąź {branch_label} ({direction}): wspólny zakres {x_name} jest krótszy niż jeden krok; pominięto.')
             continue
         grid = low + step * np.arange(n_points)          # all points lie within [low, high]
         if direction == 'down':
@@ -173,7 +173,7 @@ def mean_curves(curves: list[tuple], names: list[str], x_name: str = 'X', y_name
         interpolated_parts.append(interpolated)
 
     if not summary_parts:
-        raise ValueError('Nothing to average:\n' + '\n'.join(notes))
+        raise ValueError('Nie ma czego uśrednić:\n' + '\n'.join(notes))
 
     summary = pd.concat(summary_parts, ignore_index=True)
     interpolated = pd.concat(interpolated_parts, ignore_index=True)

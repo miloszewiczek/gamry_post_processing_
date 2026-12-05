@@ -17,10 +17,8 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MultipleLocator
 
 
-PALETA_DOMYSLNA = [
-    "#1f77b4", "#d62728", "#2ca02c", "#ff7f0e",
-    "#9467bd", "#000000", "#8c564b", "#e377c2", "#17becf"
-]
+from gui.plot_style import PALETTE
+PALETA_DOMYSLNA = list(PALETTE)      # the same colours in every plot
 
 
 def formatuj_tekst_osi(tekst):
@@ -106,6 +104,15 @@ def wyciagnij_xy_z_eksperymentu(exp):
     return np.array([]), np.array([]), xlabel, ylabel
 
 
+def etykieta_osi(kolumna, exp=None):
+    """Default axis title of a column, from gui/plot_units (in the form the label fields take)."""
+    from gui.plot_units import quantity_of, editable_label
+    wielkosc = quantity_of(str(kolumna), exp)
+    if not wielkosc.unit:                       # a column plot_units does not know
+        return formatuj_tekst_osi(kolumna)
+    return editable_label(wielkosc)
+
+
 def _parsuj_liczbe(tekst):
     t = str(tekst).strip().replace(",", ".")
     if not t or t in ["-", ".", "+."]:
@@ -123,7 +130,8 @@ class MiniOriginDialog(QDialog):
     def __init__(self, selected_experiments=None, manager=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Mini Origin – Stylizacja Wykresu, Jednostki (m²/cm⁻²), Skala Osi & Eksport LabPlot")
-        self.resize(1420, 890)
+        from gui.analysis_frame import fit_to_screen
+        fit_to_screen(self, 1400, 860)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
 
         self.manager = manager
@@ -152,8 +160,10 @@ class MiniOriginDialog(QDialog):
             x, y, xl, yl = wyciagnij_xy_z_eksperymentu(exp)
             if len(x) == 0:
                 continue
-            self.domyslny_xlabel = formatuj_tekst_osi(xl)
-            self.domyslny_ylabel = formatuj_tekst_osi(yl)
+            # axis titles as in the main window (plot_units): "E vs odn." without a reference
+            # potential, "j_{GEO} [A/cm²]"; unknown columns keep their own name
+            self.domyslny_xlabel = etykieta_osi(xl, exp)
+            self.domyslny_ylabel = etykieta_osi(yl, exp)
 
             grupa_probki = getattr(exp, "user_tag", "") or "Próbka"
             nazwa = getattr(exp, "user_tag", "") or getattr(exp, "file_name", f"Krzywa_{idx+1}")
@@ -184,15 +194,14 @@ class MiniOriginDialog(QDialog):
             })
 
     def _zbuduj_interfejs(self):
-        main_layout = QHBoxLayout(self)
+        main_layout = QVBoxLayout(self)
         splitter = QSplitter(Qt.Horizontal)
-        main_layout.addWidget(splitter)
+        main_layout.addWidget(splitter, 1)
 
         # ================= LEWY PANEL USTAWIEŃ (PRZEWIJANY) =================
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
-        left_scroll.setMinimumWidth(440)
-        left_scroll.setMaximumWidth(485)
+        left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         left_scroll.setFrameShape(QFrame.NoFrame)
 
         left_widget = QWidget()
@@ -215,7 +224,6 @@ class MiniOriginDialog(QDialog):
         btn_unsel_all = QPushButton("Odznacz wszystkie")
         btn_unsel_all.clicked.connect(lambda: self.ustaw_widocznosc_wszystkich(False))
         btn_del_cur = QPushButton("Usuń wybraną")
-        btn_del_cur.setStyleSheet("color: #DC2626;")
         btn_del_cur.clicked.connect(self.usun_wybrana_krzywa)
         h_sel_btns.addWidget(btn_sel_all)
         h_sel_btns.addWidget(btn_unsel_all)
@@ -240,7 +248,6 @@ class MiniOriginDialog(QDialog):
         f_krzywa.addRow("Grubość linii:", self.spn_line_width)
 
         btn_kolor = QPushButton("Zmień kolor zaznaczonej krzywej / tła...")
-        btn_kolor.setStyleSheet("background-color: #2563EB; color: white; font-weight: bold; padding: 5px;")
         btn_kolor.clicked.connect(self.zmien_kolor)
         f_krzywa.addRow(btn_kolor)
 
@@ -252,12 +259,10 @@ class MiniOriginDialog(QDialog):
         v_mean = QVBoxLayout(grp_mean)
 
         btn_add_mean = QPushButton("Dodaj średnią + obszar tła z zaznaczonych krzywych")
-        btn_add_mean.setStyleSheet("background-color: #0D9488; color: white; font-weight: bold; padding: 6px;")
         btn_add_mean.clicked.connect(self.utworz_srednia_z_zaznaczonych)
         v_mean.addWidget(btn_add_mean)
 
         btn_auto_group_mean = QPushButton("Uśrednij osobno każdą próbkę (wg folderu / tagu)")
-        btn_auto_group_mean.setStyleSheet("background-color: #0284C7; color: white; font-weight: bold; padding: 5px;")
         btn_auto_group_mean.clicked.connect(self.utworz_srednie_wg_probek)
         v_mean.addWidget(btn_auto_group_mean)
 
@@ -282,63 +287,22 @@ class MiniOriginDialog(QDialog):
         v_mean.addLayout(f_mean)
         left_layout.addWidget(grp_mean)
 
-        # 3. Czcionki (pt) i rozmiar pod Worda (zsynchronizowany z CDL)
-        grp_font = QGroupBox("3. Czcionka (pt), Styl i Rozmiar Warstwy (identyczny z CDL)")
-        f_font = QFormLayout(grp_font)
-
-        self.cmb_font_family = QComboBox()
-        self.cmb_font_family.addItems(["Arial", "Times New Roman", "Calibri", "Helvetica", "DejaVu Sans"])
-        self.cmb_font_family.currentTextChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Krój czcionki:", self.cmb_font_family)
-
-        self.cmb_font_style = QComboBox()
-        self.cmb_font_style.addItems(["Normalny", "Pogrubiony (Bold)", "Kursywa (Italic)", "Pogrubiona kursywa"])
-        self.cmb_font_style.currentTextChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Styl podpisów osi:", self.cmb_font_style)
-
-        self.cmb_tick_style = QComboBox()
-        self.cmb_tick_style.addItems(["Normalny", "Pogrubiony (Bold)"])
-        self.cmb_tick_style.currentTextChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Styl liczb na osiach:", self.cmb_tick_style)
-
-        self.spn_label_pt = QSpinBox()
-        self.spn_label_pt.setRange(6, 36)
-        self.spn_label_pt.setValue(11)
-        self.spn_label_pt.setSuffix(" pt")
-        self.spn_label_pt.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Podpisy osi X/Y:", self.spn_label_pt)
-
-        self.spn_tick_pt = QSpinBox()
-        self.spn_tick_pt.setRange(6, 32)
-        self.spn_tick_pt.setValue(10)
-        self.spn_tick_pt.setSuffix(" pt")
-        self.spn_tick_pt.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Liczby na osiach:", self.spn_tick_pt)
-
-        self.spn_legend_pt = QSpinBox()
-        self.spn_legend_pt.setRange(6, 32)
-        self.spn_legend_pt.setValue(10)
-        self.spn_legend_pt.setSuffix(" pt")
-        self.spn_legend_pt.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Legenda i tytuł:", self.spn_legend_pt)
-
-        self.spn_width_cm = QDoubleSpinBox()
-        self.spn_width_cm.setRange(5.0, 30.0)
-        self.spn_width_cm.setSingleStep(0.5)
-        self.spn_width_cm.setValue(15.0)
-        self.spn_width_cm.setSuffix(" cm")
-        self.spn_width_cm.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Szerokość w Wordzie:", self.spn_width_cm)
-
-        self.spn_height_cm = QDoubleSpinBox()
-        self.spn_height_cm.setRange(4.0, 25.0)
-        self.spn_height_cm.setSingleStep(0.5)
-        self.spn_height_cm.setValue(10.0)
-        self.spn_height_cm.setSuffix(" cm")
-        self.spn_height_cm.valueChanged.connect(self.odswiez_wykres)
-        f_font.addRow("Wysokość w Wordzie:", self.spn_height_cm)
-
-        left_layout.addWidget(grp_font)
+        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plot_style.py)
+        from gui.plot_style import PlotStylePanel
+        self.style_panel = PlotStylePanel("3. Czcionki i wygląd (wspólne z innymi oknami), rozmiar w Wordzie",
+                                          with_size=True)
+        self.style_panel.changed.connect(self.odswiez_wykres)
+        # the former names of the controls, kept for code that uses them
+        self.cmb_font_family = self.style_panel.family
+        self.cmb_font_style = self.style_panel.label_style
+        self.cmb_tick_style = self.style_panel.tick_style
+        self.spn_label_pt = self.style_panel.label_pt
+        self.spn_tick_pt = self.style_panel.tick_pt
+        self.spn_legend_pt = self.style_panel.legend_pt
+        self.spn_width_cm = self.style_panel.width_cm
+        self.spn_height_cm = self.style_panel.height_cm
+        self.cmb_grid = self.style_panel.grid
+        left_layout.addWidget(self.style_panel)
 
         # 4. Zakres osi X i Y oraz krok podziałki
         grp_scale = QGroupBox("4. Zakres osi X i Y oraz krok podziałki (puste = Auto)")
@@ -440,10 +404,6 @@ class MiniOriginDialog(QDialog):
         v_axes.addLayout(h_sup)
 
         f_grid_leg = QFormLayout()
-        self.cmb_grid = QComboBox()
-        self.cmb_grid.addItems(["Włączona (Przerywana)", "Włączona (Ciągła)", "Wyłączona"])
-        self.cmb_grid.currentIndexChanged.connect(self.odswiez_wykres)
-        f_grid_leg.addRow("Siatka (Grid):", self.cmb_grid)
 
         self.cmb_legend_loc = QComboBox()
         self.cmb_legend_loc.addItems([
@@ -462,16 +422,15 @@ class MiniOriginDialog(QDialog):
 
         # 6. Przyciski zapisu
         btn_save_excel = QPushButton("Zapisz kolumny X i Y do Excela / CSV (pod LabPlot)")
-        btn_save_excel.setStyleSheet("background-color: #15803D; color: white; font-weight: bold; padding: 8px;")
         btn_save_excel.clicked.connect(self.eksportuj_xy_do_pliku)
-        left_layout.addWidget(btn_save_excel)
 
         btn_save_img = QPushButton("Zapisz wykres w skali 1:1 dla Worda (300 DPI)")
-        btn_save_img.setStyleSheet("background-color: #2563EB; color: white; font-weight: bold; padding: 8px;")
         btn_save_img.clicked.connect(self.zapisz_obrazek)
-        left_layout.addWidget(btn_save_img)
+        self.btn_save_excel, self.btn_save_img = btn_save_excel, btn_save_img
 
         left_layout.addStretch()
+        # the settings column is as wide as its content; it scrolls only up and down
+        left_scroll.setMinimumWidth(left_widget.sizeHint().width() + left_scroll.verticalScrollBar().sizeHint().width())
         splitter.addWidget(left_scroll)
 
         # ================= PRAWY PANEL WYKRESU (WYŚRODKOWANA KARTKA 1:1) =================
@@ -481,8 +440,10 @@ class MiniOriginDialog(QDialog):
 
         self.fig = Figure(figsize=(15.0 / 2.54, 10.0 / 2.54), dpi=100, facecolor="white")
         self.canvas = FigureCanvas(self.fig)
+        self.canvas.save_name = 'Wykres_MiniOrigin'          # proposed by the toolbar "Zapisz wykres"
         self.ax = self.fig.add_subplot(111)
-        self.toolbar = NavigationToolbar(self.canvas, self)
+        from gui.plotting_area import AnalysisPlotToolbar
+        self.toolbar = AnalysisPlotToolbar(self.canvas, self)
 
         self.canvas_scroll = QScrollArea()
         self.canvas_scroll.setWidgetResizable(False)
@@ -494,6 +455,11 @@ class MiniOriginDialog(QDialog):
         right_layout.addWidget(self.canvas_scroll)
         splitter.addWidget(right_widget)
         splitter.setStretchFactor(1, 1)
+
+        # Common frame: the save buttons in one row at the bottom, the figure highlighted
+        from gui.analysis_frame import ButtonRow
+        self.buttons = ButtonRow(self, primary=[btn_save_img], secondary=[btn_save_excel])
+        main_layout.addLayout(self.buttons)
 
         self._odswiez_liste_widget()
         if self.serie:
@@ -718,6 +684,10 @@ class MiniOriginDialog(QDialog):
             self.inp_ylabel.setText(obecny_y.replace("[A/", "[mA/"))
         elif idx == 0 and "[mA/" in obecny_y:
             self.inp_ylabel.setText(obecny_y.replace("[mA/", "[A/"))
+        elif idx == 1 and "[A]" in obecny_y:          # current in A (no area set)
+            self.inp_ylabel.setText(obecny_y.replace("[A]", "[mA]"))
+        elif idx == 0 and "[mA]" in obecny_y:
+            self.inp_ylabel.setText(obecny_y.replace("[mA]", "[A]"))
         else:
             self.odswiez_wykres()
 
@@ -745,16 +715,8 @@ class MiniOriginDialog(QDialog):
         fig.patch.set_facecolor("white")
         ax = fig.add_subplot(111)
 
-        family = self.cmb_font_family.currentText()
-        styl_txt = self.cmb_font_style.currentText()
-        weight = "bold" if "Pogrub" in styl_txt else "normal"
-        fstyle = "italic" if "Kursyw" in styl_txt or "kursyw" in styl_txt else "normal"
-
-        tick_weight = "bold" if "Pogrub" in self.cmb_tick_style.currentText() else "normal"
-
-        label_pt = self.spn_label_pt.value()
-        tick_pt = self.spn_tick_pt.value()
-        legend_pt = self.spn_legend_pt.value()
+        from gui.plot_style import apply_grid
+        style = self.style_panel.style()
 
         mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
         alpha_tla = self.spn_alpha.value()
@@ -810,28 +772,17 @@ class MiniOriginDialog(QDialog):
                     ax.yaxis.set_major_locator(MultipleLocator(ystep))
 
         if self.inp_title.text().strip():
-            ax.set_title(
-                formatuj_tekst_osi(self.inp_title.text()),
-                fontname=family, fontsize=legend_pt + 1,
-                fontweight=weight, fontstyle=fstyle, pad=8
-            )
+            ax.set_title(formatuj_tekst_osi(self.inp_title.text()), pad=8, **style.title_font())
 
-        ax.set_xlabel(formatuj_tekst_osi(self.inp_xlabel.text()), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
-        ax.set_ylabel(formatuj_tekst_osi(self.inp_ylabel.text()), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
+        ax.set_xlabel(formatuj_tekst_osi(self.inp_xlabel.text()), **style.label_font())
+        ax.set_ylabel(formatuj_tekst_osi(self.inp_ylabel.text()), **style.label_font())
 
+        ax.tick_params(labelsize=style.tick_pt, labelfontfamily=style.family)
         for tick in ax.get_xticklabels() + ax.get_yticklabels():
-            tick.set_fontname(family)
-            tick.set_fontsize(tick_pt)
-            tick.set_fontweight(tick_weight)
+            tick.set_fontweight(style.tick_weight)
             tick.set_fontstyle("normal")
 
-        grid_idx = self.cmb_grid.currentIndex()
-        if grid_idx == 0:
-            ax.grid(True, linestyle="--", alpha=0.35)
-        elif grid_idx == 1:
-            ax.grid(True, linestyle="-", alpha=0.25)
-        else:
-            ax.grid(False)
+        apply_grid(ax, style)
 
         leg_idx = self.cmb_legend_loc.currentIndex()
         if leg_idx < 5 and widoczne_serie:
@@ -842,8 +793,7 @@ class MiniOriginDialog(QDialog):
                 3: "lower left",
                 4: "lower right"
             }
-            prop = {"family": family, "size": legend_pt, "weight": "normal", "style": "normal"}
-            ax.legend(prop=prop, loc=mapa_loc.get(leg_idx, "best"), frameon=True)
+            ax.legend(prop=style.legend_prop(), loc=mapa_loc.get(leg_idx, "best"), frameon=True)
 
         fig.tight_layout(pad=0.6)
         return ax
@@ -873,7 +823,8 @@ class MiniOriginDialog(QDialog):
         widoczne_serie = [s for s in self.serie if s.get("widoczna", True)]
         if not widoczne_serie:
             return
-        sciezka, _ = QFileDialog.getSaveFileName(
+        from gui.save_plot import ask_save_path
+        sciezka = ask_save_path(
             self, "Zapisz kolumny X i Y pod LabPlot / Excel",
             "Dane_Wykresu_XY_LabPlot.xlsx",
             "Plik Excel (*.xlsx);;Plik CSV rozdzielany tabulatorem (*.csv)"
@@ -922,9 +873,11 @@ class MiniOriginDialog(QDialog):
         )
 
     def zapisz_obrazek(self):
-        sciezka, _ = QFileDialog.getSaveFileName(
+        from gui.save_plot import ask_save_path
+        sciezka = ask_save_path(
             self, "Zapisz wykres w skali Worda (300 DPI)",
-            "Wykres_LSV_Word_300DPI.png", "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf)"
+            "Wykres_LSV_Word_300DPI.png",
+            "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf);;Grafika SVG (*.svg)"
         )
         if sciezka:
             w_in = self.spn_width_cm.value() / 2.54

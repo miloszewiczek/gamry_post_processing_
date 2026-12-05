@@ -1,3 +1,4 @@
+import os
 from contextlib import contextmanager
 import numpy as np
 import pandas as pd
@@ -24,38 +25,44 @@ class DoubleLayerDialog(QDialog):
     """Tradycyjne okno z drzewem wyboru dla użytkownika."""
     def __init__(self, selected_indices, manager=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Double Layer Capacity & ECSA Calculation")
-        self.resize(1550, 760)
+        self.setWindowTitle("Pojemność warstwy podwójnej (CDL) i ECSA")
+        from gui.analysis_frame import fit_to_screen, analysis_layout, ButtonRow, plain
+        fit_to_screen(self, 1400, 800)
         
         # Komponenty
         self.selector = SelectorWithSample(selected_indices)
         self.analysis_widget = DoubleLayerCoreWidget(manager=manager)
         self.analysis_widget.analysis_done.connect(self.selector.mark_as_analyzed)
         
-        # Główny layout okna
-        main_layout = QHBoxLayout(self)
-        
         # Widget-kontener dla lewego panelu (Selektora)
         left_widget = QWidget()
         left_panel = QVBoxLayout(left_widget)
         left_panel.setContentsMargins(0, 0, 0, 0)
-        left_panel.addWidget(QLabel("<b>Select Experiments:</b>"))
+        left_panel.addWidget(QLabel("<b>Wybierz pomiary:</b>"))
         left_panel.addWidget(self.selector)
-        
-        # Splitter horyzontalny
-        splitter = QSplitter(Qt.Horizontal)
-        splitter.addWidget(left_widget)
-        splitter.addWidget(self.analysis_widget)
-        
-        splitter.setSizes([380, 950])
-        splitter.setStretchFactor(0, 1)
-        splitter.setStretchFactor(1, 2)
-        
-        main_layout.addWidget(splitter)
+
+        # Common frame: selector | analysis, one row of buttons at the bottom
+        widget = self.analysis_widget
+        # more room for the plots on a small screen: hide the list and the settings
+        self.hide_panels_btn = QPushButton('Schowaj panele boczne')
+        self.hide_panels_btn.setCheckable(True)
+        self.hide_panels_btn.setToolTip('Chowa listę pomiarów i ustawienia, żeby wykresy były większe.\n'
+                                        'Kliknij jeszcze raz, żeby je pokazać.')
+        self.hide_panels_btn.toggled.connect(self.hide_side_panels)
+        self.left_widget = left_widget
+        self.buttons = ButtonRow(self, primary=[widget.save_analysis_btn],
+                                 secondary=[plain(widget.export_excel_btn), plain(widget.export_img_btn),
+                                            self.hide_panels_btn])
+        analysis_layout(self, left_widget, widget, buttons=self.buttons, selector_width=250)
         
         # Łączenie sygnałów
         self.selector.flat_list_signal.connect(self.analysis_widget.set_experiments)
         self.selector.flat_list_signal.connect(self.analysis_widget.enable_next_analysis)
+
+    def hide_side_panels(self, hidden: bool):
+        self.left_widget.setVisible(not hidden)
+        self.analysis_widget.control_scroll.setVisible(not hidden)
+        self.hide_panels_btn.setText('Pokaż panele boczne' if hidden else 'Schowaj panele boczne')
 
 
 class DoubleLayerCoreWidget(TafelCoreWidget):
@@ -68,6 +75,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
     def __init__(self, manager: ExperimentManager, parent=None):
         self.sample_colors = {}
         super().__init__(manager, parent, canvas_type=DoubleLayerCanvas)
+        self.canvas.save_name = self.plot_file_name      # used by the "Zapisz wykres" toolbar button
         
         self.default_analysis_prefix = 'CDL'
         self.experiment_dict = {}
@@ -76,10 +84,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.previous_selection = None
 
     def get_sample_color(self, sample, index=0):
-        default_palette = [
-            "#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", 
-            "#9467bd", "#8c564b", "#e377c2", "#000000"
-        ]
+        from gui.plot_style import PALETTE
+        default_palette = list(PALETTE)       # the same colours in every plot
         if sample not in self.sample_colors:
             self.sample_colors[sample] = default_palette[index % len(default_palette)]
         return self.sample_colors[sample]
@@ -107,46 +113,35 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
     def setup_ui(self):
         from .small_widgets import Tracker
 
-        self.track = Tracker(column_names=['Name', 'Potential', 'Curve'],
+        self.track = Tracker(column_names=['Nazwa', 'Potencjał', 'Krzywa'],
                              column_widths=[50, 50, 50],
                              add_delete=True)
 
         self.potential_spinbox = SimpleDoubleSpinBox(0, None)
         self.curve_combobox = QComboBox()
-        self.calculate_btn = QPushButton("Calculate CDL")
-        self.add_analysis_btn = QPushButton('Add to Table')
-        self.save_analysis_btn = QPushButton('Save Final Analysis')
+        self.calculate_btn = QPushButton("Oblicz CDL")
+        self.add_analysis_btn = QPushButton('Dodaj do tabeli')
+        self.save_analysis_btn = QPushButton('Zapisz analizę')
         
         self.color_btn = QPushButton("Ustaw kolory próbek...")
         self.color_btn.clicked.connect(self.choose_sample_colors)
 
-        # --- KONTROLKI CZCIONKI (PUNKTACJA PT I STYL POD WORDA) ---
-        self.font_family_combo = QComboBox()
-        self.font_family_combo.addItems(["Arial", "Times New Roman", "Calibri", "Helvetica", "DejaVu Sans"])
-        
-        self.font_style_combo = QComboBox()
-        self.font_style_combo.addItems(["Normalny", "Pogrubiony (Bold)", "Kursywa (Italic)"])
-
-        self.axis_font_spin = QSpinBox()
-        self.axis_font_spin.setRange(6, 32)
-        self.axis_font_spin.setValue(11)
-        self.axis_font_spin.setSuffix(" pt")
-
-        self.tick_font_spin = QSpinBox()
-        self.tick_font_spin.setRange(6, 28)
-        self.tick_font_spin.setValue(10)
-        self.tick_font_spin.setSuffix(" pt")
-
-        self.title_font_spin = QSpinBox()
-        self.title_font_spin.setRange(6, 36)
-        self.title_font_spin.setValue(12)
-        self.title_font_spin.setSuffix(" pt")
+        # --- CZCIONKI I WYGLĄD: the common panel of all analysis windows (gui/plot_style.py) ---
+        from gui.plot_style import PlotStylePanel
+        self.style_panel = PlotStylePanel()
+        # the former names of the controls, kept for code that uses them
+        self.font_family_combo = self.style_panel.family
+        self.font_style_combo = self.style_panel.label_style
+        self.axis_font_spin = self.style_panel.label_pt
+        self.tick_font_spin = self.style_panel.tick_pt
+        self.title_font_spin = self.style_panel.title_pt
 
         self.export_excel_btn = QPushButton("Eksportuj CDL + CV do Excela (LabPlot)")
         self.export_excel_btn.setStyleSheet("background-color: #15803D; color: white; font-weight: bold; padding: 5px;")
         self.export_excel_btn.clicked.connect(self.export_cdl_and_cv_to_excel)
 
-        self.export_img_btn = QPushButton("Zapisz wykres CV/CDL (300 DPI Word)")
+        self.export_img_btn = QPushButton("Zapisz wykres…")
+        self.export_img_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
         self.export_img_btn.clicked.connect(self.save_figure_for_word)
 
         self.calculate_btn.setStyleSheet("font-weight: bold; padding: 5px;")
@@ -161,18 +156,12 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         control_layout = QVBoxLayout(control_widget)
         control_layout.setContentsMargins(0, 0, 0, 0)
         
-        settings_group = QGroupBox("Plotting & Analysis Settings")
-        settings_group.setMaximumWidth(340) 
+        settings_group = QGroupBox("Ustawienia wykresu i analizy")
         
         form_layout = QFormLayout()
         form_layout.setLabelAlignment(Qt.AlignLeft)
-        form_layout.addRow(QLabel("Curve Index:"), self.curve_combobox)
-        form_layout.addRow(QLabel("Potential [V]:"), self.potential_spinbox)
-        form_layout.addRow(QLabel("Krój czcionki:"), self.font_family_combo)
-        form_layout.addRow(QLabel("Styl czcionki:"), self.font_style_combo)
-        form_layout.addRow(QLabel("Podpisy osi [pt]:"), self.axis_font_spin)
-        form_layout.addRow(QLabel("Liczby osi [pt]:"), self.tick_font_spin)
-        form_layout.addRow(QLabel("Tytuł/Legenda [pt]:"), self.title_font_spin)
+        form_layout.addRow(QLabel("Numer krzywej:"), self.curve_combobox)
+        form_layout.addRow(QLabel("Potencjał [V]:"), self.potential_spinbox)
         
         settings_layout = QVBoxLayout(settings_group)
         settings_layout.addLayout(form_layout)
@@ -182,32 +171,83 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         settings_layout.addWidget(self.color_btn)
         
         settings_layout.addSpacing(10)
-        settings_layout.addWidget(QLabel("<b>Saved Points Tracker:</b>"))
+        settings_layout.addWidget(QLabel("<b>Zapisane wyniki:</b>"))
         settings_layout.addWidget(self.track)
         
-        settings_layout.addSpacing(6)
-        settings_layout.addWidget(self.save_analysis_btn)
-        settings_layout.addWidget(self.export_excel_btn)
-        settings_layout.addWidget(self.export_img_btn)
+        # Save / export buttons go to the bottom row of the window (DoubleLayerDialog)
         self.save_analysis_btn.clicked.connect(self.create_analysis)
         
         control_layout.addWidget(settings_group)
+        control_layout.addWidget(self.style_panel)
         control_layout.addStretch()
+        # the controls scroll when the window is low (e.g. on a MacBook Air)
+        from PyQt5.QtWidgets import QScrollArea, QFrame
+        control_scroll = QScrollArea()
+        control_scroll.setWidgetResizable(True)
+        control_scroll.setFrameShape(QFrame.NoFrame)
+        control_scroll.setWidget(control_widget)
+        control_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        control_scroll.setMinimumWidth(control_widget.sizeHint().width()
+                                       + control_scroll.verticalScrollBar().sizeHint().width())
+        self.control_scroll = control_scroll
 
         # --- PRAWY PANEL (WYKRES) ---
+        from gui.analysis_frame import InfoBar
+        self.info_bar = InfoBar('Wybierz numer krzywej i potencjał, kliknij „Oblicz CDL”, a wynik dodaj przyciskiem '
+                                '„Dodaj do tabeli”. „Zapisz analizę” zapisuje wszystkie wiersze tabeli jako jedną analizę.')
         canvas_widget = QWidget()
         canvas_layout = QVBoxLayout(canvas_widget)
         canvas_layout.setContentsMargins(0, 0, 0, 0)
-        canvas_layout.addWidget(self.canvas)
         canvas_layout.addWidget(self.canvas.toolbar)
+        canvas_layout.addWidget(self.info_bar)
+        canvas_layout.addWidget(self.canvas, 1)
+        # fit results of every sample; a fixed height, so the plots do not change size after Calculate
+        canvas_layout.addWidget(self._build_results_table())
 
         internal_splitter = QSplitter(Qt.Horizontal)
-        internal_splitter.addWidget(control_widget)
+        internal_splitter.addWidget(control_scroll)
         internal_splitter.addWidget(canvas_widget)
-        internal_splitter.setSizes([340, 820])
+        internal_splitter.setSizes([control_scroll.minimumWidth(), 820])
+        internal_splitter.setStretchFactor(0, 0)
+        internal_splitter.setStretchFactor(1, 1)
         internal_splitter.setCollapsible(0, False)
         
         main_layout.addWidget(internal_splitter)
+
+    RESULT_COLUMNS = ['Próbka', 'Nachylenie', 'C_dl', 'r²']
+
+    def _build_results_table(self):
+        from PyQt5.QtWidgets import QTableWidget, QHeaderView, QAbstractItemView
+        table = QTableWidget(0, len(self.RESULT_COLUMNS))
+        table.setHorizontalHeaderLabels(self.RESULT_COLUMNS)
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        header = table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.Stretch)
+        for column in range(1, len(self.RESULT_COLUMNS)):
+            header.setSectionResizeMode(column, QHeaderView.ResizeToContents)
+        row = table.verticalHeader().defaultSectionSize()
+        table.setFixedHeight(header.sizeHint().height() + 3 * row + 2 * table.frameWidth())
+        table.setToolTip('Wynik dopasowania dla każdej próbki (i cyklu). Liczby są tylko do podglądu; '
+                         'zapis i eksport się nie zmieniły.')
+        self.results_table = table
+        return table
+
+    def update_results_table(self):
+        from PyQt5.QtWidgets import QTableWidgetItem
+        from gui.plot_units import with_prefix
+        results = getattr(self.canvas, 'fit_results', [])
+        self.results_table.setRowCount(len(results))
+        for row, r in enumerate(results):
+            name = QTableWidgetItem(f"\u25CF  {r['label']}")
+            if r.get('color'):
+                name.setForeground(QColor(r['color']))
+            name.setToolTip(r['label'])
+            cells = [name, QTableWidgetItem(with_prefix(r['slope'], 'A·s/V')),
+                     QTableWidgetItem(with_prefix(r['cdl'], 'F')), QTableWidgetItem(f"{r['r2']:.4f}")]
+            for column, item in enumerate(cells):
+                self.results_table.setItem(row, column, item)
 
     def connect_signals(self):
         self.curve_combobox.currentIndexChanged.connect(self.replot_selected_curve)
@@ -219,50 +259,26 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.add_analysis_btn.clicked.connect(self.add_data)
 
         # Sygnały natychmiastowej aktualizacji czcionki na wykresach CV i CDL
-        self.font_family_combo.currentTextChanged.connect(self.apply_font_settings)
-        self.font_style_combo.currentTextChanged.connect(self.apply_font_settings)
-        self.axis_font_spin.valueChanged.connect(self.apply_font_settings)
-        self.tick_font_spin.valueChanged.connect(self.apply_font_settings)
-        self.title_font_spin.valueChanged.connect(self.apply_font_settings)
+        self.style_panel.changed.connect(self.apply_font_settings)
 
-    def apply_font_settings(self):
-        """Stosuje wybrany rozmiar czcionki (pt) i krój do wykresów CV i CDL."""
+    def apply_font_settings(self, *args):
+        """Stosuje wspólne ustawienia „Czcionki i wygląd” (pt, krój, styl, siatka) do wykresów CV i CDL."""
         if not hasattr(self, 'canvas') or not hasattr(self.canvas, 'figure'):
             return
+        from gui.plot_style import apply_style
+        style = self.style_panel.style()
+        if hasattr(self.canvas, 'update_units'):
+            self.canvas.update_units()
+        apply_style(self.canvas.figure, style)
+        if hasattr(self.canvas, 'set_results_font'):
+            self.canvas.set_results_font({'fontfamily': style.family, 'fontsize': style.legend_pt})
 
-        family = self.font_family_combo.currentText()
-        style_txt = self.font_style_combo.currentText()
-        weight = 'bold' if 'Pogrub' in style_txt else 'normal'
-        fstyle = 'italic' if 'Kursyw' in style_txt else 'normal'
-
-        label_pt = self.axis_font_spin.value()
-        tick_pt = self.tick_font_spin.value()
-        title_pt = self.title_font_spin.value()
-
-        for ax in self.canvas.figure.axes:
-            if ax.get_title():
-                ax.set_title(ax.get_title(), fontname=family, fontsize=title_pt, fontweight=weight, fontstyle=fstyle)
-            ax.set_xlabel(ax.get_xlabel(), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
-            ax.set_ylabel(ax.get_ylabel(), fontname=family, fontsize=label_pt, fontweight=weight, fontstyle=fstyle)
-
-            for tick in ax.get_xticklabels() + ax.get_yticklabels():
-                tick.set_fontname(family)
-                tick.set_fontsize(tick_pt)
-                tick.set_fontweight(weight)
-                tick.set_fontstyle(fstyle)
-
-            leg = ax.get_legend()
-            if leg is not None:
-                for txt in leg.get_texts():
-                    txt.set_fontname(family)
-                    txt.set_fontsize(max(6, title_pt - 1))
-                    txt.set_fontweight(weight)
-                    txt.set_fontstyle(fstyle)
-
-        try:
-            self.canvas.figure.tight_layout()
-        except Exception:
-            pass
+        # the margins are automatic (constrained layout); tight_layout only for a figure without it
+        if self.canvas.figure.get_layout_engine() is None:
+            try:
+                self.canvas.figure.tight_layout()
+            except Exception:
+                pass
         self.canvas.draw_idle()
 
     @contextmanager
@@ -296,10 +312,11 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             with self.signals_blocked(self.curve_combobox):
                 self.previous_selection = self.curve_combobox.currentText()
                 self.curve_combobox.clear()
-                self.curve_combobox.setCurrentText('Add an experiment to analysis')
+                self.curve_combobox.setCurrentText('Dodaj pomiar do analizy')
                 self.curve_combobox.setDisabled(True)
                 self.calculate_btn.setDisabled(True)
             self.canvas.clear_all()
+            self.update_results_table()
             return
 
         self.curve_combobox.setDisabled(False)
@@ -361,7 +378,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         if not self.experiments or not self.experiment_dict:
             return
 
-        self.canvas.ax_cdl.clear()            
+        self.canvas.clear_fit()
         chosen_potential = self.potential_spinbox.value()
         current_index = self.get_current_indexes()
         if current_index is None:
@@ -390,7 +407,9 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
 
                 if results_dict and isinstance(results_dict, dict):
                     if 'df_fitting' in results_dict and 'df_data' in results_dict:
-                        self.canvas.plot_cdl_fit("", results_dict, color=color)
+                        # name in the result box and the table: the sample, and the cycle when there are more
+                        label = sample.sample_name if len(cycle_dict) == 1 else f'{sample.sample_name}, cykl {cycle_num}'
+                        self.canvas.plot_cdl_fit(label, results_dict, color=color)
 
                         mi_tuple = (sample.user_tag, sample.sample_name, cycle_num, chosen_potential)
                         multi_index_tuples.append(mi_tuple)
@@ -412,6 +431,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             self.calculate_btn.setEnabled(True)
             self.add_analysis_btn.setDisabled(True)
 
+        self.update_results_table()
         self.apply_font_settings()
 
     def add_data(self):
@@ -421,7 +441,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
 
             data_to_store = (self.raw_data, self.fitting_data)
 
-            columns = ['Test', 
+            # name shown in the tracker only (the saved data are the stored tables)
+            columns = [f'Wynik {self.track.tree.topLevelItemCount() + 1}', 
                        str(self.potential_spinbox.value()),
                        self.curve_combobox.currentText()]
             self.track.add_row(columns=columns, data=data_to_store)
@@ -456,7 +477,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             QMessageBox.information(self, "Brak danych", "Najpierw wybierz eksperymenty i oblicz CDL.")
             return
 
-        file_path, _ = QFileDialog.getSaveFileName(
+        from gui.save_plot import ask_save_path
+        file_path = ask_save_path(
             self, "Eksportuj wyniki CDL i krzywe CV do Excela (LabPlot)",
             "Wyniki_CDL_oraz_CV_LabPlot.xlsx", "Pliki Excel (*.xlsx)"
         )
@@ -531,11 +553,15 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             QMessageBox.critical(self, "Błąd eksportu", f"Nie udało się zapisać pliku Excel:\n{e}")
 
     def save_figure_for_word(self):
-        file_path, _ = QFileDialog.getSaveFileName(
-            self, "Zapisz wykres CV/CDL (300 DPI pod Worda)",
-            "Wykres_CDL_CV_Word.png", "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf)"
-        )
+        """The common "Zapisz wykres…" (PNG 300 DPI, PDF or SVG; the size on the screen or in cm)."""
+        from gui.save_plot import save_figure
+        self.apply_font_settings()
+        file_path = save_figure(self, self.canvas)
         if file_path:
-            self.apply_font_settings()
-            self.canvas.figure.savefig(file_path, dpi=300, bbox_inches='tight')
-            QMessageBox.information(self, "Zapisano wykres", f"Zapisano wykres w jakości 300 DPI:\n{file_path}")
+            QMessageBox.information(self, "Zapisano wykres", f"Zapisano wykres:\n{file_path}")
+
+    def plot_file_name(self) -> str:
+        """Proposed file name: CDL and the analysed samples."""
+        from gui.save_plot import suggested_name
+        names = [getattr(s, 'sample_name', str(s)) for s in self.experiment_dict]
+        return suggested_name('CDL', *[os.path.basename(str(n)) for n in names])

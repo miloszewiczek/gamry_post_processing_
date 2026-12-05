@@ -249,11 +249,11 @@ class SelectorWithSample(Selector):
         super().__init__(items)
         
         # Tworzymy dwa filtry podpięte pod ten sam model źródłowy (source_model)
-        self.left_proxy = ExperimentFilterProxy(show_selected=False, custom_header_text = 'Available Exps')
+        self.left_proxy = ExperimentFilterProxy(show_selected=False, custom_header_text = 'Dostępne pomiary')
         self.left_proxy.setSourceModel(self.source_model)
 
         
-        self.right_proxy = ExperimentFilterProxy(show_selected=True, custom_header_text = 'To analysis')
+        self.right_proxy = ExperimentFilterProxy(show_selected=True, custom_header_text = 'Do analizy')
         self.right_proxy.setSourceModel(self.source_model)
         
         # Przepinamy widoki na nasze filtry
@@ -270,7 +270,7 @@ class SelectorWithSample(Selector):
     def populate(self, items: dict[Sample, list[Experiment]]):
         """Pierwotna, płaska struktura: Sample -> list[Experiment]"""
         self.source_model.clear()
-        self.source_model.setHorizontalHeaderLabels(['Available Experiments'])
+        self.source_model.setHorizontalHeaderLabels(['Dostępne pomiary'])
         
         for sample, experiments in items.items():
             sample_item = QStandardItem(sample.sample_name)
@@ -765,7 +765,7 @@ class Tracker(QWidget):
         if add_delete == True:
             self.delete_column_number = self.number_of_columns # since counting is from 1, the last column index is the same
             self.tree.setColumnCount(self.number_of_columns + 1) # adding one because counting from 1 
-            self.column_names.append('Delete')
+            self.column_names.append('Usuń')
             self.column_widths.append(10)
         else:
             self.tree.setColumnCount(self.number_of_columns)

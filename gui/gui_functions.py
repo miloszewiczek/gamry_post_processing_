@@ -9,7 +9,7 @@ import os
 def load_folder(parent = None): 
         folder = QFileDialog.getExistingDirectory(
             parent,
-            "Choose Folder",
+            "Wybierz folder",
             ""
         )
         files = get_files_from_folder(folder)
@@ -26,7 +26,7 @@ def get_files_from_folder(folder):
     files = get_files(path = normalized_folder_path, extensions = ('*.GSequence', '*.DTA'))
     return files
 
-def load_files(parent = None, caption = 'Choose files', directory = "", filter = "Gamry files (*.DTA *.GSequence);;All files (*)"):
+def load_files(parent = None, caption = 'Wybierz pliki', directory = "", filter = "Pliki Gamry (*.DTA *.GSequence);;Wszystkie pliki (*)"):
 
     files, _ = QFileDialog.getOpenFileNames(
         parent,
@@ -75,13 +75,36 @@ def add_category(combo: QComboBox, text):
     combo.insertSeparator(index + 1)
 
 
+def origin_available() -> bool:
+    """
+    True when export to Origin can work: on Windows with the "originpro" package installed
+    (it needs OriginLab Origin). Elsewhere (macOS, Linux) the Origin export buttons are hidden.
+    """
+    import importlib.util
+    import sys
+    return sys.platform == 'win32' and importlib.util.find_spec('originpro') is not None
+
+
+def delete_shortcuts() -> list:
+    """
+    Keys that delete the selected items. On a Mac keyboard the key labelled "delete" (⌫) is
+    Backspace for Qt, and the forward Delete key exists only as fn+⌫, so both are used there.
+    """
+    import sys
+    from PyQt5.QtGui import QKeySequence
+    keys = [QKeySequence('Delete')]
+    if sys.platform == 'darwin':
+        keys.append(QKeySequence('Backspace'))
+    return keys
+
+
 def show_origin_unavailable(parent = None):
     """Inform the user that Origin export needs Windows with Origin and the originpro package."""
     from PyQt5.QtWidgets import QMessageBox
     QMessageBox.information(parent,
-                            'Origin not available',
-                            'Export to Origin requires Windows with OriginLab Origin installed '
-                            'and the Python package "originpro".')
+                            'Origin niedostępny',
+                            'Eksport do Origin wymaga systemu Windows z zainstalowanym programem '
+                            'OriginLab Origin i pakietem Pythona „originpro”.')
 
 
 def open_file_in_system_editor(path):
@@ -112,7 +135,7 @@ class CustomMultiFolderDialog(QFileDialog):
         self.setFileMode(QFileDialog.Directory)
         self.setOption(QFileDialog.DontUseNativeDialog, True)
         self.setFilter(QDir.Dirs | QDir.NoDotAndDotDot)
-        self.setLabelText(QFileDialog.Accept, "Accept")
+        self.setLabelText(QFileDialog.Accept, "Wczytaj")
         
         # --- ROZWIĄZANIE PROBLEMU: Włączamy wielokrotne zaznaczanie w lewym panelu ---
         list_view = self.findChild(QListView, "listView")
@@ -125,11 +148,11 @@ class CustomMultiFolderDialog(QFileDialog):
         # ----------------------------------------------------------------------------
         
         # 2. Tworzymy nasze własne widżety
-        self.label = QLabel("<b>Chosen folders:</b>")
+        self.label = QLabel("<b>Wybrane foldery:</b>")
         self.folder_list = QListWidget()
         
-        self.btn_add = QPushButton("Add")
-        self.btn_remove = QPushButton("Remove")
+        self.btn_add = QPushButton("Dodaj")
+        self.btn_remove = QPushButton("Usuń")
         
         self.btn_add.clicked.connect(self.add_current_folder)
         self.btn_remove.clicked.connect(self.remove_selected_folder)
@@ -182,7 +205,7 @@ class CustomMultiFolderDialog(QFileDialog):
         return folder_paths
     
     @staticmethod
-    def get_folders(parent=None, title="Choose folders"):
+    def get_folders(parent=None, title="Wybierz foldery"):
         """Tworzy okno, wyświetla je i od razu zwraca (lista_folderów, status_ok)."""
         dialog = CustomMultiFolderDialog(parent)
         dialog.setWindowTitle(title)

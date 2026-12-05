@@ -7,7 +7,7 @@ import pytest
 from conftest import INPUT, input_files
 from core import ExperimentLoader
 
-EOC_TITLE = 'Setpoints defined vs Eoc'
+EOC_TITLE = 'Nastawy potencjału względem Eoc'
 
 
 def copy_with_t_flags(source: Path, names: list[str], target_dir: Path) -> Path:
