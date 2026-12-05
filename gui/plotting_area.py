@@ -13,7 +13,8 @@ from core.experiments import Experiment
 from matplotlib.widgets import SpanSelector
 from scipy.stats import linregress
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
-from gui.plot_units import quantity_of, show_in_units, with_prefix, DELTA_I
+from gui.plot_units import (quantity_of, show_in_units, with_prefix, DELTA_I, TAFEL_DERIVATIVE,
+                             robust_limits, choose_scale, tick_text)
 
 
 
@@ -772,7 +773,8 @@ class TafelCanvas(FigureCanvas):
     range_selected = pyqtSignal(float, float)
 
     def __init__(self):
-        self.fig = Figure(figsize=(10, 6), dpi=100) # Zwiększyłem trochę wysokość pod 2 wykresy pionowo
+        # constrained layout: the axis titles always fit, without tight_layout calls
+        self.fig = Figure(figsize=(10, 6), dpi=100, layout='constrained')
         super().__init__(self.fig)
         
         # Tworzymy pierwszy wykres (górny)
@@ -796,6 +798,25 @@ class TafelCanvas(FigureCanvas):
             props=dict(alpha=0.3, facecolor="orange"),
             interactive=True
         )
+        self.set_axis_titles()
+
+    # the derivative is noisy; its axis shows the middle of the values, never more than ±1 V/dec
+    DERIVATIVE_LIMIT = 1.0
+
+    def set_axis_titles(self, experiment=None):
+        """Axis titles from the drawn columns: E (vs RHE or vs odn.) over log10|j_GEO|."""
+        x_column = getattr(getattr(self, 'current_x', None), 'name', 'log10 J_GEO [A/cm2]')
+        y_column = getattr(getattr(self, 'current_y', None), 'name', 'E vs RHE [V]')
+        x_quantity = quantity_of(x_column, experiment)
+        self.tafel_cv.set_ylabel(quantity_of(y_column, experiment).label())
+        self.tafel_derivative.set_xlabel(x_quantity.label())
+        self.tafel_derivative.set_ylabel(TAFEL_DERIVATIVE.label())
+
+    def apply_common_style(self):
+        """Fonts and grid of the common "Czcionki i wygląd" settings."""
+        from gui.plot_style import PlotStyle, apply_style
+        apply_style(self.fig, PlotStyle.load())
+
     def _on_span_select(self, xmin: float, xmax: float):
         # 1. Odświeżamy prostokąt na dolnym wykresie (tak jak ostatnio ustaliliśmy)
         if self.bottom_highlight is not None:
@@ -818,22 +839,25 @@ class TafelCanvas(FigureCanvas):
         self.regression_line_data = self.selected_x * regression.slope + regression.intercept
         self.regression_line, = self.tafel_cv.plot(self.selected_x, self.regression_line_data, linewidth = 5, color = 'red')
 
-    def plot_tafel(self, x, y):
+    def plot_tafel(self, x, y, experiment=None):
         
         self.tafel_cv.set_title('Select data')
         self.current_x = x
         self.current_y = y
 
         self.tafel_cv.plot(x, y, color = 'blue')
+        self.set_axis_titles(experiment)
+        self.apply_common_style()
         self.draw_idle()
         return x, y
 
     def plot_derivative(self, x, dy_dx):
-        # Mnożymy przez 1e6, żeby przejść z amperów na mikroampery
         self.current_dy_dx = dy_dx
 
         self.tafel_derivative.plot(x, dy_dx, color = 'blue')
-        self.tafel_derivative.set_ylim(-1, 1)
+        # the range follows the data (it used to be fixed at -1…1 V/dec), spikes are left out
+        limits = robust_limits(dy_dx, cap=self.DERIVATIVE_LIMIT)
+        self.tafel_derivative.set_ylim(*(limits or (-self.DERIVATIVE_LIMIT, self.DERIVATIVE_LIMIT)))
         self.draw_idle()
 
 
@@ -871,12 +895,14 @@ class TafelCanvas(FigureCanvas):
 
 class ChronopointCanvas(FigureCanvas):
     def __init__(self, storage = None):
-        self.fig = Figure(figsize=(10, 6), dpi=100) # Zwiększyłem trochę wysokość pod 2 wykresy pionowo
+        # constrained layout: the axis titles always fit (the "T [s]" title used to be cut off)
+        self.fig = Figure(figsize=(10, 6), dpi=100, layout='constrained')
         super().__init__(self.fig)
         
         self.ax = self.fig.add_subplot(1,1,1)
-        self.ax.set_xlabel('T [s]')
-        self.ax.set_ylabel('$j_{GEO}$ [A/cm²]')
+        self.ax.set_xlabel(quantity_of('T [s]').label())
+        self.ax.set_ylabel(quantity_of('J_GEO [A/cm2]').label())
+        self.y_factor, self.y_unit = 1.0, 'A/cm²'
 
         self.callback = storage
         self.toolbar = AnalysisPlotToolbar(self)
@@ -886,14 +912,21 @@ class ChronopointCanvas(FigureCanvas):
         self.selected_point = None
         self.fig.canvas.mpl_connect('button_release_event', self.on_click)
     
-    def plot_chrono(self, x,y):
+    def plot_chrono(self, x, y, experiment=None):
 
         self.clear_lines(self.ax)
 
         self.ax.set_title('Select a point and click Enter')
         self.ax.plot(x,y, color = 'blue')
         self.ax.relim()
-        self.fig.tight_layout()
+        self.ax.autoscale_view()
+        # axis titles from the drawn columns; current density in mA/cm² or µA/cm², no "1e-5"
+        # multiplier (only the numbers on the axis are scaled, the data and the click stay in A/cm²)
+        x_name, y_name = getattr(x, 'name', 'T [s]'), getattr(y, 'name', 'J_GEO [A/cm2]')
+        show_in_units(self.ax, quantity_of(x_name, experiment), [], axis='x')
+        self.y_factor, self.y_unit = show_in_units(self.ax, quantity_of(y_name, experiment), y, axis='y')
+        from gui.plot_style import PlotStyle, apply_style
+        apply_style(self.fig, PlotStyle.load())
 
         self.current_x = x
         self.current_y = y
@@ -913,7 +946,9 @@ class ChronopointCanvas(FigureCanvas):
         y = event.ydata
         self.selected_x, self.selected_y = calc_closest_2D(self.current_x, self.current_y, x, y, self.ax)
         self.selected_point, = self.ax.plot([self.selected_x], [self.selected_y], 'ro', markersize = 8)
-        self.ax.set_title(f'Time: {self.selected_x}   Current density: {round(self.selected_y*1000, 2)} [mA/cm²]')
+        # shown in the unit of the axis; selected_x / selected_y themselves are unchanged
+        self.ax.set_title(f'Time: {tick_text(self.selected_x)} s   Current density: '
+                          f'{self.selected_y * self.y_factor:.4g} [{self.y_unit}]'.replace('-', '\u2212'))
 
         # Always computed for the current experiment, so nothing is carried over from the
         # previous one; the iR-corrected value exists only when Ru is set

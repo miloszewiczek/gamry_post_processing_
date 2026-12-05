@@ -104,6 +104,15 @@ def wyciagnij_xy_z_eksperymentu(exp):
     return np.array([]), np.array([]), xlabel, ylabel
 
 
+def etykieta_osi(kolumna, exp=None):
+    """Default axis title of a column, from gui/plot_units (in the form the label fields take)."""
+    from gui.plot_units import quantity_of, editable_label
+    wielkosc = quantity_of(str(kolumna), exp)
+    if not wielkosc.unit:                       # a column plot_units does not know
+        return formatuj_tekst_osi(kolumna)
+    return editable_label(wielkosc)
+
+
 def _parsuj_liczbe(tekst):
     t = str(tekst).strip().replace(",", ".")
     if not t or t in ["-", ".", "+."]:
@@ -151,8 +160,10 @@ class MiniOriginDialog(QDialog):
             x, y, xl, yl = wyciagnij_xy_z_eksperymentu(exp)
             if len(x) == 0:
                 continue
-            self.domyslny_xlabel = formatuj_tekst_osi(xl)
-            self.domyslny_ylabel = formatuj_tekst_osi(yl)
+            # axis titles as in the main window (plot_units): "E vs odn." without a reference
+            # potential, "j_{GEO} [A/cm²]"; unknown columns keep their own name
+            self.domyslny_xlabel = etykieta_osi(xl, exp)
+            self.domyslny_ylabel = etykieta_osi(yl, exp)
 
             grupa_probki = getattr(exp, "user_tag", "") or "Próbka"
             nazwa = getattr(exp, "user_tag", "") or getattr(exp, "file_name", f"Krzywa_{idx+1}")
@@ -672,6 +683,10 @@ class MiniOriginDialog(QDialog):
             self.inp_ylabel.setText(obecny_y.replace("[A/", "[mA/"))
         elif idx == 0 and "[mA/" in obecny_y:
             self.inp_ylabel.setText(obecny_y.replace("[mA/", "[A/"))
+        elif idx == 1 and "[A]" in obecny_y:          # current in A (no area set)
+            self.inp_ylabel.setText(obecny_y.replace("[A]", "[mA]"))
+        elif idx == 0 and "[mA]" in obecny_y:
+            self.inp_ylabel.setText(obecny_y.replace("[mA]", "[A]"))
         else:
             self.odswiez_wykres()
 

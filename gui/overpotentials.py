@@ -14,6 +14,15 @@ from core.experiments.analysis import OverpotentialAnalysis
 from core import ExperimentManager, analysis_manager
 
 
+def density_hint(text: str) -> str:
+    """A current density typed in A/cm², shown with a readable prefix ("= −10 mA/cm²")."""
+    from gui.plot_units import with_prefix
+    try:
+        return '= ' + with_prefix(float(text), 'A/cm²')
+    except ValueError:
+        return ''
+
+
 class OverpotentialsWindow(QDialog):
     def __init__(self, sample_dict:dict[Sample, list[Experiment]], parent = None, manager:ExperimentManager = None):
         super().__init__(parent)
@@ -67,6 +76,7 @@ class OverpotentialsWindow(QDialog):
 
         self.reference_potentials.currentTextChanged.connect(self.update_reference_potential)
         self.densities = []
+        self.density_hints = []
         self.calculate_btn = QPushButton('Calculate!')
         self.calculate_btn.clicked.connect(self.calculate_overpotentials)
         self.setup_gui()
@@ -220,9 +230,18 @@ class OverpotentialsWindow(QDialog):
                 type_widget.addItem('GEO')
                 type_widget.addItem('ECSA')
 
+                # the list keeps the value in A/cm² (it is used by the calculation and in the column
+                # names); the hint shows it in a readable unit, e.g. "= −10 mA/cm²"
+                hint = QLabel()
+                hint.setMinimumWidth(110)
+                widget_to_add.textChanged.connect(lambda text, label=hint: label.setText(density_hint(text)))
+                hint.setText(density_hint(widget_to_add.text()))
+
                 chosen_current_densities_layout = QHBoxLayout() 
                 chosen_current_densities_layout.addWidget(widget_to_add)
+                chosen_current_densities_layout.addWidget(hint)
                 chosen_current_densities_layout.addWidget(type_widget)
+                self.density_hints.append(hint)
 
                 self.densities.append((widget_to_add, type_widget))
                 self.current_densities_layout.addLayout(chosen_current_densities_layout)
@@ -234,6 +253,9 @@ class OverpotentialsWindow(QDialog):
         for widget, type_widget in self.densities:
             widget.deleteLater()
             type_widget.deleteLater()
+        for hint in self.density_hints:
+            hint.deleteLater()
+        self.density_hints.clear()
 
         # Each density row lives in its own QHBoxLayout inside current_densities_layout
         while self.current_densities_layout.count():

@@ -42,6 +42,7 @@ _FIXED = {
     'J_GEO [A/cm2]': Quantity('j_GEO', 'j$_{GEO}$', 'j_GEO', 'A/cm²', scalable=True),
     'J_ECSA [A/cm2]': Quantity('j_ECSA', 'j$_{ECSA}$', 'j_ECSA', 'A/cm²', scalable=True),
     'T [s]': Quantity('t', 't', 't', 's'),
+    'log10 J_GEO [A/cm2]': Quantity('log j_GEO', 'log$_{10}$|j$_{GEO}$|', 'log10|j_GEO|', 'A/cm²'),
     'Zreal [Ohm]': Quantity("Z'", "Z′", "Z′", 'Ω'),
     '-Zimag [Ohm]': Quantity('-Z"', "−Z″", "−Z″", 'Ω'),
 }
@@ -117,3 +118,36 @@ def with_prefix(value: float, unit: str, digits: int = 3) -> str:
 
 # Quantity of the CDL fit plot: the current difference Ia − Ic, stored in A
 DELTA_I = Quantity('ΔI', r'$\Delta I = I_a - I_c$', 'ΔI = Ia − Ic', 'A', scalable=True)
+
+# Lower Tafel plot: the local slope of E vs log10|j|
+TAFEL_DERIVATIVE = Quantity('dE/dlog j', 'dE/dlog$_{10}$|j|', 'dE/dlog10|j|', 'V/dec')
+
+
+def editable_label(quantity: Quantity, unit: str | None = None) -> str:
+    """
+    The axis title written the way the Mini Origin fields take it: 'j_{GEO} [A/cm²]' instead of
+    the matplotlib text 'j$_{GEO}$ [A/cm²]' (Mini Origin turns _{...} into a subscript itself).
+    """
+    import re
+    text = quantity.label(unit)
+    text = re.sub(r'\$_\{([^}]*)\}\$', r'_{\1}', text)
+    text = re.sub(r'\$\^\{([^}]*)\}\$', r'^{\1}', text)
+    return text
+
+
+def robust_limits(values, cap: float | None = None, whisker: float = 1.5):
+    """
+    Axis limits for noisy data: the middle half of the values with a margin (as in a box plot),
+    so single spikes do not flatten the rest. With cap, never wider than (-cap, cap).
+    None when there are no finite values.
+    """
+    finite = np.asarray(values, dtype=float)
+    finite = finite[np.isfinite(finite)]
+    if finite.size == 0:
+        return None
+    q1, q3 = np.percentile(finite, [25, 75])
+    spread = q3 - q1 if q3 > q1 else max(abs(q1), 1e-12)
+    low, high = q1 - whisker * spread, q3 + whisker * spread
+    if cap is not None:
+        low, high = max(low, -cap), min(high, cap)
+    return low, high

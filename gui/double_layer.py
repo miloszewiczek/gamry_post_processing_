@@ -153,7 +153,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         control_layout = QVBoxLayout(control_widget)
         control_layout.setContentsMargins(0, 0, 0, 0)
         
-        settings_group = QGroupBox("Plotting & Analysis Settings")
+        settings_group = QGroupBox("Plotting && Analysis Settings")   # && shows one "&" (a single one becomes a shortcut)
         
         form_layout = QFormLayout()
         form_layout.setLabelAlignment(Qt.AlignLeft)

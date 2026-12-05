@@ -202,6 +202,7 @@ class TafelCoreWidget(QWidget):
 
     def get_data_from_experiment(self, experiment:LinearVoltammetry):
 
+        self.current_experiment = experiment
         self.current_x, self.current_y = experiment.get_xy_tafel_data(0)
         self.current_dy_dx = gradient(self.current_y, self.current_x)
 
@@ -212,7 +213,7 @@ class TafelCoreWidget(QWidget):
         self.canvas.clear_only_lines()
 
         # Rysujemy nowe dane na tych samych osiach
-        self.canvas.plot_tafel(self.current_x, self.current_y)
+        self.canvas.plot_tafel(self.current_x, self.current_y, getattr(self, 'current_experiment', None))
         self.canvas.plot_derivative(self.current_x, self.current_dy_dx)
         
         # Wymuszamy automatyczne przeskalowanie osi do NOWYCH danych, 
