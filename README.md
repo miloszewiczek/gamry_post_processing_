@@ -15,6 +15,9 @@ Co program liczy:
 - chronopunkty (potencjał i prąd w wybranym momencie chronoamperometrii),
 - średnie krzywe z kilku pomiarów, z odchyleniem standardowym.
 
+Program ma polskie menu i okna. Opis ostatnich zmian, instrukcja każdej analizy i lista zmian, które mogły
+wpłynąć na wyniki względem pierwotnej wersji programu: [ZMIANY.md](ZMIANY.md).
+
 ## Wymagania
 
 - **Python 3.12 lub nowszy** (sprawdzone na 3.15). Starsze wersje nie uruchomią programu.
@@ -80,9 +83,9 @@ uv tool install --python 3.12 deareis      # albo: pipx install deareis
 ```
 
 Jak uruchomić:
-- *Analysis → Analiza EIS (DearEIS)* (Alt+6) otwiera DearEIS z zaznaczonymi pomiarami EIS. Gdy żaden
+- *Analizy → DearEIS (analiza EIS)…* (Alt+6) otwiera DearEIS z zaznaczonymi pomiarami EIS. Gdy żaden
   nie jest zaznaczony, otwiera pusty DearEIS.
-- Prawy przycisk na pomiarach EIS → *EIS Options → Otwórz w programie DearEIS*.
+- Prawy przycisk na pomiarach EIS → *EIS → Otwórz w programie DearEIS*.
 
 DearEIS tworzy wtedy nowy projekt z tymi plikami.
 
@@ -106,37 +109,59 @@ DearEIS można też uruchomić bez Gamry Processera: `deareis` (pusty) albo `dea
 
 ## Jak pracować z programem
 
+Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Pod wykresem jest dolny panel z kartami
+„Krzywe na wykresie”, „Wyniki analiz” i „Szczegóły pomiaru”. Panel chowa i pokazuje skrót Ctrl+J
+(*Widok → Dolny panel*).
+
 1. **Wczytanie plików:**
-   - pliki: *File → Load Files…* (Ctrl+O);
-   - cały folder: *Load Folder…* (Ctrl+Shift+O).
+   - pliki: *Plik → Wczytaj pliki…* (Ctrl+O);
+   - cały folder: *Plik → Wczytaj folder…* (Ctrl+Shift+O).
 
    Pomiary grupują się w drzewie według próbek. Pliki puste lub nieczytelne są pomijane, a program pokazuje ich listę.
-2. **Parametry:** zaznacz próbki lub pomiary i otwórz *Parameters* (Ctrl+W). Ustaw tam:
+2. **Parametry:** zaznacz próbki lub pomiary i otwórz *Parametry → Parametry pomiaru…* (Ctrl+Shift+P). Ustaw tam:
    - powierzchnię geometryczną elektrody [cm²]; można ją też obliczyć ze średnicy, przycisk *From diameter…*;
    - potencjał elektrody odniesienia i pH (przeliczenie na RHE);
    - opór nieskompensowany Ru (korekcja iR); można go wziąć z pomiaru EIS, przycisk *From EIS*.
 
-   ECSA ustawia się przez *Set ECSA* (Ctrl+Q).
-3. **Analizy** (menu *Analysis*):
+   ECSA ustawia się przez *Parametry → Ustaw ECSA…* (Ctrl+Shift+C).
+3. **Wykres:** zaznacz pomiary i kliknij *Dodaj zaznaczone do wykresu*. Program pilnuje podpisów osi i jednostek:
+   - prąd jest w A, mA, µA albo nA, bez mnożnika;
+   - bez potencjału odniesienia oś nazywa się „E vs odn.”;
+   - krzywych z różnymi wielkościami (np. I i j_GEO) nie da się narysować razem i program to pokazuje
+     na żółtym pasku.
+4. **Analizy** (menu *Analizy*):
 
    | Analiza | Skrót |
    |---|---|
-   | Double Layer Capacitance (Cdl i ECSA z CV) | Alt+1 |
-   | Overpotentials | Alt+2 |
-   | Tafel analysis | Alt+3 |
-   | Chronopoints | Alt+4 |
-   | Mini Origin Plotter | Alt+5 |
+   | CDL i ECSA (Cdl i ECSA z CV) | Alt+1 |
+   | Nadpotencjały | Alt+2 |
+   | Analiza Tafela | Alt+3 |
+   | Chronopunkty | Alt+4 |
+   | Średnia krzywa | menu lub prawy przycisk |
+   | Mini Origin | Alt+5 |
+   | DearEIS (analiza EIS) | Alt+6 |
 
-   Średnią krzywą liczy się z menu pod prawym przyciskiem myszy (*Mean*) na zaznaczonych pomiarach.
-4. **Zapis i eksport:**
+   Wszystkie okna analiz mają ten sam układ:
+   - po lewej wybór pomiarów („Dostępne pomiary” → „Do analizy”);
+   - nad wykresem pasek z instrukcją i postępem;
+   - na dole główny przycisk i „Zamknij”.
+
+   Wspólny panel „Czcionki i wygląd” ustawia czcionki i siatkę we wszystkich oknach. Instrukcja każdej analizy,
+   krok po kroku, jest w [ZMIANY.md](ZMIANY.md#2-jak-wykonać-każdą-analizę). Zapisane analizy są na karcie
+   „Wyniki analiz”.
+5. **Zapis i eksport:**
 
    | Co | Jak |
    |---|---|
-   | Wszystkie próbki do Excela | *Save All Samples* (Ctrl+Shift+S) |
-   | Analizy do Excela | Alt+7 |
-   | HDF5 | *Export to HD5* |
-   | Origin | *Export to Origin* |
-   | Stan programu, do późniejszego wczytania | *Save to Pickle* / *Load Pickle object* |
+   | Wszystkie próbki do Excela | *Eksport → Wszystkie próbki do Excela* (Ctrl+Shift+S) |
+   | Analizy do Excela | *Eksport → Analizy do Excela (LabPlot)…* (Alt+7) |
+   | HDF5 | *Eksport → Do HDF5…* |
+   | Origin | *Eksport → Do Origin…* |
+   | Wykres z okna analizy | *Zapisz wykres…*: PNG z wybraną rozdzielczością, PDF albo SVG; rozmiar z ekranu albo w cm |
+   | Stan programu, do późniejszego wczytania | *Plik → Zapisz stan programu…* / *Otwórz zapisany stan…* |
+
+   W oknach analiz zapis zawsze pyta o miejsce i zaczyna w ostatnio używanym folderze. Program pyta też
+   przed nadpisaniem pliku.
 
 ### Ważne założenia obliczeń
 
@@ -161,7 +186,8 @@ DearEIS można też uruchomić bez Gamry Processera: `deareis` (pusty) albo `dea
 
 ## Testy
 
-Testy sprawdzają obliczenia (m.in. Cdl, średnie krzywe, Tafel) i poprawione wcześniej błędy w oknach programu.
+Testy sprawdzają obliczenia (m.in. Cdl, średnie krzywe, Tafel), poprawione wcześniej błędy, a także menu,
+układ okien, osie i jednostki na wykresach, okna analiz i zapis wykresów.
 Okna otwierają się w tle, nic nie wyskakuje na ekranie. Trwa to kilka sekund.
 
 Jednorazowo zainstaluj pytest:
@@ -181,7 +207,7 @@ Uruchamianie w folderze projektu:
 .venv/bin/python -m pytest -rs                   # z listą pominiętych testów i powodem
 ```
 
-Prawidłowy wynik kończy się linią typu `84 passed`.
+Prawidłowy wynik kończy się linią typu `174 passed`.
 
 Testy korzystają z 37 plików pomiarowych w [input/](input/), które są w repozytorium. Pozostałe pliki
 w `input/` są tylko lokalne (pomija je `.gitignore`), więc nowe pomiary nie trafią przypadkiem do repozytorium.
@@ -200,14 +226,20 @@ core/                    obliczenia
                          symbole jednostek (unicode_mapping.py)
 gui/                     okna i widżety programu
   experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
-  parameters_dialog.py   okno Parameters (powierzchnia, elektroda odniesienia, Ru)
+  parameters_dialog.py   okno Parametry pomiaru (powierzchnia, elektroda odniesienia, Ru)
   analysis_window.py     lista analiz
   double_layer.py        Cdl i ECSA
   overpotentials.py      nadpotencjały
   tafel.py               analiza Tafela
   chronopoints.py        chronopunkty
   mean_calculator.py     średnie krzywe
-  mini_origin.py         Mini Origin Plotter
+  mini_origin.py         Mini Origin
+  analysis_frame.py      wspólny układ okien analiz (rozmiar, paski, przyciski)
+  plot_style.py          wspólne ustawienia „Czcionki i wygląd” i paleta kolorów
+  plot_units.py          podpisy osi i jednostki (A, mA, µA) na wykresach
+  save_plot.py           wspólne „Zapisz wykres…” i pamiętanie folderu zapisu
+  area_warning.py        ostrzeżenie o braku powierzchni elektrody
+  measurement_details.py karta „Szczegóły pomiaru”
   deareis.py             uruchamianie DearEIS
   origin_export.py       eksport do Origin
   plotting_area.py, small_widgets.py, pandas_viewer.py, gui_functions.py, ...   wspólne elementy okien
@@ -217,9 +249,10 @@ tests/                   testy (pytest)
 input/                   przykładowe pliki .DTA używane przez testy
 requirements*.txt        listy pakietów
 todo.txt                 lista planowanych zmian
+ZMIANY.md                opis zmian, instrukcja analiz, co mogło zmienić wyniki
 ```
 
-Klasy pomiarów są w `core/experiments/`, a pliki pickle (*Save to Pickle*) zapisują ścieżki do tych klas.
+Klasy pomiarów są w `core/experiments/`, a pliki stanu programu (*Plik → Zapisz stan programu…*, format pickle) zapisują ścieżki do tych klas.
 Dlatego przenoszenie tego folderu albo zmiana nazw klas w nim sprawi, że starych plików pickle nie da się wczytać.
 
 Ikony: [Fugue Icons](https://p.yusukekamiyamane.com/) (Yusuke Kamiyamane), licencja CC BY 3.0, zobacz
