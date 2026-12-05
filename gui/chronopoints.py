@@ -70,7 +70,7 @@ class ChronopointsAnalysisWindow(QDialog):
 
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
-        self.setWindowTitle("ChronoPoint Analysis")
+        self.setWindowTitle("Analiza chronopunktów")
         from gui.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 760)
         

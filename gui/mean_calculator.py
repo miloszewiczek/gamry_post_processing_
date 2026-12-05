@@ -21,10 +21,10 @@ class MeanCalculator(QDialog):
         super().__init__(parent)
 
         self.default_analysis_prefix = 'Mean Curve'
-        self.setWindowTitle('Mean curve')
+        self.setWindowTitle('Krzywa średnia')
         self.table = QTableView()
         self.model = QStandardItemModel()
-        self.model.setHorizontalHeaderLabels(['Experiment', 'Use'])
+        self.model.setHorizontalHeaderLabels(['Pomiar', 'Użyj'])
         self.table.setModel(self.model)
 
         self.summary = None
@@ -38,13 +38,13 @@ class MeanCalculator(QDialog):
         main_layout = QVBoxLayout()
         self.setLayout(main_layout)
 
-        main_layout.addWidget(QLabel('Curve 0 of each checked experiment is averaged on a common X grid,\n'
-                                     'branch by branch, only where all curves overlap (no extrapolation).'))
+        main_layout.addWidget(QLabel('Uśredniana jest krzywa 0 każdego zaznaczonego pomiaru, na wspólnej siatce X,\n'
+                                     'gałąź po gałęzi, tylko tam, gdzie wszystkie krzywe się pokrywają (bez ekstrapolacji).'))
         main_layout.addWidget(self.table)
 
         # Common frame: one row of buttons at the bottom, the calculation highlighted
         from gui.analysis_frame import ButtonRow
-        calculate_button = QPushButton('Calculate mean')
+        calculate_button = QPushButton('Oblicz średnią')
         calculate_button.clicked.connect(self.calculate_mean)
         self.buttons = ButtonRow(self, primary=[calculate_button])
         main_layout.addLayout(self.buttons)
@@ -79,16 +79,16 @@ class MeanCalculator(QDialog):
     def calculate_mean(self):
         experiments = self.get_selected_experiments()
         if not experiments:
-            QMessageBox.information(self, 'Select curves', 'Please check at least one experiment.')
+            QMessageBox.information(self, 'Zaznacz krzywe', 'Zaznacz co najmniej jeden pomiar.')
             return
 
         eis = [e.file_name for e in experiments if isinstance(e, EIS)]
         if eis:
             QMessageBox.information(
-                self, 'EIS not supported',
-                'Averaging is not available for EIS: on a Nyquist plot X is Z\', which is not a '
-                'controlled variable, so curves cannot be interpolated onto a common X grid.\n\n'
-                'Uncheck these experiments:\n' + '\n'.join(eis))
+                self, 'EIS nie jest obsługiwane',
+                'Uśrednianie nie działa dla EIS: na wykresie Nyquista X to Z\', które nie jest '
+                'zmienną sterowaną, więc krzywych nie da się przenieść na wspólną siatkę X.\n\n'
+                'Odznacz te pomiary:\n' + '\n'.join(eis))
             return
 
         curves, names, x_names, y_names = [], [], set(), set()
@@ -103,9 +103,9 @@ class MeanCalculator(QDialog):
 
         if len(x_names) > 1 or len(y_names) > 1:
             QMessageBox.information(
-                self, 'Different quantities',
-                'The checked experiments do not use the same X and Y quantities, so they cannot be '
-                'averaged (e.g. one has iR-corrected potential or a set area, another does not):\n\n'
+                self, 'Różne wielkości',
+                'Zaznaczone pomiary nie mają tych samych wielkości X i Y, więc nie da się ich uśrednić '
+                '(np. jeden ma potencjał z korekcją iR albo ustawioną powierzchnię, a inny nie):\n\n'
                 f'X: {", ".join(sorted(x_names))}\nY: {", ".join(sorted(y_names))}')
             return
         x_name, y_name = x_names.pop(), y_names.pop()
@@ -113,16 +113,16 @@ class MeanCalculator(QDialog):
         try:
             summary, interpolated, notes = mean_curves(curves, names, x_name=x_name, y_name=y_name)
         except ValueError as error:
-            QMessageBox.information(self, 'Cannot average', str(error))
+            QMessageBox.information(self, 'Nie można uśrednić', str(error))
             return
 
         self.summary, self.interpolated = summary, interpolated
 
         if notes:
-            QMessageBox.information(self, 'Some branches skipped', '\n'.join(notes))
+            QMessageBox.information(self, 'Pominięto część gałęzi', '\n'.join(notes))
         if len(curves) == 1:
-            QMessageBox.information(self, 'Single curve',
-                                    'Only one curve was averaged: the standard deviation is undefined (NaN).')
+            QMessageBox.information(self, 'Jedna krzywa',
+                                    'Uśredniono tylko jedną krzywą: odchylenie standardowe jest nieokreślone (NaN).')
 
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:

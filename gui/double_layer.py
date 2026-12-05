@@ -24,7 +24,7 @@ class DoubleLayerDialog(QDialog):
     """Tradycyjne okno z drzewem wyboru dla użytkownika."""
     def __init__(self, selected_indices, manager=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Double Layer Capacity & ECSA Calculation")
+        self.setWindowTitle("Pojemność warstwy podwójnej (CDL) i ECSA")
         from gui.analysis_frame import fit_to_screen, analysis_layout, ButtonRow, plain
         fit_to_screen(self, 1400, 800)
         
@@ -37,7 +37,7 @@ class DoubleLayerDialog(QDialog):
         left_widget = QWidget()
         left_panel = QVBoxLayout(left_widget)
         left_panel.setContentsMargins(0, 0, 0, 0)
-        left_panel.addWidget(QLabel("<b>Select Experiments:</b>"))
+        left_panel.addWidget(QLabel("<b>Wybierz pomiary:</b>"))
         left_panel.addWidget(self.selector)
 
         # Common frame: selector | analysis, one row of buttons at the bottom
@@ -111,15 +111,15 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
     def setup_ui(self):
         from .small_widgets import Tracker
 
-        self.track = Tracker(column_names=['Name', 'Potential', 'Curve'],
+        self.track = Tracker(column_names=['Nazwa', 'Potencjał', 'Krzywa'],
                              column_widths=[50, 50, 50],
                              add_delete=True)
 
         self.potential_spinbox = SimpleDoubleSpinBox(0, None)
         self.curve_combobox = QComboBox()
-        self.calculate_btn = QPushButton("Calculate CDL")
-        self.add_analysis_btn = QPushButton('Add to Table')
-        self.save_analysis_btn = QPushButton('Save Final Analysis')
+        self.calculate_btn = QPushButton("Oblicz CDL")
+        self.add_analysis_btn = QPushButton('Dodaj do tabeli')
+        self.save_analysis_btn = QPushButton('Zapisz analizę')
         
         self.color_btn = QPushButton("Ustaw kolory próbek...")
         self.color_btn.clicked.connect(self.choose_sample_colors)
@@ -153,12 +153,12 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         control_layout = QVBoxLayout(control_widget)
         control_layout.setContentsMargins(0, 0, 0, 0)
         
-        settings_group = QGroupBox("Plotting && Analysis Settings")   # && shows one "&" (a single one becomes a shortcut)
+        settings_group = QGroupBox("Ustawienia wykresu i analizy")
         
         form_layout = QFormLayout()
         form_layout.setLabelAlignment(Qt.AlignLeft)
-        form_layout.addRow(QLabel("Curve Index:"), self.curve_combobox)
-        form_layout.addRow(QLabel("Potential [V]:"), self.potential_spinbox)
+        form_layout.addRow(QLabel("Numer krzywej:"), self.curve_combobox)
+        form_layout.addRow(QLabel("Potencjał [V]:"), self.potential_spinbox)
         
         settings_layout = QVBoxLayout(settings_group)
         settings_layout.addLayout(form_layout)
@@ -168,7 +168,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         settings_layout.addWidget(self.color_btn)
         
         settings_layout.addSpacing(10)
-        settings_layout.addWidget(QLabel("<b>Saved Points Tracker:</b>"))
+        settings_layout.addWidget(QLabel("<b>Zapisane wyniki:</b>"))
         settings_layout.addWidget(self.track)
         
         # Save / export buttons go to the bottom row of the window (DoubleLayerDialog)
@@ -190,9 +190,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
 
         # --- PRAWY PANEL (WYKRES) ---
         from gui.analysis_frame import InfoBar
-        self.info_bar = InfoBar('Wybierz krzywą (Curve Index) i potencjał, kliknij „Calculate CDL”, a wynik '
-                                'dodaj przyciskiem „Add to Table”. „Save Final Analysis” zapisuje wszystkie '
-                                'wiersze tabeli jako jedną analizę.')
+        self.info_bar = InfoBar('Wybierz numer krzywej i potencjał, kliknij „Oblicz CDL”, a wynik dodaj przyciskiem '
+                                '„Dodaj do tabeli”. „Zapisz analizę” zapisuje wszystkie wiersze tabeli jako jedną analizę.')
         canvas_widget = QWidget()
         canvas_layout = QVBoxLayout(canvas_widget)
         canvas_layout.setContentsMargins(0, 0, 0, 0)
@@ -310,7 +309,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             with self.signals_blocked(self.curve_combobox):
                 self.previous_selection = self.curve_combobox.currentText()
                 self.curve_combobox.clear()
-                self.curve_combobox.setCurrentText('Add an experiment to analysis')
+                self.curve_combobox.setCurrentText('Dodaj pomiar do analizy')
                 self.curve_combobox.setDisabled(True)
                 self.calculate_btn.setDisabled(True)
             self.canvas.clear_all()
@@ -439,7 +438,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
 
             data_to_store = (self.raw_data, self.fitting_data)
 
-            columns = ['Test', 
+            # name shown in the tracker only (the saved data are the stored tables)
+            columns = [f'Wynik {self.track.tree.topLevelItemCount() + 1}', 
                        str(self.potential_spinbox.value()),
                        self.curve_combobox.currentText()]
             self.track.add_row(columns=columns, data=data_to_store)

@@ -593,9 +593,9 @@ class DoubleLayerCanvas(FigureCanvas):
         for ax in (self.ax_cv, self.ax_cdl):
             ax.set_box_aspect(self.BOX_ASPECT)
             ax.grid(True, alpha=0.3)
-        self.ax_cv.set_title("Cyclic Voltammetry")
-        self.ax_cdl.set_title("$C_{dl}$ Linear Fit")
-        self.ax_cdl.set_xlabel("Scan rate [V/s]")
+        self.ax_cv.set_title("Woltamperometria cykliczna (CV)")
+        self.ax_cdl.set_title("Dopasowanie liniowe $C_{dl}$")
+        self.ax_cdl.set_xlabel("Szybkość skanowania [V/s]")
         self.ax_cdl.set_ylabel(DELTA_I.label())
 
     def arrange(self, stacked: bool):
@@ -713,7 +713,7 @@ class DoubleLayerCanvas(FigureCanvas):
         results = self.fit_results
         if len(results) == 1:
             r = results[0]
-            lines = [f"Slope = {with_prefix(r['slope'], 'A·s/V')}",
+            lines = [f"Nachylenie = {with_prefix(r['slope'], 'A·s/V')}",
                      f"C$_{{dl}}$ = {with_prefix(r['cdl'], 'F')}",
                      f"r$^2$ = {r['r2']:.4f}"]
             if r['label']:
@@ -832,7 +832,7 @@ class TafelCanvas(FigureCanvas):
 
         regression = linregress(self.selected_x, self.selected_y)
         self.current_slope = abs(regression.slope)
-        self.tafel_cv.set_title(f'Calculated slope: {round(self.current_slope * 1000, 0)} mV/dec')
+        self.tafel_cv.set_title(f'Nachylenie Tafela: {round(self.current_slope * 1000, 0)} mV/dec')
 
         if self.regression_line is not None:
             self.regression_line.remove()
@@ -841,7 +841,7 @@ class TafelCanvas(FigureCanvas):
 
     def plot_tafel(self, x, y, experiment=None):
         
-        self.tafel_cv.set_title('Select data')
+        self.tafel_cv.set_title('Zaznacz myszą zakres do dopasowania')
         self.current_x = x
         self.current_y = y
 
@@ -916,7 +916,7 @@ class ChronopointCanvas(FigureCanvas):
 
         self.clear_lines(self.ax)
 
-        self.ax.set_title('Select a point and click Enter')
+        self.ax.set_title('Kliknij punkt i naciśnij Enter')
         self.ax.plot(x,y, color = 'blue')
         self.ax.relim()
         self.ax.autoscale_view()
@@ -947,7 +947,7 @@ class ChronopointCanvas(FigureCanvas):
         self.selected_x, self.selected_y = calc_closest_2D(self.current_x, self.current_y, x, y, self.ax)
         self.selected_point, = self.ax.plot([self.selected_x], [self.selected_y], 'ro', markersize = 8)
         # shown in the unit of the axis; selected_x / selected_y themselves are unchanged
-        self.ax.set_title(f'Time: {tick_text(self.selected_x)} s   Current density: '
+        self.ax.set_title(f'Czas: {tick_text(self.selected_x)} s   Gęstość prądu: '
                           f'{self.selected_y * self.y_factor:.4g} [{self.y_unit}]'.replace('-', '\u2212'))
 
         # Always computed for the current experiment, so nothing is carried over from the

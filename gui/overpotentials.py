@@ -29,8 +29,9 @@ class OverpotentialsWindow(QDialog):
         
         self.default_analysis_prefix = 'Overpotential'
 
+        self.setWindowTitle('Nadpotencjały')
         self.manager = manager
-        self.current_density_label = QLabel('Current density [A/cm²]')
+        self.current_density_label = QLabel('Gęstość prądu [A/cm²]')
         line_edit_layout = QHBoxLayout()
         self.line_edit = QLineEdit()
         self.unit_combobox = QComboBox()
@@ -54,10 +55,10 @@ class OverpotentialsWindow(QDialog):
         self.unit_combobox.setCurrentText('mA/cm²')
 
 
-        self.addCurrents = QPushButton('Add')
+        self.addCurrents = QPushButton('Dodaj')
         self.addCurrents.clicked.connect(self.strip)
         self.line_edit.returnPressed.connect(self.strip)
-        self.reset_btn = QPushButton('Reset')
+        self.reset_btn = QPushButton('Wyczyść listę')
         self.reset_btn.clicked.connect(self.reset)
         self.reset_btn.setAutoDefault(False)
         self.reset_btn.setDefault(False)
@@ -65,7 +66,7 @@ class OverpotentialsWindow(QDialog):
 
         reference_potentials = [('RHE', 0),
                                 ('OER', 1.23),
-                                ('Custom', 0)]
+                                ('Własny', 0)]
 
         self.reference_potentials = QComboBox()
         for name, potential in reference_potentials:
@@ -77,13 +78,13 @@ class OverpotentialsWindow(QDialog):
         self.reference_potentials.currentTextChanged.connect(self.update_reference_potential)
         self.densities = []
         self.density_hints = []
-        self.calculate_btn = QPushButton('Calculate!')
+        self.calculate_btn = QPushButton('Oblicz nadpotencjały')
         self.calculate_btn.clicked.connect(self.calculate_overpotentials)
         self.setup_gui()
 
     def update_reference_potential(self):
         current_text = self.reference_potentials.currentText()
-        if current_text == 'Custom':
+        if current_text == 'Własny':
             self.reference_potential_line_edit.setEnabled(True)
         else:
             self.reference_potential_line_edit.setEnabled(False)
@@ -92,21 +93,21 @@ class OverpotentialsWindow(QDialog):
     def setup_gui(self):
         
         reference_potentials_labels_layout = QHBoxLayout()
-        reference_potentials_labels_layout.addWidget(QLabel('Electrode reaction'))
-        reference_potentials_labels_layout.addWidget(QLabel('Electrode potential [V]'))
+        reference_potentials_labels_layout.addWidget(QLabel('Reakcja elektrodowa'))
+        reference_potentials_labels_layout.addWidget(QLabel('Potencjał równowagowy reakcji [V]'))
 
         reference_potentials_layout = QHBoxLayout()
         reference_potentials_layout.addWidget(self.reference_potentials)
         reference_potentials_layout.addWidget(self.reference_potential_line_edit)
 
         current_densities_layout = QHBoxLayout()
-        current_densities_layout.addWidget(QLabel('Current densities to add: '))
+        current_densities_layout.addWidget(QLabel('Gęstości prądu do dodania:'))
         current_densities_layout.addWidget(self.line_edit)
         current_densities_layout.addWidget(self.unit_combobox)
         current_densities_layout.addWidget(self.addCurrents)
 
         button_layout = QHBoxLayout()
-        button_layout.addWidget(QLabel('Chosen current densities [A/cm²]'))
+        button_layout.addWidget(QLabel('Wybrane gęstości prądu [A/cm²]'))
         button_layout.addWidget(self.reset_btn)
 
         self.current_densities_layout = QVBoxLayout()        

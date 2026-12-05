@@ -55,18 +55,18 @@ def test_single_curve_has_nan_std():
 
 def test_curves_with_different_branches_are_rejected():
     x = np.linspace(0, -0.6, 100)
-    with pytest.raises(ValueError, match='same branches'):
+    with pytest.raises(ValueError, match='tych samych gałęzi'):
         mean_curves([(CV_X, CV_A), (x, x)], ['cv', 'lsv'], 'E', 'J')
 
 
 def test_curves_without_common_range_are_rejected():
-    with pytest.raises(ValueError, match='no common'):
+    with pytest.raises(ValueError, match='wspólnego zakresu'):
         mean_curves([(np.linspace(0, 1, 50), np.zeros(50)), (np.linspace(2, 3, 50), np.zeros(50))], ['a', 'b'])
 
 
 def test_duplicate_names_are_rejected():
     x = np.linspace(0, 1, 10)
-    with pytest.raises(ValueError, match='unique'):
+    with pytest.raises(ValueError, match='unikalne'):
         mean_curves([(x, x), (x, x)], ['a', 'a'])
 
 
@@ -112,20 +112,20 @@ def test_chronoamperometry_mean_has_one_branch(mean_window):
 def test_eis_is_blocked(mean_window, messages):
     experiments = load_experiments('EIS_POTENTIAL_*.DTA')[:2] + load_experiments('HER_#1_#1.DTA')
     _, added = mean_window(experiments)
-    assert not added and any(title == 'EIS not supported' for _, title, _ in messages)
+    assert not added and any(title == 'EIS nie jest obsługiwane' for _, title, _ in messages)
 
 
 def test_single_curve_reports_nan_std(mean_window, messages):
     window, added = mean_window(load_experiments('HER_#1_#1.DTA'))
     assert added and window.summary.iloc[:, 4].isna().all()
-    assert any(title == 'Single curve' for _, title, _ in messages)
+    assert any(title == 'Jedna krzywa' for _, title, _ in messages)
 
 
 def test_different_quantities_are_rejected(mean_window, messages):
     her = load_experiments('HER_#1_*.DTA')
     her[0].set_area(0.196)                                  # J_GEO for one curve, I for the others
     _, added = mean_window(her)
-    assert not added and any(title == 'Different quantities' for _, title, _ in messages)
+    assert not added and any(title == 'Różne wielkości' for _, title, _ in messages)
 
 
 def test_nothing_checked(qapp, messages, analyses, no_modal_dialogs):
@@ -134,7 +134,7 @@ def test_nothing_checked(qapp, messages, analyses, no_modal_dialogs):
     for row in range(window.model.rowCount()):
         window.model.item(row, 1).setCheckState(0)
     window.calculate_mean()
-    assert any(title == 'Select curves' for _, title, _ in messages)
+    assert any(title == 'Zaznacz krzywe' for _, title, _ in messages)
 
 
 def test_mean_analysis_exports_to_excel(mean_window, analyses, tmp_path):

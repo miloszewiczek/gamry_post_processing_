@@ -96,7 +96,7 @@ class AnalysisManager():
             analysis_number = default_number
 
         analysis_string = f"{default} {analysis_number}" 
-        text, ok = QInputDialog.getText(None, 'Analysis name', 'Name of the analysis:', text = analysis_string)
+        text, ok = QInputDialog.getText(None, 'Nazwa analizy', 'Nazwa analizy:', text = analysis_string)
         if text and ok:
             return text
         else:

@@ -29,7 +29,7 @@ class TafelAnalysisWindow(QDialog):
 
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
-        self.setWindowTitle("Tafel Analysis")
+        self.setWindowTitle("Analiza Tafela")
         from gui.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 760)
         
@@ -98,9 +98,9 @@ class TafelCoreWidget(QWidget):
         Przycisk startu (plot_btn) umieszcza okno w dolnym rzędzie przycisków."""
         from gui.analysis_frame import InfoBar
 
-        self.plot_btn = QPushButton('Start Analysis Queue')
+        self.plot_btn = QPushButton('Rozpocznij analizę')
         self.plot_btn.clicked.connect(self.start_analysis_queue)
-        self.info_bar = InfoBar('Przenieś pomiary na listę „To analysis” i kliknij „Start Analysis Queue”.')
+        self.info_bar = InfoBar('Przenieś pomiary na listę „Do analizy” i kliknij „Rozpocznij analizę”.')
         plot_layout = QVBoxLayout()
         plot_layout.setContentsMargins(0, 0, 0, 0)
         plot_layout.addWidget(self.canvas.toolbar)

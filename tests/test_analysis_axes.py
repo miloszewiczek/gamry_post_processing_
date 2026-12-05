@@ -80,10 +80,10 @@ def test_mini_origin_default_titles_from_plot_units(qapp):
     assert mini.inp_ylabel.text() == 'j_{GEO} [mA/cm²]'
 
 
-def test_cdl_group_title_shows_the_ampersand(qapp):
+def test_cdl_group_title_in_polish(qapp):
     from PyQt5.QtWidgets import QGroupBox
     from core import ExperimentManager
     from gui.double_layer import DoubleLayerCoreWidget
     widget = DoubleLayerCoreWidget(manager=ExperimentManager())
     titles = [box.title() for box in widget.findChildren(QGroupBox)]
-    assert 'Plotting && Analysis Settings' in titles
+    assert 'Ustawienia wykresu i analizy' in titles

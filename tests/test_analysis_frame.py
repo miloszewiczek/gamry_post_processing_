@@ -1,6 +1,7 @@
 """Common frame of the analysis windows: size, progress bar, buttons, toolbar, warnings."""
 import pytest
 from PyQt5.QtWidgets import QPushButton
+from PyQt5.QtCore import Qt
 
 from conftest import load_experiments
 
@@ -91,3 +92,33 @@ def test_analysis_toolbar_polish_with_margins_button(qapp):
         tips = [a.toolTip() for a in canvas.toolbar.actions() if a.toolTip()]
         assert 'Marginesy wykresu' in tips and any(t.startswith('Zapisz wykres') for t in tips)
         assert canvas.toolbar.canvas is canvas
+
+
+def test_analysis_windows_in_polish(qapp, no_modal_dialogs):
+    """Titles, buttons and labels are Polish; abbreviations (CDL, ECSA, GEO, RHE…) stay."""
+    from PyQt5.QtWidgets import QLabel, QGroupBox
+    from gui.double_layer import DoubleLayerDialog
+    from gui.overpotentials import OverpotentialsWindow
+    from gui.tafel import TafelAnalysisWindow
+    from gui.chronopoints import ChronopointsAnalysisWindow
+    from gui.mean_calculator import MeanCalculator
+    cv = load_experiments('CV_ECSA_#1_*.DTA')[:2]
+    lsv = load_experiments('HER_#1_*.DTA')[:2]
+    chrono = load_experiments('CHRONOPOINTS_#1_#1*.DTA', process=False)[:1]
+    windows = []
+    manager, t = tree(cv); windows.append(DoubleLayerDialog(t, manager=manager))
+    manager, t = tree(lsv); windows.append(OverpotentialsWindow(t, manager=manager))
+    manager, t = tree(lsv); windows.append(TafelAnalysisWindow(t, manager=manager))
+    manager, t = tree(chrono); windows.append(ChronopointsAnalysisWindow(t, manager=manager))
+    windows.append(MeanCalculator(None, lsv))
+    english = ('Analysis', 'Calculate', 'Select', 'Save Final', 'Add to', 'Available', 'To analysis',
+               'Reset', 'Mean curve', 'Curve Index', 'Tracker', 'Settings')
+    for window in windows:
+        texts = [window.windowTitle()]
+        texts += [w.text() for w in window.findChildren(QPushButton) + window.findChildren(QLabel)]
+        texts += [w.title() for w in window.findChildren(QGroupBox)]
+        if hasattr(window, 'selector'):
+            for proxy in (window.selector.left_proxy, window.selector.right_proxy):
+                texts.append(str(proxy.headerData(0, Qt.Horizontal, Qt.DisplayRole)))
+        for text in texts:
+            assert not any(word in text for word in english), (type(window).__name__, text)
