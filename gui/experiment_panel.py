@@ -16,7 +16,7 @@ from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelection
 from core import ExperimentLoader, ExperimentManager, Experiment
 from core.functions.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
 from core.functions.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
-from gui.calculate_diameter import AreaDialogBox, AreaDialog
+from gui.parameters_dialog import AreaDialogBox, AreaDialog
 from gui.configuration.config import icon_path
 from core.experiments.sample import Sample
 from gui.small_widgets import TreeFilterProxyModel
@@ -337,7 +337,7 @@ class ExperimentPanel(QWidget):
     # =========================================================================
     def export_samples_to_origin(self):
         try:
-            from .test_origin import create_sheet, create_or_get_book
+            from .origin_export import create_sheet, create_or_get_book
         except ImportError:
             show_origin_unavailable(self)
             return

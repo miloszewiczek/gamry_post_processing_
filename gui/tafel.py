@@ -11,7 +11,7 @@ from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelection
 from core import ExperimentLoader, ExperimentManager, Experiment
 from core.functions.gui_functions import open_file_in_system_editor, open_folder_in_explorer
 from core.functions.gui_functions import load_data, load_files, load_folder
-from gui.calculate_diameter import AreaDialogBox, AreaDialog
+from gui.parameters_dialog import AreaDialogBox, AreaDialog
 from gui.configuration.config import icon_path
 from core.experiments.sample import Sample
 from gui.small_widgets import TreeFilterProxyModel, SelectorWithSample

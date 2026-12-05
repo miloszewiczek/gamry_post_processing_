@@ -1,5 +1,5 @@
 from core import ExperimentLoader, ExperimentManager, analysis_manager
-from gui.loading_bar import ExperimentPanel
+from gui.experiment_panel import ExperimentPanel
 from gui.plotting_area import PlottingArea, PlotManagerPanel
 from gui.toolbar import MainToolbar
 from core.experiments import *

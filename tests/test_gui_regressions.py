@@ -134,15 +134,15 @@ def test_hdf5_export_without_selection_does_not_crash(loaded, messages):
 
 def test_pickle_restore_keeps_ids_unique(loaded, tmp_path, monkeypatch, qapp, messages, analyses):
     import main_app
-    import gui.loading_bar as loading_bar
+    import gui.experiment_panel as experiment_panel
     window, panel, _ = loaded
     state = tmp_path / 'state'
-    monkeypatch.setattr(loading_bar, 'get_save_filename', lambda *a, **k: state)
+    monkeypatch.setattr(experiment_panel, 'get_save_filename', lambda *a, **k: state)
     panel.save_to_pickle()
 
     second = main_app.MainWindow([])
     second_panel = second.experiment_panel
-    monkeypatch.setattr(loading_bar, 'get_file', lambda *a, **k: state.with_suffix('.pkl'))
+    monkeypatch.setattr(experiment_panel, 'get_file', lambda *a, **k: state.with_suffix('.pkl'))
     second_panel.restore_pickle(None)
     restored = set(second.manager.dict_of_experiments)
 
