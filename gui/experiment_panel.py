@@ -14,8 +14,8 @@ from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySe
 from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelectionModel, QPersistentModelIndex, pyqtSignal, QModelIndex
 
 from core import ExperimentLoader, ExperimentManager, Experiment
-from core.functions.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
-from core.functions.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
+from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
+from gui.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
 from gui.parameters_dialog import AreaDialogBox, AreaDialog
 from gui.configuration.config import icon_path
 from core.experiments.sample import Sample

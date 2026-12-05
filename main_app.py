@@ -9,7 +9,7 @@ from sys import argv
 import sys
 import traceback
 from gui.configuration.config import defaults
-from core import AnalysisWindow
+from gui.analysis_window import AnalysisWindow
 from PyQt5.QtWidgets import QAction, QMenu, QMenuBar
 from PyQt5.QtMultimedia import QMediaPlayer, QMediaContent
 

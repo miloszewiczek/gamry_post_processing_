@@ -22,3 +22,9 @@ GUI fixes (do together with the GUI work)
   gui/configuration/config.py points to 'Fugue_icons/...' relative to the working
   directory and without '.png', so the file is never found. Fix: add the plus icon to
   resources.qrc (e.g. alias "plus.png"), rebuild qrc_resources.py and use QIcon(":plus.png").
+- Dialogs still inside core/ (core should have no windows): the analysis name prompt
+  (QInputDialog in core/experiments/analysis.py, BaseAnalysis, and in
+  core/managers/analysis_manager.py, ask_for_analysis_name) and the file dialog of
+  AnalysisManager.save_iteratively (the "Save!" button of the analysis list). Move them to gui/
+  and pass the name / file path into core; this changes how analyses are created, so do it
+  with the GUI work, with tests.

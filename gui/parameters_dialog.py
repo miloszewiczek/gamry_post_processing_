@@ -6,7 +6,7 @@ from gui.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
 from PyQt5.QtCore import QSettings
 from gui.configuration.config import defaults, references
 from .reference_manager import ReferenceManagerWindow
-from core.functions.gui_functions import add_category
+from gui.gui_functions import add_category
 
 
 

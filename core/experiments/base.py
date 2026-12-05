@@ -4,7 +4,7 @@ import gamry_parser
 from matplotlib import pyplot as plt
 from collections import defaultdict
 from typing import Literal
-from unicode_mapping import uni_map
+from core.functions.unicode_mapping import uni_map
 import os
 from datetime import datetime
 

@@ -79,7 +79,7 @@ def test_empty_files_are_reported_and_tree_has_one_row_per_sample(main_window, m
 
 
 def test_folder_dialog_accepted_without_add_uses_highlighted_folder(qapp, monkeypatch):
-    import core.functions.gui_functions as gf
+    import gui.gui_functions as gf
 
     def accept_with_input_highlighted(dialog):
         dialog.setDirectory(str(ROOT))

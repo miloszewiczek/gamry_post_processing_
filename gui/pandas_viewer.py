@@ -119,7 +119,7 @@ class AnalysisViewer(QDialog):
         try:
             from gui.origin_export import create_sheet, create_or_get_book
         except ImportError:
-            from core.functions.gui_functions import show_origin_unavailable
+            from gui.gui_functions import show_origin_unavailable
             show_origin_unavailable(self)
             return
         book = create_or_get_book(self.parent_name)
