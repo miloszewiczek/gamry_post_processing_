@@ -440,6 +440,7 @@ class MiniOriginDialog(QDialog):
 
         self.fig = Figure(figsize=(15.0 / 2.54, 10.0 / 2.54), dpi=100, facecolor="white")
         self.canvas = FigureCanvas(self.fig)
+        self.canvas.save_name = 'Wykres_MiniOrigin'          # proposed by the toolbar "Zapisz wykres"
         self.ax = self.fig.add_subplot(111)
         from gui.plotting_area import AnalysisPlotToolbar
         self.toolbar = AnalysisPlotToolbar(self.canvas, self)
@@ -822,7 +823,8 @@ class MiniOriginDialog(QDialog):
         widoczne_serie = [s for s in self.serie if s.get("widoczna", True)]
         if not widoczne_serie:
             return
-        sciezka, _ = QFileDialog.getSaveFileName(
+        from gui.save_plot import ask_save_path
+        sciezka = ask_save_path(
             self, "Zapisz kolumny X i Y pod LabPlot / Excel",
             "Dane_Wykresu_XY_LabPlot.xlsx",
             "Plik Excel (*.xlsx);;Plik CSV rozdzielany tabulatorem (*.csv)"
@@ -871,9 +873,11 @@ class MiniOriginDialog(QDialog):
         )
 
     def zapisz_obrazek(self):
-        sciezka, _ = QFileDialog.getSaveFileName(
+        from gui.save_plot import ask_save_path
+        sciezka = ask_save_path(
             self, "Zapisz wykres w skali Worda (300 DPI)",
-            "Wykres_LSV_Word_300DPI.png", "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf)"
+            "Wykres_LSV_Word_300DPI.png",
+            "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf);;Grafika SVG (*.svg)"
         )
         if sciezka:
             w_in = self.spn_width_cm.value() / 2.54

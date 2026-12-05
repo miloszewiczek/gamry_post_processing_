@@ -1,3 +1,4 @@
+import os
 from contextlib import contextmanager
 import numpy as np
 import pandas as pd
@@ -74,6 +75,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
     def __init__(self, manager: ExperimentManager, parent=None):
         self.sample_colors = {}
         super().__init__(manager, parent, canvas_type=DoubleLayerCanvas)
+        self.canvas.save_name = self.plot_file_name      # used by the "Zapisz wykres" toolbar button
         
         self.default_analysis_prefix = 'CDL'
         self.experiment_dict = {}
@@ -138,7 +140,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.export_excel_btn.setStyleSheet("background-color: #15803D; color: white; font-weight: bold; padding: 5px;")
         self.export_excel_btn.clicked.connect(self.export_cdl_and_cv_to_excel)
 
-        self.export_img_btn = QPushButton("Zapisz wykres CV/CDL (300 DPI Word)")
+        self.export_img_btn = QPushButton("Zapisz wykres…")
+        self.export_img_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
         self.export_img_btn.clicked.connect(self.save_figure_for_word)
 
         self.calculate_btn.setStyleSheet("font-weight: bold; padding: 5px;")
@@ -474,7 +477,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             QMessageBox.information(self, "Brak danych", "Najpierw wybierz eksperymenty i oblicz CDL.")
             return
 
-        file_path, _ = QFileDialog.getSaveFileName(
+        from gui.save_plot import ask_save_path
+        file_path = ask_save_path(
             self, "Eksportuj wyniki CDL i krzywe CV do Excela (LabPlot)",
             "Wyniki_CDL_oraz_CV_LabPlot.xlsx", "Pliki Excel (*.xlsx)"
         )
@@ -549,11 +553,15 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             QMessageBox.critical(self, "Błąd eksportu", f"Nie udało się zapisać pliku Excel:\n{e}")
 
     def save_figure_for_word(self):
-        file_path, _ = QFileDialog.getSaveFileName(
-            self, "Zapisz wykres CV/CDL (300 DPI pod Worda)",
-            "Wykres_CDL_CV_Word.png", "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf)"
-        )
+        """The common "Zapisz wykres…" (PNG 300 DPI, PDF or SVG; the size on the screen or in cm)."""
+        from gui.save_plot import save_figure
+        self.apply_font_settings()
+        file_path = save_figure(self, self.canvas)
         if file_path:
-            self.apply_font_settings()
-            self.canvas.figure.savefig(file_path, dpi=300, bbox_inches='tight')
-            QMessageBox.information(self, "Zapisano wykres", f"Zapisano wykres w jakości 300 DPI:\n{file_path}")
+            QMessageBox.information(self, "Zapisano wykres", f"Zapisano wykres:\n{file_path}")
+
+    def plot_file_name(self) -> str:
+        """Proposed file name: CDL and the analysed samples."""
+        from gui.save_plot import suggested_name
+        names = [getattr(s, 'sample_name', str(s)) for s in self.experiment_dict]
+        return suggested_name('CDL', *[os.path.basename(str(n)) for n in names])

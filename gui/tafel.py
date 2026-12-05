@@ -66,8 +66,16 @@ class TafelAnalysisWindow(QDialog):
         from gui.area_warning import AreaWarning
         # Tafel slopes use j_GEO: warn when the area is not set (the calculation is unchanged)
         self.area_warning = AreaWarning(self.selected_indices)
-        self.buttons = ButtonRow(self, primary=[self.tafel_analyzer.plot_btn])
+        self.save_plot_btn = QPushButton('Zapisz wykres…')
+        self.save_plot_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
+        self.save_plot_btn.clicked.connect(self.save_plot)
+        self.buttons = ButtonRow(self, primary=[self.tafel_analyzer.plot_btn], secondary=[self.save_plot_btn])
         analysis_layout(self, self.selector, self.tafel_analyzer, top=[self.area_warning], buttons=self.buttons)
+
+
+    def save_plot(self):
+        from gui.save_plot import save_figure
+        return save_figure(self, self.tafel_analyzer.canvas)
 
 
 class TafelCoreWidget(QWidget):
@@ -87,6 +95,8 @@ class TafelCoreWidget(QWidget):
 
         # Tworzymy widgety, które są specyficzne dla TEGO widżetu
         self.canvas = canvas_type()
+        from gui.save_plot import suggested_name
+        self.canvas.save_name = lambda: suggested_name(self.default_analysis_prefix)
         # Wywołujemy metodę budującą interfejs (może być nadpisana w potomku)
         self.setup_ui()
 
@@ -115,6 +125,11 @@ class TafelCoreWidget(QWidget):
         if not hasattr(self, '_base_title'):
             self._base_title = window.windowTitle()
         window.setWindowTitle(f'{self._base_title} – pomiar {number} z {total}')
+        # proposed file name of "Zapisz wykres…": the analysis, the sample and the file
+        from gui.save_plot import suggested_name
+        from pathlib import Path
+        self.canvas.save_name = suggested_name(self.default_analysis_prefix,
+                                               Path(str(sample.sample_name)).name, Path(exp.file_name).stem)
         if hasattr(self, 'info_bar'):
             self.info_bar.setText(f'<b>Pomiar {number} z {total}:</b> {exp.file_name} '
                                   f'(próbka {sample.sample_name}, cykl {cycle_num}) – {self.INSTRUCTION}.')

@@ -56,6 +56,11 @@ class AnalysisPlotToolbar(PlotToolbar):
             figure.set_layout_engine(None)
         return super().configure_subplots(*args)
 
+    def save_figure(self, *args):
+        """The common "Zapisz wykres…" of the analysis windows (format, size in cm, remembered folder)."""
+        from gui.save_plot import save_figure
+        return save_figure(self.canvas.window(), self.canvas)
+
 
 def plot_labels(experiments) -> list[str]:
     """
@@ -611,9 +616,13 @@ class DoubleLayerCanvas(FigureCanvas):
         super().resizeEvent(event)
         width, height = self.width(), self.height()
         if width > 0 and height > 0:
-            self.arrange(width < self.STACK_BELOW * height)
-            self.update_results_box()
+            self.layout_for_size(width, height)
             self.draw_idle()
+
+    def layout_for_size(self, width, height):
+        """Arrangement and result box for a size (the screen, or a saved file of another size)."""
+        self.arrange(width < self.STACK_BELOW * height)
+        self.update_results_box()
 
     # ---- CV curves -----------------------------------------------------------------------
     def clear_all(self):

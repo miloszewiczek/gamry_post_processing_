@@ -105,10 +105,17 @@ class ChronopointsAnalysisWindow(QDialog):
                     if not hasattr(experiment, 'processed_data'):
                         experiment.process_data()
 
+    def save_plot(self):
+        from gui.save_plot import save_figure
+        return save_figure(self, self.chronop_analyzer.canvas)
+
     def build_ui(self):
 
         from gui.analysis_frame import analysis_layout, ButtonRow
-        self.buttons = ButtonRow(self, primary=[self.chronop_analyzer.plot_btn])
+        self.save_plot_btn = QPushButton('Zapisz wykres…')
+        self.save_plot_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
+        self.save_plot_btn.clicked.connect(self.save_plot)
+        self.buttons = ButtonRow(self, primary=[self.chronop_analyzer.plot_btn], secondary=[self.save_plot_btn])
         analysis_layout(self, self.selector, self.chronop_analyzer, top=[self.area_warning], buttons=self.buttons)
 
     
