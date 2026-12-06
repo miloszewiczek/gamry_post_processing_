@@ -1,7 +1,7 @@
 from PyQt5.QtWidgets import (
     QDialog, QHBoxLayout, QVBoxLayout, QPushButton, QComboBox, QLabel, QLineEdit, QVBoxLayout
 )
-from gui.small_widgets import SimpleDoubleSpinBox, SelectorWithSample
+from gui.widgets.small_widgets import SimpleDoubleSpinBox, SelectorWithSample
 from core.functions.functions import calc_closest_value
 from core.experiments.sample import Sample
 from core.experiments import Experiment 

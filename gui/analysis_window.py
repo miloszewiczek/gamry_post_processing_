@@ -6,7 +6,7 @@ from PyQt5.QtCore import Qt
 
 from core.experiments.analysis import BaseAnalysis
 from core.managers.analysis_manager import AnalysisManager, analysis_manager
-from gui.pandas_viewer import AnalysisViewer
+from gui.widgets.pandas_viewer import AnalysisViewer
 
 
 class AnalysisTreeModel(QStandardItemModel):

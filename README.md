@@ -241,7 +241,11 @@ gui/                     okna i widżety programu
   session_backup.py      automatyczne kopie sesji i przywracanie po awarii
   area_warning.py        ostrzeżenie o braku powierzchni elektrody
   measurement_details.py karta „Szczegóły pomiaru”
-  plotting_area.py, small_widgets.py, pandas_viewer.py, gui_functions.py, ...   wspólne elementy okien
+  plotting_area.py, painting.py   wykresy i kolory krzywych
+  widgets/               wspólne elementy okien:
+    small_widgets.py     listy wyboru pomiarów, pola liczb, okno wyboru punktu (np. Ru z EIS)
+    pandas_viewer.py     tabele wyników i podgląd danych pomiaru
+    gui_functions.py     wczytywanie plików, otwieranie folderów i plików w systemie, skróty klawiszowe
   integrations/          inne programy:
     deareis.py           uruchamianie DearEIS
     origin_export.py     eksport do Origin (tylko Windows)

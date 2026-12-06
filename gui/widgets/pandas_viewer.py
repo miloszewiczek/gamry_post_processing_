@@ -84,7 +84,7 @@ class AnalysisViewer(QDialog):
         self.to_origin_btn = QToolButton()
         self.to_origin_btn.setDefaultAction(self.action_origin_export)
         # Shown only where Origin export can work (Windows with originpro), hidden on macOS and Linux
-        from gui.gui_functions import origin_available
+        from gui.widgets.gui_functions import origin_available
         self.to_origin_btn.setVisible(origin_available())
 
         # 3. Opcjonalnie: ustawiasz rozmiar ikony, jeśli domyślny Ci nie odpowiada
@@ -122,7 +122,7 @@ class AnalysisViewer(QDialog):
         try:
             from gui.integrations.origin_export import create_sheet, create_or_get_book
         except ImportError:
-            from gui.gui_functions import show_origin_unavailable
+            from gui.widgets.gui_functions import show_origin_unavailable
             show_origin_unavailable(self)
             return
         book = create_or_get_book(self.parent_name)

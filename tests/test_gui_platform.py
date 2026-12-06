@@ -24,13 +24,13 @@ def test_no_shortcut_clashes_with_quit_or_close_window(main_window):
 @pytest.mark.parametrize('platform, expected', [('darwin', ['Del', 'Backspace']),
                                                 ('win32', ['Del']), ('linux', ['Del'])])
 def test_delete_keys_per_system(qapp, monkeypatch, platform, expected):
-    from gui.gui_functions import delete_shortcuts
+    from gui.widgets.gui_functions import delete_shortcuts
     monkeypatch.setattr(sys, 'platform', platform)
     assert [k.toString() for k in delete_shortcuts()] == expected
 
 
 def test_delete_keys_in_tree_and_plot_list(main_window):
-    from gui.gui_functions import delete_shortcuts
+    from gui.widgets.gui_functions import delete_shortcuts
     expected = [k.toString() for k in delete_shortcuts()]
     assert shortcuts_of(main_window)['Usuń z listy'] == expected
     assert [s.key().toString() for s in main_window.plot_manager.delete_shortcuts] == expected
@@ -40,7 +40,7 @@ def test_delete_keys_in_tree_and_plot_list(main_window):
                                                            ('darwin', True, False), ('linux', True, False)])
 def test_origin_available(qapp, monkeypatch, platform, installed, expected):
     import importlib.util
-    from gui.gui_functions import origin_available
+    from gui.widgets.gui_functions import origin_available
     monkeypatch.setattr(sys, 'platform', platform)
     monkeypatch.setattr(importlib.util, 'find_spec', lambda name: object() if installed else None)
     assert origin_available() is expected
@@ -50,13 +50,13 @@ def test_origin_available(qapp, monkeypatch, platform, installed, expected):
 def test_origin_buttons_only_where_origin_works(qapp, messages, analyses, no_modal_dialogs, monkeypatch, available):
     import main_app
     import gui.experiment_panel
-    import gui.gui_functions
+    import gui.widgets.gui_functions
     monkeypatch.setattr(gui.experiment_panel, 'origin_available', lambda: available)
-    monkeypatch.setattr(gui.gui_functions, 'origin_available', lambda: available)
+    monkeypatch.setattr(gui.widgets.gui_functions, 'origin_available', lambda: available)
     window = main_app.MainWindow([])
     assert window.experiment_panel.action_export_samples_to_origin.isVisible() is available
 
-    from gui.pandas_viewer import AnalysisViewer
+    from gui.widgets.pandas_viewer import AnalysisViewer
     viewer = AnalysisViewer(pd.DataFrame({'a': [1]}), parent_name='x', df_name='y')
     assert viewer.to_origin_btn.isVisibleTo(viewer) is available
 

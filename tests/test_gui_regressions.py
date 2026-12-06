@@ -79,7 +79,7 @@ def test_empty_files_are_reported_and_tree_has_one_row_per_sample(main_window, m
 
 
 def test_folder_dialog_accepted_without_add_uses_highlighted_folder(qapp, monkeypatch):
-    import gui.gui_functions as gf
+    import gui.widgets.gui_functions as gf
 
     def accept_with_input_highlighted(dialog):
         dialog.setDirectory(str(ROOT))
@@ -160,7 +160,7 @@ def test_origin_export_without_originpro_shows_message(qapp, messages, no_modal_
         pytest.skip('originpro is installed: the export would really run')
     except ImportError:
         pass
-    from gui.pandas_viewer import AnalysisViewer
+    from gui.widgets.pandas_viewer import AnalysisViewer
     AnalysisViewer(pd.DataFrame({'a': [1]}), parent_name='x', df_name='y').export_to_origin()
     assert any(title == 'Origin niedostępny' for _, title, _ in messages)
 

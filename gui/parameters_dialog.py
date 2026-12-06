@@ -3,11 +3,11 @@ from PyQt5.QtWidgets import (
     QLineEdit, QRadioButton, QButtonGroup, QGridLayout, QWidget
 )
 
-from gui.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
+from gui.widgets.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
 from PyQt5.QtCore import QSettings
 from gui.configuration.config import defaults, references
 from .reference_manager import ReferenceManagerWindow
-from gui.gui_functions import add_category
+from gui.widgets.gui_functions import add_category
 
 
 
@@ -251,7 +251,7 @@ class AreaDialog(BaseDataDialog):
 
     
     def create_selector(self):
-        from .small_widgets import DataSelector
+        from gui.widgets.small_widgets import DataSelector
         from core.experiments import EIS
         def get_value(tuple):
             #we just want the x value!

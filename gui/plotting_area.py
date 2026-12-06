@@ -411,7 +411,7 @@ class PlotManagerPanel(QWidget):
         self.list_widget.itemChanged.connect(self.update_canvas)
 
         # Delete (and ⌫ on macOS) removes the selected curves from the plot
-        from gui.gui_functions import delete_shortcuts
+        from gui.widgets.gui_functions import delete_shortcuts
         self.delete_shortcuts = []
         for key in delete_shortcuts():
             shortcut = QShortcut(key, self.list_widget)

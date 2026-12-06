@@ -9,12 +9,12 @@ from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySe
 from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelectionModel, QPersistentModelIndex, pyqtSignal, QModelIndex
 
 from core import ExperimentLoader, ExperimentManager, Experiment
-from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer
-from gui.gui_functions import load_data, load_files, load_folder
+from gui.widgets.gui_functions import open_file_in_system_editor, open_folder_in_explorer
+from gui.widgets.gui_functions import load_data, load_files, load_folder
 from gui.parameters_dialog import AreaDialogBox, AreaDialog
 from gui.configuration.config import icon_path
 from core.experiments.sample import Sample
-from gui.small_widgets import TreeFilterProxyModel, SelectorWithSample
+from gui.widgets.small_widgets import TreeFilterProxyModel, SelectorWithSample
 from core.experiments import LinearVoltammetry
 from gui.plotting_area import ChronopointCanvas
 from numpy import gradient

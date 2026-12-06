@@ -13,15 +13,15 @@ from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySe
 from PyQt5.QtCore import Qt, QItemSelectionModel, pyqtSignal, QModelIndex
 
 from core import ExperimentLoader, ExperimentManager, Experiment
-from gui.gui_functions import open_file_in_system_editor
-from gui.gui_functions import (
+from gui.widgets.gui_functions import open_file_in_system_editor
+from gui.widgets.gui_functions import (
     load_files, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
 )
-from gui.gui_functions import origin_available, delete_shortcuts
+from gui.widgets.gui_functions import origin_available, delete_shortcuts
 from gui.parameters_dialog import AreaDialog
 from core.experiments.sample import Sample
-from gui.small_widgets import TreeFilterProxyModel
-from gui.pandas_viewer import DataPreviewDialog
+from gui.widgets.small_widgets import TreeFilterProxyModel
+from gui.widgets.pandas_viewer import DataPreviewDialog
 from gui.resources import qrc_resources
 
 
@@ -590,7 +590,7 @@ class ExperimentPanel(QWidget):
         eis_exps = [e for e in experiments if getattr(e, 'object_type', None) == 'EIS' or e.__class__.__name__ == 'EIS']
         if eis_exps:
             from core.experiments import EIS
-            from gui.small_widgets import DataSelector
+            from gui.widgets.small_widgets import DataSelector
             eis_exps: list[EIS]
             menu.addSeparator()
             eis_menu = menu.addMenu("EIS")

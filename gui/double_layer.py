@@ -12,7 +12,7 @@ from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 
 from core.experiments import ECSA
-from gui.small_widgets import SimpleDoubleSpinBox, SelectorWithSample
+from gui.widgets.small_widgets import SimpleDoubleSpinBox, SelectorWithSample
 from gui.plotting_area import DoubleLayerCanvas
 from core.functions.functions import calculate_ECSA_from_slope
 from core import ExperimentManager, analysis_manager
@@ -110,7 +110,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                 self.run_cdl_calculation()
 
     def setup_ui(self):
-        from .small_widgets import Tracker
+        from gui.widgets.small_widgets import Tracker
 
         self.track = Tracker(column_names=['Nazwa', 'Potencjał', 'Krzywa'],
                              column_widths=[50, 50, 50],

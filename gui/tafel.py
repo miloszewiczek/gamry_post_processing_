@@ -4,7 +4,7 @@ from PyQt5.QtCore import Qt
 
 from core import ExperimentManager, Experiment
 from core.experiments.sample import Sample
-from gui.small_widgets import SelectorWithSample
+from gui.widgets.small_widgets import SelectorWithSample
 from core.experiments import LinearVoltammetry
 from gui.plotting_area import TafelCanvas
 from numpy import gradient
