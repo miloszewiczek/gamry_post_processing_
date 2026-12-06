@@ -17,7 +17,7 @@ class TafelAnalysisWindow(QDialog):
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
         self.setWindowTitle("Analiza Tafela")
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 760)
         
         self.manager = manager
@@ -49,7 +49,7 @@ class TafelAnalysisWindow(QDialog):
                         LSV_experiment.process_data()
 
     def build_ui(self):
-        from gui.analysis_frame import analysis_layout, ButtonRow
+        from gui.analyses.analysis_frame import analysis_layout, ButtonRow
         from gui.dialogs.area_warning import AreaWarning
         # Tafel slopes use j_GEO: warn when the area is not set (the calculation is unchanged)
         self.area_warning = AreaWarning(self.selected_indices)
@@ -93,7 +93,7 @@ class TafelCoreWidget(QWidget):
     def setup_ui(self):
         """Domyślny, pionowy układ dla TafelCoreWidget: pasek wykresu, pasek instrukcji, wykres.
         Przycisk startu (plot_btn) umieszcza okno w dolnym rzędzie przycisków."""
-        from gui.analysis_frame import InfoBar
+        from gui.analyses.analysis_frame import InfoBar
 
         self.plot_btn = QPushButton('Rozpocznij analizę')
         self.plot_btn.clicked.connect(self.start_analysis_queue)

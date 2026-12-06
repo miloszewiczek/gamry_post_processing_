@@ -101,7 +101,7 @@ def test_cdl_values_of_sample_files_unchanged(sample):
 
 def test_cdl_window(qapp):
     from core import ExperimentManager
-    from gui.double_layer import DoubleLayerCoreWidget
+    from gui.analyses.double_layer import DoubleLayerCoreWidget
     manager = ExperimentManager()
     for e in load_experiments('CV_ECSA_*.DTA'):
         manager.add_experiment(e, e.folder)

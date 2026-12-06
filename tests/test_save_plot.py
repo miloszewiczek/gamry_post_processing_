@@ -101,7 +101,7 @@ def test_vector_formats(qapp, file_dialog, accept_options, tmp_path, extension, 
 
 def test_cdl_saved_side_by_side_and_screen_layout_restored(qapp, file_dialog, accept_options, tmp_path, messages):
     from core import ExperimentManager
-    from gui.double_layer import DoubleLayerDialog
+    from gui.analyses.double_layer import DoubleLayerDialog
     cv = load_experiments('CV_ECSA_#1_*.DTA')
     manager = ExperimentManager()
     for e in cv:
@@ -225,7 +225,7 @@ def test_mini_origin_button_and_diskette_save_1_to_1_with_trimmed_margins(qapp, 
     from matplotlib.image import imread
     from PyQt5.QtCore import QSettings
     from gui.plots import save_plot
-    from gui.mini_origin import MiniOriginDialog
+    from gui.analyses.mini_origin import MiniOriginDialog
     seen = []
 
     def fake_exec(dialog):

@@ -57,8 +57,8 @@ def test_settings_are_shared_between_windows(fresh_style):
 
 def test_cdl_and_mini_origin_use_the_common_panel(fresh_style):
     from core import ExperimentManager
-    from gui.double_layer import DoubleLayerCoreWidget
-    from gui.mini_origin import MiniOriginDialog
+    from gui.analyses.double_layer import DoubleLayerCoreWidget
+    from gui.analyses.mini_origin import MiniOriginDialog
     from gui.plots.plot_style import PlotStylePanel
     manager = ExperimentManager()
     cdl = DoubleLayerCoreWidget(manager=manager)
@@ -76,7 +76,7 @@ def test_cdl_and_mini_origin_use_the_common_panel(fresh_style):
 
 def test_same_palette_everywhere():
     from gui.plots.painting import PALETTE
-    from gui.mini_origin import PALETA_DOMYSLNA
-    from gui.double_layer import DoubleLayerCoreWidget
+    from gui.analyses.mini_origin import PALETA_DOMYSLNA
+    from gui.analyses.double_layer import DoubleLayerCoreWidget
     assert PALETA_DOMYSLNA == list(PALETTE)
     assert DoubleLayerCoreWidget.get_sample_color(type('W', (), {'sample_colors': {}})(), 's', 1) == PALETTE[1]

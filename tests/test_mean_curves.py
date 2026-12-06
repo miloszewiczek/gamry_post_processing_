@@ -74,7 +74,7 @@ def test_duplicate_names_are_rejected():
 
 @pytest.fixture
 def mean_window(qapp, messages, analyses, no_modal_dialogs):
-    from gui.mean_calculator import MeanCalculator
+    from gui.analyses.mean_calculator import MeanCalculator
 
     def run(experiments):
         messages.clear()
@@ -129,7 +129,7 @@ def test_different_quantities_are_rejected(mean_window, messages):
 
 
 def test_nothing_checked(qapp, messages, analyses, no_modal_dialogs):
-    from gui.mean_calculator import MeanCalculator
+    from gui.analyses.mean_calculator import MeanCalculator
     window = MeanCalculator(None, load_experiments('HER_#1_*.DTA'))
     for row in range(window.model.rowCount()):
         window.model.item(row, 1).setCheckState(0)

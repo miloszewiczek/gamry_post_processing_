@@ -118,7 +118,7 @@ class OverpotentialsWindow(QDialog):
         main_layout.addLayout(self.current_densities_layout)
         main_layout.addStretch()
         # Common frame: one row of buttons at the bottom, the calculation highlighted
-        from gui.analysis_frame import ButtonRow, fit_to_screen
+        from gui.analyses.analysis_frame import ButtonRow, fit_to_screen
         self.buttons = ButtonRow(self, primary=[self.calculate_btn])
         main_layout.addLayout(self.buttons)
 

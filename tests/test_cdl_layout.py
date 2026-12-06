@@ -7,7 +7,7 @@ from conftest import load_experiments
 def cdl_window(qapp, groups):
     """CDL window with the experiments of each (pattern, sample name) group analysed."""
     from core import ExperimentManager
-    from gui.double_layer import DoubleLayerDialog
+    from gui.analyses.double_layer import DoubleLayerDialog
     manager, experiments = ExperimentManager(), []
     for pattern, name in groups:
         for e in load_experiments(pattern):

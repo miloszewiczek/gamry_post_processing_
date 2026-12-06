@@ -262,7 +262,7 @@ def canvas_defaults(canvas) -> dict:
 
 def show_saved_notice(canvas, path: str):
     """A light-blue bar on top of the plot: "Zapisano wykres: …". It goes away by itself."""
-    from gui.analysis_frame import InfoBar
+    from gui.analyses.analysis_frame import InfoBar
     notice = getattr(canvas, '_saved_notice', None)
     if notice is None:
         notice = InfoBar('', canvas)

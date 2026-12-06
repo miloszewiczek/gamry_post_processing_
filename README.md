@@ -226,15 +226,16 @@ core/                    obliczenia
                          symbole jednostek (unicode_mapping.py)
 gui/                     okna i widżety programu
   experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
-  analysis_window.py     lista analiz
-  double_layer.py        Cdl i ECSA
-  overpotentials.py      nadpotencjały
-  tafel.py               analiza Tafela
-  chronopoints.py        chronopunkty
-  mean_calculator.py     średnie krzywe
-  mini_origin.py         Mini Origin
-  analysis_frame.py      wspólny układ okien analiz (rozmiar, paski, przyciski)
   session_backup.py      automatyczne kopie sesji i przywracanie po awarii
+  analyses/              okna analiz:
+    double_layer.py      Cdl i ECSA
+    overpotentials.py    nadpotencjały
+    tafel.py             analiza Tafela
+    chronopoints.py      chronopunkty
+    mean_calculator.py   średnie krzywe
+    mini_origin.py       Mini Origin
+    analysis_frame.py    wspólny układ okien analiz (rozmiar, paski, przyciski)
+    analysis_window.py   lista analiz („Wyniki analiz”)
   plots/                 wykresy:
     plotting_area.py     wykres główny i wykresy okien analiz (CDL, Tafel, chronopunkty, OCP)
     plot_style.py        wspólne ustawienia „Czcionki i wygląd” i paleta kolorów

@@ -49,7 +49,7 @@ def test_chronopoints_in_readable_units_click_unchanged(qapp):
 
 def test_overpotential_list_shows_readable_unit(qapp):
     from core import ExperimentManager
-    from gui.overpotentials import OverpotentialsWindow, density_hint
+    from gui.analyses.overpotentials import OverpotentialsWindow, density_hint
     lsv = load_experiments('HER_#1_*.DTA')[:1]
     manager = ExperimentManager()
     for e in lsv:
@@ -64,7 +64,7 @@ def test_overpotential_list_shows_readable_unit(qapp):
 
 
 def test_mini_origin_default_titles_from_plot_units(qapp):
-    from gui.mini_origin import MiniOriginDialog
+    from gui.analyses.mini_origin import MiniOriginDialog
     lsv = load_experiments('HER_#1_*.DTA')[:2]
     mini = MiniOriginDialog(lsv)                                  # no area: the current is drawn
     assert mini.inp_xlabel.text() == 'E vs odn. [V]' and mini.inp_ylabel.text() == 'I [A]'
@@ -83,7 +83,7 @@ def test_mini_origin_default_titles_from_plot_units(qapp):
 def test_cdl_group_title_in_polish(qapp):
     from PyQt5.QtWidgets import QGroupBox
     from core import ExperimentManager
-    from gui.double_layer import DoubleLayerCoreWidget
+    from gui.analyses.double_layer import DoubleLayerCoreWidget
     widget = DoubleLayerCoreWidget(manager=ExperimentManager())
     titles = [box.title() for box in widget.findChildren(QGroupBox)]
     assert 'Ustawienia wykresu i analizy' in titles

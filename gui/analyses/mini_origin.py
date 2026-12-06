@@ -130,7 +130,7 @@ class MiniOriginDialog(QDialog):
     def __init__(self, selected_experiments=None, manager=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Mini Origin – Stylizacja Wykresu, Jednostki (m²/cm⁻²), Skala Osi & Eksport LabPlot")
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 860)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
 
@@ -464,7 +464,7 @@ class MiniOriginDialog(QDialog):
         splitter.setStretchFactor(1, 1)
 
         # Common frame: the save buttons in one row at the bottom, the figure highlighted
-        from gui.analysis_frame import ButtonRow
+        from gui.analyses.analysis_frame import ButtonRow
         self.buttons = ButtonRow(self, primary=[btn_save_img], secondary=[btn_save_excel])
         main_layout.addLayout(self.buttons)
 

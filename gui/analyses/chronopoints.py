@@ -74,7 +74,7 @@ class ChronopointsAnalysisWindow(QDialog):
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
         self.setWindowTitle("Analiza chronopunktów")
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 760)
         
         self.manager = manager
@@ -114,7 +114,7 @@ class ChronopointsAnalysisWindow(QDialog):
 
     def build_ui(self):
 
-        from gui.analysis_frame import analysis_layout, ButtonRow
+        from gui.analyses.analysis_frame import analysis_layout, ButtonRow
         self.save_plot_btn = QPushButton('Zapisz wykres…')
         self.save_plot_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
         self.save_plot_btn.clicked.connect(self.save_plot)

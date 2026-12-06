@@ -51,7 +51,7 @@ def test_one_toolbar_with_text_and_menu_buttons(main_window):
 
 def test_mini_origin_entries(main_window, monkeypatch):
     """Analizy menu (also from the toolbar button), Alt+5, and the sample and measurement context menus."""
-    import gui.mini_origin
+    import gui.analyses.mini_origin
     from PyQt5.QtGui import QKeySequence
     from PyQt5.QtWidgets import QMenu
     opened = []
@@ -62,7 +62,7 @@ def test_mini_origin_entries(main_window, monkeypatch):
 
         def exec(self):
             return 0
-    monkeypatch.setattr(gui.mini_origin, 'MiniOriginDialog', FakeDialog)
+    monkeypatch.setattr(gui.analyses.mini_origin, 'MiniOriginDialog', FakeDialog)
     panel = main_window.experiment_panel
     panel.load_data(input_files('HER_#1_*.DTA')[:2])
     panel.select_all_experiments_globally()
@@ -92,9 +92,9 @@ def test_every_action_has_a_tooltip_or_is_self_explaining(main_window):
 
 
 def test_mean_menu_entry_opens_mean_calculator(main_window, monkeypatch):
-    import gui.mean_calculator
+    import gui.analyses.mean_calculator
     opened = []
-    monkeypatch.setattr(gui.mean_calculator, 'MeanCalculator', lambda parent, exps: opened.append(exps))
+    monkeypatch.setattr(gui.analyses.mean_calculator, 'MeanCalculator', lambda parent, exps: opened.append(exps))
     panel = main_window.experiment_panel
     panel.load_data(input_files('HER_#1_*.DTA')[:2])
     panel.select_all_experiments_globally()

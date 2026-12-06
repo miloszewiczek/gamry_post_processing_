@@ -17,7 +17,7 @@ from gui.plots.plotting_area import DoubleLayerCanvas
 from core.functions.functions import calculate_ECSA_from_slope
 from core import ExperimentManager, analysis_manager
 from core.experiments.analysis import DoubleLayerAnalysis
-from gui.tafel import TafelCoreWidget
+from gui.analyses.tafel import TafelCoreWidget
 
 
 class DoubleLayerDialog(QDialog):
@@ -25,7 +25,7 @@ class DoubleLayerDialog(QDialog):
     def __init__(self, selected_indices, manager=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Pojemność warstwy podwójnej (CDL) i ECSA")
-        from gui.analysis_frame import fit_to_screen, analysis_layout, ButtonRow, plain
+        from gui.analyses.analysis_frame import fit_to_screen, analysis_layout, ButtonRow, plain
         fit_to_screen(self, 1400, 800)
         
         # Komponenty
@@ -191,7 +191,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.control_scroll = control_scroll
 
         # --- PRAWY PANEL (WYKRES) ---
-        from gui.analysis_frame import InfoBar
+        from gui.analyses.analysis_frame import InfoBar
         self.info_bar = InfoBar('Wybierz numer krzywej i potencjał, kliknij „Oblicz CDL”, a wynik dodaj przyciskiem '
                                 '„Dodaj do tabeli”. „Zapisz analizę” zapisuje wszystkie wiersze tabeli jako jedną analizę.')
         canvas_widget = QWidget()

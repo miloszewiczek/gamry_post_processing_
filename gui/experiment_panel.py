@@ -219,7 +219,7 @@ class ExperimentPanel(QWidget):
 
     def open_mean_calculator(self, experiments=None):
         """Mean curve of the given experiments (default: the selected ones)."""
-        from gui.mean_calculator import MeanCalculator
+        from gui.analyses.mean_calculator import MeanCalculator
         if not experiments:
             experiments = self.get_selected_experiments()
         if not experiments:
@@ -701,7 +701,7 @@ class ExperimentPanel(QWidget):
 
     def double_layer(self, experiments=None):
         """Open the CDL window with the given experiments (default: the selected ones); only ECSA CVs are used."""
-        from gui.double_layer import DoubleLayerDialog
+        from gui.analyses.double_layer import DoubleLayerDialog
         if experiments is None:
             _, selected_experiments, _ = self._get_business_objects_from_selection()
         else:
@@ -713,7 +713,7 @@ class ExperimentPanel(QWidget):
         x.exec()
 
     def overpotentials(self):
-        from gui.overpotentials import OverpotentialsWindow
+        from gui.analyses.overpotentials import OverpotentialsWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
@@ -721,7 +721,7 @@ class ExperimentPanel(QWidget):
         x.exec()
 
     def tafel_analysis(self):
-        from gui.tafel import TafelAnalysisWindow
+        from gui.analyses.tafel import TafelAnalysisWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
@@ -729,7 +729,7 @@ class ExperimentPanel(QWidget):
         x.exec()
 
     def chronopoint_analysis(self):
-        from gui.chronopoints import ChronopointsAnalysisWindow
+        from gui.analyses.chronopoints import ChronopointsAnalysisWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'Chronoamperometry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
@@ -737,7 +737,7 @@ class ExperimentPanel(QWidget):
         x.exec()
 
     def open_mini_origin(self):
-        from gui.mini_origin import MiniOriginDialog
+        from gui.analyses.mini_origin import MiniOriginDialog
         _, selected_objects, _ = self._get_business_objects_from_selection()
         
         if not selected_objects:

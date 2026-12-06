@@ -43,7 +43,7 @@ class MeanCalculator(QDialog):
         main_layout.addWidget(self.table)
 
         # Common frame: one row of buttons at the bottom, the calculation highlighted
-        from gui.analysis_frame import ButtonRow
+        from gui.analyses.analysis_frame import ButtonRow
         calculate_button = QPushButton('Oblicz średnią')
         calculate_button.clicked.connect(self.calculate_mean)
         self.buttons = ButtonRow(self, primary=[calculate_button])
@@ -51,7 +51,7 @@ class MeanCalculator(QDialog):
 
         self.table.setColumnWidth(0, 400)
         self.table.setColumnWidth(1, 40)
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 600, 450)
         self.table.horizontalHeader().setStretchLastSection(True)
 

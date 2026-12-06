@@ -177,7 +177,7 @@ def lsv_tree(loaded):
 
 
 def test_overpotentials_reset(lsv_tree):
-    from gui.overpotentials import OverpotentialsWindow
+    from gui.analyses.overpotentials import OverpotentialsWindow
     manager, lsv = lsv_tree
     window = OverpotentialsWindow(manager.construct_tree(lsv), manager=manager)
     window.line_edit.setText('-10 -20')
@@ -187,7 +187,7 @@ def test_overpotentials_reset(lsv_tree):
 
 
 def test_overpotentials_geo_and_ecsa_with_missing_ecsa(lsv_tree, analyses):
-    from gui.overpotentials import OverpotentialsWindow
+    from gui.analyses.overpotentials import OverpotentialsWindow
     manager, lsv = lsv_tree
     lsv[0].apply_parameter('ecsa', 2.0)
     for e in lsv[:2]:
@@ -210,7 +210,7 @@ def test_overpotentials_geo_and_ecsa_with_missing_ecsa(lsv_tree, analyses):
 
 
 def test_escape_closes_tafel_window(lsv_tree, messages):
-    from gui.tafel import TafelAnalysisWindow
+    from gui.analyses.tafel import TafelAnalysisWindow
     manager, lsv = lsv_tree
     window = TafelAnalysisWindow(manager.construct_tree(lsv), manager=manager)
     window.show()
@@ -222,7 +222,7 @@ def test_escape_closes_tafel_window(lsv_tree, messages):
 
 def test_chronopoints(qapp, analyses):
     from core import ExperimentManager
-    from gui.chronopoints import ChronopointsAnalysisWindow
+    from gui.analyses.chronopoints import ChronopointsAnalysisWindow
     from gui.plots.plotting_area import ChronopointCanvas
 
     manager = ExperimentManager()

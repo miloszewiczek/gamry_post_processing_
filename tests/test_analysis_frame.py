@@ -16,7 +16,7 @@ def tree(experiments):
 
 @pytest.fixture
 def lsv_window(qapp):
-    from gui.tafel import TafelAnalysisWindow
+    from gui.analyses.tafel import TafelAnalysisWindow
     lsv = load_experiments('HER_#1_*.DTA')[:2]
     lsv[0].set_area(0.196)
     manager, sample_tree = tree(lsv)
@@ -25,7 +25,7 @@ def lsv_window(qapp):
 
 def test_fit_to_screen_never_larger_than_a_macbook_air(qapp):
     from PyQt5.QtWidgets import QDialog
-    from gui.analysis_frame import fit_to_screen, MAX_WIDTH, MAX_HEIGHT
+    from gui.analyses.analysis_frame import fit_to_screen, MAX_WIDTH, MAX_HEIGHT
     dialog = QDialog()
     fit_to_screen(dialog, 1550, 900)
     assert dialog.width() <= MAX_WIDTH and dialog.height() <= MAX_HEIGHT
@@ -34,12 +34,12 @@ def test_fit_to_screen_never_larger_than_a_macbook_air(qapp):
 
 
 def test_every_window_fits(qapp, no_modal_dialogs):
-    from gui.analysis_frame import MAX_WIDTH, MAX_HEIGHT
-    from gui.double_layer import DoubleLayerDialog
-    from gui.overpotentials import OverpotentialsWindow
-    from gui.chronopoints import ChronopointsAnalysisWindow
-    from gui.mean_calculator import MeanCalculator
-    from gui.mini_origin import MiniOriginDialog
+    from gui.analyses.analysis_frame import MAX_WIDTH, MAX_HEIGHT
+    from gui.analyses.double_layer import DoubleLayerDialog
+    from gui.analyses.overpotentials import OverpotentialsWindow
+    from gui.analyses.chronopoints import ChronopointsAnalysisWindow
+    from gui.analyses.mean_calculator import MeanCalculator
+    from gui.analyses.mini_origin import MiniOriginDialog
     cv = load_experiments('CV_ECSA_#1_*.DTA')[:2]
     lsv = load_experiments('HER_#1_*.DTA')[:2]
     chrono = load_experiments('CHRONOPOINTS_#1_#1*.DTA', process=False)[:1]
@@ -97,11 +97,11 @@ def test_analysis_toolbar_polish_with_margins_button(qapp):
 def test_analysis_windows_in_polish(qapp, no_modal_dialogs):
     """Titles, buttons and labels are Polish; abbreviations (CDL, ECSA, GEO, RHE…) stay."""
     from PyQt5.QtWidgets import QLabel, QGroupBox
-    from gui.double_layer import DoubleLayerDialog
-    from gui.overpotentials import OverpotentialsWindow
-    from gui.tafel import TafelAnalysisWindow
-    from gui.chronopoints import ChronopointsAnalysisWindow
-    from gui.mean_calculator import MeanCalculator
+    from gui.analyses.double_layer import DoubleLayerDialog
+    from gui.analyses.overpotentials import OverpotentialsWindow
+    from gui.analyses.tafel import TafelAnalysisWindow
+    from gui.analyses.chronopoints import ChronopointsAnalysisWindow
+    from gui.analyses.mean_calculator import MeanCalculator
     cv = load_experiments('CV_ECSA_#1_*.DTA')[:2]
     lsv = load_experiments('HER_#1_*.DTA')[:2]
     chrono = load_experiments('CHRONOPOINTS_#1_#1*.DTA', process=False)[:1]
