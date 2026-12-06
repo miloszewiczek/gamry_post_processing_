@@ -212,10 +212,11 @@ class ExperimentPanel(QWidget):
         """
         The single toolbar: actions, None for a separator, or the name of a menu from menu_layout,
         which becomes a button that opens that menu.
+        Mini Origin has no button of its own: it is in Analizy (Alt+5) and in the context menus.
         """
         return [self.action_load_files, self.action_load_folder, None,
                 self.action_open_area_dialog, self.action_set_ecsa, None,
-                'A&nalizy', self.action_mini_origin, None,
+                'A&nalizy', None,
                 'E&ksport']
 
     def open_mean_calculator(self, experiments=None):

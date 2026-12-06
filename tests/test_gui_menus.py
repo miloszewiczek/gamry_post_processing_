@@ -44,7 +44,43 @@ def test_one_toolbar_with_text_and_menu_buttons(main_window):
     assert set(buttons) == {'Analizy', 'Eksport'}
     assert buttons['Analizy'].menu() is main_window.menus['A&nalizy']
     texts = [a.iconText() for a in toolbars[0].actions() if not a.isSeparator() and a.iconText()]
-    assert {'Wczytaj', 'Folder', 'Parametry', 'ECSA', 'Mini Origin'} <= set(texts)
+    assert {'Wczytaj', 'Folder', 'Parametry', 'ECSA'} <= set(texts)
+    # Mini Origin has no separate button: it is in Analizy and in the context menus
+    assert main_window.experiment_panel.action_mini_origin not in toolbars[0].actions()
+
+
+def test_mini_origin_entries(main_window, monkeypatch):
+    """Analizy menu (also from the toolbar button), Alt+5, and the sample and measurement context menus."""
+    import gui.mini_origin
+    from PyQt5.QtGui import QKeySequence
+    from PyQt5.QtWidgets import QMenu
+    opened = []
+
+    class FakeDialog:
+        def __init__(self, objects, manager=None, parent=None):
+            opened.append(objects)
+
+        def exec(self):
+            return 0
+    monkeypatch.setattr(gui.mini_origin, 'MiniOriginDialog', FakeDialog)
+    panel = main_window.experiment_panel
+    panel.load_data(input_files('HER_#1_*.DTA')[:2])
+    panel.select_all_experiments_globally()
+
+    action = panel.action_mini_origin
+    assert action in main_window.menus['A&nalizy'].actions()
+    assert action.shortcut() == QKeySequence('Alt+5')
+    action.trigger()
+
+    samples = list(panel.manager.samples.values())
+    for build, objects in [(panel._build_sample_menu, samples),
+                           (panel._build_experiment_menu, panel.get_selected_experiments())]:
+        assert objects
+        menu = QMenu()
+        build(menu, objects)
+        entry = next(a for a in menu.actions() if a.text() == 'Mini Origin…')
+        entry.trigger()
+    assert len(opened) == 3 and all(opened)
 
 
 def test_every_action_has_a_tooltip_or_is_self_explaining(main_window):

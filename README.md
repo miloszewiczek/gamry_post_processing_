@@ -138,7 +138,7 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
    | Analiza Tafela | Alt+3 |
    | Chronopunkty | Alt+4 |
    | Średnia krzywa | menu lub prawy przycisk |
-   | Mini Origin | Alt+5 |
+   | Mini Origin | Alt+5, menu lub prawy przycisk |
    | DearEIS (analiza EIS) | Alt+6 |
 
    Wszystkie okna analiz mają ten sam układ:
