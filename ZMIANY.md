@@ -182,7 +182,8 @@ Służy do przygotowania wykresu do pracy lub publikacji.
   - zakresy osi i podpisy osi;
   - mnożnik 1× / 1000×;
   - czcionki i rozmiar w cm.
-- **„Zapisz wykres w skali 1:1 dla Worda (300 DPI)”** zapisuje PNG, PDF lub SVG w podanym rozmiarze.
+- **„Zapisz wykres…”** (i dyskietka na pasku) zapisuje wykres w skali 1:1: domyślnie w rozmiarze z panelu, 300 DPI,
+  z przyciętymi białymi marginesami (dawniej przycisk „Zapisz wykres w skali 1:1 dla Worda (300 DPI)”).
 - **„Zapisz kolumny X i Y do Excela / CSV”** zapisuje dane do LabPlot.
 
 ### DearEIS (Alt+6)
@@ -243,7 +244,6 @@ Najważniejsze otwarte sprawy:
   - podgląd pomiaru po jednym kliknięciu na liście.
 - **Okno „Parametry pomiaru”:** jest częściowo po angielsku; potrzebne są jasne podpisy, jednostki i informacja, do których pomiarów trafiają wartości.
 - **Jedno menu Eksport,** w którym każdy eksport pyta o miejsce, pamięta folder i pyta przed nadpisaniem.
-- **Okno główne:** „Zapisz wykres” na pasku wykresu otwiera jeszcze okno zapisu z matplotlib. Trzeba go podłączyć do wspólnego zapisu z okien analiz.
 - **Lista analiz („Wyniki analiz”) i tabele wyników** są jeszcze po angielsku. Okienka „Osie i krzywe” i „Marginesy wykresu” pochodzą z matplotlib i są po angielsku.
 - **Nazwy kolumn w eksportach:** kolumna „E vs RHE [V]” jest używana także bez potencjału odniesienia, choć wtedy zawiera potencjał względem elektrody odniesienia. Zmiana nazw zmieni eksportowane pliki i stare pliki pickle, więc wymaga decyzji.
 - **Okienka w `core/`:** pytanie o nazwę analizy i wybór pliku przy zapisie analiz powinny trafić do `gui/`.

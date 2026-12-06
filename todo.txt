@@ -45,8 +45,5 @@ GUI stages put off (decided with the user on 2026-12-05; do them after the analy
   folder) and asks before overwriting; the formats of the exported files stay the same.
 - Also: the analysis list ("Wyniki analiz") and the result tables (AnalysisViewer) in
   Polish; the "Osie i krzywe" dialog of the plot toolbar comes from matplotlib (English).
-- Main window: the "Zapisz wykres" button of the plot toolbar still opens the matplotlib save
-  dialog. Connect it to the common gui/save_plot.py (format, size in cm, remembered folder,
-  overwrite question), as in the analysis windows (added 2026-12-05).
 - Main window: the "Marginesy wykresu" dialog of the analysis plot toolbar (matplotlib
   SubplotTool) is in English.

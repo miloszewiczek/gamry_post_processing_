@@ -566,9 +566,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         """The common "Zapisz wykres…" (PNG 300 DPI, PDF or SVG; the size on the screen or in cm)."""
         from gui.save_plot import save_figure
         self.apply_font_settings()
-        file_path = save_figure(self, self.canvas)
-        if file_path:
-            QMessageBox.information(self, "Zapisano wykres", f"Zapisano wykres:\n{file_path}")
+        return save_figure(self, self.canvas)              # says "Zapisano wykres" in a bar on the plot
 
     def plot_file_name(self) -> str:
         """Proposed file name: CDL and the analysed samples."""

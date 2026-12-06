@@ -424,7 +424,9 @@ class MiniOriginDialog(QDialog):
         btn_save_excel = QPushButton("Zapisz kolumny X i Y do Excela / CSV (pod LabPlot)")
         btn_save_excel.clicked.connect(self.eksportuj_xy_do_pliku)
 
-        btn_save_img = QPushButton("Zapisz wykres w skali 1:1 dla Worda (300 DPI)")
+        btn_save_img = QPushButton("Zapisz wykres…")
+        btn_save_img.setToolTip('Domyślnie w skali 1:1 (szerokość i wysokość z panelu), PNG 300 DPI,\n'
+                                'z przyciętymi białymi marginesami; także PDF, SVG i inne formaty')
         btn_save_img.clicked.connect(self.zapisz_obrazek)
         self.btn_save_excel, self.btn_save_img = btn_save_excel, btn_save_img
 
@@ -440,7 +442,12 @@ class MiniOriginDialog(QDialog):
 
         self.fig = Figure(figsize=(15.0 / 2.54, 10.0 / 2.54), dpi=100, facecolor="white")
         self.canvas = FigureCanvas(self.fig)
-        self.canvas.save_name = 'Wykres_MiniOrigin'          # proposed by the toolbar "Zapisz wykres"
+        # the common "Zapisz wykres…" (the button and the toolbar diskette): by default the size
+        # from the panel (1:1) with the white margins cut, the plot drawn anew for the file
+        self.canvas.save_name = 'Wykres_MiniOrigin'
+        self.canvas.save_defaults = lambda: {'size_cm': (self.spn_width_cm.value(), self.spn_height_cm.value()),
+                                             'trim': True}
+        self.canvas.export_figure = self.figura_do_pliku
         self.ax = self.fig.add_subplot(111)
         from gui.plotting_area import AnalysisPlotToolbar
         self.toolbar = AnalysisPlotToolbar(self.canvas, self)
@@ -872,20 +879,13 @@ class MiniOriginDialog(QDialog):
             f"Zapisano kolumny X i Y (wraz z granicami obszaru błędu) pod LabPlot:\n{sciezka}"
         )
 
+    def figura_do_pliku(self, w_in, h_in):
+        """A new figure of w_in × h_in inches with the plot drawn anew, for the saved file (1:1)."""
+        fig_export = Figure(figsize=(w_in, h_in), dpi=300, facecolor="white")
+        self._rysuj_zawartosc_na_figurze(fig_export)
+        return fig_export
+
     def zapisz_obrazek(self):
-        from gui.save_plot import ask_save_path
-        sciezka = ask_save_path(
-            self, "Zapisz wykres w skali Worda (300 DPI)",
-            "Wykres_LSV_Word_300DPI.png",
-            "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf);;Grafika SVG (*.svg)"
-        )
-        if sciezka:
-            w_in = self.spn_width_cm.value() / 2.54
-            h_in = self.spn_height_cm.value() / 2.54
-            fig_export = Figure(figsize=(w_in, h_in), dpi=300, facecolor="white")
-            self._rysuj_zawartosc_na_figurze(fig_export)
-            fig_export.savefig(sciezka, dpi=300, bbox_inches="tight", facecolor="white")
-            QMessageBox.information(
-                self, "Zapisano wykres",
-                f"Zapisano wykres w skali 1:1 ({self.spn_width_cm.value()} cm x {self.spn_height_cm.value()} cm, 300 DPI):\n{sciezka}"
-            )
+        """The common "Zapisz wykres…" (the same as the toolbar diskette)."""
+        from gui.save_plot import save_figure
+        return save_figure(self, self.canvas)

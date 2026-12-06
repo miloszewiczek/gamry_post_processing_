@@ -40,6 +40,11 @@ class PlotToolbar(NavigationToolbar):
         ('Save', 'Zapisz wykres do pliku (PNG, PDF, SVG…)', 'filesave', 'save_figure'),
     ]
 
+    def save_figure(self, *args):
+        """The common "Zapisz wykres…" of the program (format, size in cm, remembered folder)."""
+        from gui.save_plot import save_figure
+        return save_figure(self.canvas.window(), self.canvas)
+
 
 class AnalysisPlotToolbar(PlotToolbar):
     """The Polish plot toolbar of the analysis windows; they keep the margins button they had."""
@@ -55,11 +60,6 @@ class AnalysisPlotToolbar(PlotToolbar):
         if engine is not None and not engine.adjust_compatible:
             figure.set_layout_engine(None)
         return super().configure_subplots(*args)
-
-    def save_figure(self, *args):
-        """The common "Zapisz wykres…" of the analysis windows (format, size in cm, remembered folder)."""
-        from gui.save_plot import save_figure
-        return save_figure(self.canvas.window(), self.canvas)
 
 
 def plot_labels(experiments) -> list[str]:
@@ -111,7 +111,8 @@ class PlottingCanvas(FigureCanvas):
 
 
     def setup_toolbar(self):
-        self.toolbar = NavigationToolbar(self)
+        # the Polish toolbar with the margins button and the common "Zapisz wykres…" (EIS point selection)
+        self.toolbar = AnalysisPlotToolbar(self)
     
     def get_toolbar(self):
         if hasattr(self, 'toolbar'):
@@ -261,6 +262,7 @@ class OCPPlot(FigureCanvas):
         super().__init__(self.fig)
 
         self.toolbar = NavigationToolbar(self)
+        self.save_name = 'OCP'                            # proposed by "Zapisz wykres…"
         # Axes settings
         self.label = label
         self.axes = self.fig.add_subplot(111)
@@ -341,11 +343,8 @@ class OCPPlot(FigureCanvas):
         action = menu.exec_(event.globalPos())
 
         if action == action_save_graph:
-            path, _ = QFileDialog.getSaveFileName(
-                self, "Zapisz wykres jako", "", "PNG (*.png);;PDF (*.pdf);;Wszystkie pliki (*)"
-            )
-            if path:
-                self.fig.savefig(path)
+            from gui.save_plot import save_figure          # the common "Zapisz wykres…"
+            save_figure(self.window(), self)
 
     def get_entry(self):
         if hasattr(self, 'selected_point'):
@@ -530,6 +529,7 @@ class PlottingArea(QWidget):
         super().__init__()
 
         self.Canvas = PlottingCanvas(auto_margins = True)
+        self.Canvas.save_name = 'Wykres'                  # proposed by "Zapisz wykres…"
         self.Canvas.setMinimumSize(300, 200)
         self.axes = self.Canvas.axes
         self.toolbar = PlotToolbar(self.Canvas, self)

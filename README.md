@@ -157,7 +157,7 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
    | Analizy do Excela | *Eksport → Analizy do Excela (LabPlot)…* (Alt+7) |
    | HDF5 | *Eksport → Do HDF5…* |
    | Origin | *Eksport → Do Origin…* |
-   | Wykres z okna analizy | *Zapisz wykres…*: PNG z wybraną rozdzielczością, PDF albo SVG; rozmiar z ekranu albo w cm |
+   | Wykres (każde okno z wykresem) | dyskietka na pasku wykresu lub *Zapisz wykres…*: PNG, PDF, SVG, TIFF, EPS lub JPG; rozmiar z ekranu albo w cm; opcja „Przytnij białe marginesy” (w Mini Origin domyślnie włączona i rozmiar z panelu) |
    | Stan programu, do późniejszego wczytania | *Plik → Zapisz stan programu…* / *Otwórz zapisany stan…* |
 
    W oknach analiz zapis zawsze pyta o miejsce i zaczyna w ostatnio używanym folderze. Program pyta też

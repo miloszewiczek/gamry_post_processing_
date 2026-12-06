@@ -32,6 +32,8 @@ def accept_options(monkeypatch):
                 dialog.format.setCurrentIndex(dialog.format.findData(value))
             elif name == 'size':
                 dialog.size.setCurrentText(value)
+            elif name == 'trim':
+                dialog.trim.setChecked(value)
             else:
                 getattr(dialog, name).setValue(value)
         dialog.accept()
@@ -122,7 +124,9 @@ def test_cdl_saved_side_by_side_and_screen_layout_restored(qapp, file_dialog, ac
     assert arrangement == [False]                               # side by side in the wide file
     assert canvas.stacked and (tmp_path / 'cdl.png').exists()   # the screen is as before
     assert file_dialog['starts'][0].endswith('CDL_input.png')
-    assert messages and messages[-1][1] == 'Zapisano wykres'
+    # no window to click away: a light-blue bar on the plot says where the file is
+    assert not any(title == 'Zapisano wykres' for _, title, _ in messages)
+    assert 'cdl.png' in canvas._saved_notice.text() and not canvas._saved_notice.isHidden()
     window.close()
 
 
@@ -141,3 +145,112 @@ def test_safe_file_name():
     from gui.save_plot import safe_file_name, suggested_name
     assert safe_file_name('a/b:c?') == 'a_b_c'
     assert suggested_name('CDL', 'Próbka A', '') == 'CDL_Próbka A'
+
+
+def test_every_plot_toolbar_uses_the_common_save(qapp):
+    """The main plot, the analysis windows, Mini Origin and the EIS point selection: one save."""
+    from gui.plotting_area import AnalysisPlotToolbar, PlotToolbar, PlottingArea, PlottingCanvas, TafelCanvas
+    toolbars = [PlottingArea().toolbar, TafelCanvas().toolbar, PlottingCanvas(toolbar=True).toolbar]
+    assert isinstance(toolbars[-1], AnalysisPlotToolbar)        # EIS point selection: Polish, with margins
+    for toolbar in toolbars:
+        assert isinstance(toolbar, PlotToolbar)
+        assert type(toolbar).save_figure is PlotToolbar.save_figure
+
+
+def test_main_plot_diskette(qapp, file_dialog, accept_options, tmp_path):
+    from gui.plotting_area import PlottingArea
+    area = PlottingArea()
+    accept_options.update(format='pdf')
+    file_dialog['answer'] = str(tmp_path / 'glowny.pdf')
+    area.toolbar.save_figure()
+    assert (tmp_path / 'glowny.pdf').read_bytes().startswith(b'%PDF')
+    assert file_dialog['starts'][0].endswith('Wykres.pdf')
+    assert not area.Canvas._saved_notice.isHidden()
+
+
+def test_ocp_plot_context_menu_uses_the_common_save(qapp, file_dialog, accept_options, tmp_path, monkeypatch):
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtGui import QContextMenuEvent
+    from PyQt5.QtWidgets import QLabel, QMenu
+    from gui.plotting_area import OCPPlot
+    plot = OCPPlot((5, 5), 100, QLabel())
+    monkeypatch.setattr(QMenu, 'exec_', lambda menu, *a: next(a for a in menu.actions() if a.text() == 'Zapisz wykres…'))
+    accept_options.update(format='png', size='Jak na ekranie')
+    file_dialog['answer'] = str(tmp_path / 'ocp.png')
+    plot.contextMenuEvent(QContextMenuEvent(QContextMenuEvent.Mouse, QPoint(5, 5), QPoint(5, 5)))
+    assert (tmp_path / 'ocp.png').exists()
+    assert file_dialog['starts'][0].endswith('OCP.png')
+
+
+def test_trim_white_margins(qapp, file_dialog, accept_options, tmp_path):
+    from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
+    from matplotlib.figure import Figure
+    from matplotlib.image import imread
+    from gui.save_plot import save_figure
+    sizes = {}
+    for trim in (False, True):
+        canvas = FigureCanvasQTAgg(Figure())
+        canvas.figure.add_axes([0.3, 0.3, 0.4, 0.4]).plot([0, 1], [0, 1])     # a wide white border
+        accept_options.clear()
+        accept_options.update(format='png', size='Własny (cm)', width_cm=10.0, height_cm=8.0, dpi=100)
+        accept_options['trim'] = trim
+        file_dialog['answer'] = str(tmp_path / f'{trim}.png')
+        save_figure(None, canvas)
+        sizes[trim] = imread(str(tmp_path / f'{trim}.png')).shape[:2]
+    assert abs(sizes[False][0] - 315) <= 1 and sizes[False][1] == 393     # 8 × 10 cm at 100 DPI
+    assert sizes[True][0] < 0.8 * sizes[False][0] and sizes[True][1] < 0.8 * sizes[False][1]
+
+
+def test_trim_is_off_by_default_outside_mini_origin(qapp):
+    from gui.save_plot import SavePlotDialog
+    assert not SavePlotDialog().trim.isChecked()
+
+
+@pytest.mark.parametrize('extension, start', [('tif', (b'II*\x00', b'MM\x00*')), ('eps', (b'%!PS',)),
+                                              ('jpg', (b'\xff\xd8',))])
+def test_more_formats(qapp, file_dialog, accept_options, tmp_path, extension, start):
+    from gui.plotting_area import TafelCanvas
+    from gui.save_plot import save_figure
+    accept_options.update(format=extension)
+    file_dialog['answer'] = str(tmp_path / f'wykres.{extension}')
+    save_figure(None, TafelCanvas())
+    assert (tmp_path / f'wykres.{extension}').read_bytes().startswith(start)
+
+
+def test_mini_origin_button_and_diskette_save_1_to_1_with_trimmed_margins(qapp, file_dialog, tmp_path, monkeypatch):
+    """Mini Origin starts the dialog with the size from its panel and "Przytnij białe marginesy";
+    the file is the plot drawn anew at that size, as the former "w skali 1:1 dla Worda" button did."""
+    import numpy as np
+    from matplotlib.figure import Figure
+    from matplotlib.image import imread
+    from PyQt5.QtCore import QSettings
+    from gui import save_plot
+    from gui.mini_origin import MiniOriginDialog
+    seen = []
+
+    def fake_exec(dialog):
+        seen.append((dialog.size.currentText(), dialog.width_cm.value(), dialog.height_cm.value(),
+                     dialog.trim.isChecked()))
+        dialog.format.setCurrentIndex(dialog.format.findData('png'))
+        dialog.dpi.setValue(300)
+        dialog.accept()
+        return QDialog.Accepted
+    monkeypatch.setattr(save_plot.SavePlotDialog, 'exec', fake_exec)
+    remembered = [QSettings().value(f'save_plot/{key}') for key in ('size', 'width_cm', 'height_cm')]
+    mini = MiniOriginDialog(load_experiments('HER_#1_*.DTA')[:2])
+    mini.spn_width_cm.setValue(8.5)
+    mini.spn_height_cm.setValue(6.0)
+    file_dialog['answer'] = str(tmp_path / 'przycisk.png')
+    mini.zapisz_obrazek()
+    file_dialog['answer'] = str(tmp_path / 'dyskietka.png')
+    mini.toolbar.save_figure()
+    assert seen == [('Własny (cm)', 8.5, 6.0, True)] * 2
+    # the former method: the plot drawn anew at 8.5 × 6 cm, 300 DPI, white margins cut
+    reference = Figure(figsize=(8.5 / 2.54, 6.0 / 2.54), dpi=300, facecolor='white')
+    mini._rysuj_zawartosc_na_figurze(reference)
+    reference.savefig(str(tmp_path / 'dawniej.png'), dpi=300, bbox_inches='tight', facecolor='white')
+    old = imread(str(tmp_path / 'dawniej.png'))
+    for name in ('przycisk.png', 'dyskietka.png'):
+        assert np.array_equal(imread(str(tmp_path / name)), old)
+    # Mini Origin's size is not remembered for the other windows
+    assert [QSettings().value(f'save_plot/{key}') for key in ('size', 'width_cm', 'height_cm')] == remembered
