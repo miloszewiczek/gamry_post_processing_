@@ -238,6 +238,7 @@ gui/                     okna i widżety programu
   plot_style.py          wspólne ustawienia „Czcionki i wygląd” i paleta kolorów
   plot_units.py          podpisy osi i jednostki (A, mA, µA) na wykresach
   save_plot.py           wspólne „Zapisz wykres…” i pamiętanie folderu zapisu
+  session_backup.py      automatyczne kopie sesji i przywracanie po awarii
   area_warning.py        ostrzeżenie o braku powierzchni elektrody
   measurement_details.py karta „Szczegóły pomiaru”
   deareis.py             uruchamianie DearEIS
@@ -247,6 +248,7 @@ gui/                     okna i widżety programu
   resources/             ikony i plik zasobów Qt
 tests/                   testy (pytest)
 input/                   przykładowe pliki .DTA używane przez testy
+lokalne/                 Twoje pliki robocze (wyniki, stare pliki stanu); tylko na dysku, poza repozytorium
 requirements*.txt        listy pakietów
 todo.txt                 lista planowanych zmian
 ZMIANY.md                opis zmian, instrukcja analiz, co mogło zmienić wyniki
