@@ -7,7 +7,7 @@ from conftest import load_experiments
 def cdl_window(qapp, groups):
     """CDL window with the experiments of each (pattern, sample name) group analysed."""
     from core import ExperimentManager
-    from gui.double_layer import DoubleLayerDialog
+    from gui.analyses.double_layer import DoubleLayerDialog
     manager, experiments = ExperimentManager(), []
     for pattern, name in groups:
         for e in load_experiments(pattern):
@@ -104,7 +104,7 @@ def test_plots_stacked_when_narrow_and_side_panels_can_be_hidden(one_sample, qap
 
 
 def test_margins_button_still_works_with_automatic_margins(qapp):
-    from gui.plotting_area import DoubleLayerCanvas
+    from gui.plots.plotting_area import DoubleLayerCanvas
     canvas = DoubleLayerCanvas()
     assert canvas.figure.get_layout_engine() is not None
     canvas.toolbar.configure_subplots()
@@ -113,7 +113,7 @@ def test_margins_button_still_works_with_automatic_margins(qapp):
 
 
 def test_with_prefix_and_tick_text():
-    from gui.plot_units import with_prefix, tick_text
+    from gui.plots.plot_units import with_prefix, tick_text
     assert with_prefix(3.51e-6, 'F') == '3.51 µF'
     assert with_prefix(0.0175, 'A') == '17.5 mA'
     assert with_prefix(2.5, 'F') == '2.5 F'

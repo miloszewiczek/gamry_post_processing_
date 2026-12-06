@@ -1,12 +1,13 @@
-from PyQt5.QtWidgets import (QDialog, QDoubleSpinBox, QPushButton, QHBoxLayout, QVBoxLayout, 
-                             QDialog, QComboBox, QLabel, QLineEdit, QRadioButton, QButtonGroup,
-                            QFormLayout, QGridLayout, QWidget)
+from PyQt5.QtWidgets import (
+    QDialog, QDoubleSpinBox, QPushButton, QHBoxLayout, QVBoxLayout, QDialog, QComboBox, QLabel,
+    QLineEdit, QRadioButton, QButtonGroup, QGridLayout, QWidget
+)
 
-from gui.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
+from gui.widgets.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
 from PyQt5.QtCore import QSettings
 from gui.configuration.config import defaults, references
 from .reference_manager import ReferenceManagerWindow
-from gui.gui_functions import add_category
+from gui.widgets.gui_functions import add_category
 
 
 
@@ -153,9 +154,6 @@ class AreaDialog(BaseDataDialog):
         }
 
 
-    def get_fields(self):
-        return self.fields
-
     def get_data(self):
         """Returns the following dict:\n
         geometrical_area\n
@@ -253,7 +251,7 @@ class AreaDialog(BaseDataDialog):
 
     
     def create_selector(self):
-        from .small_widgets import DataSelector
+        from gui.widgets.small_widgets import DataSelector
         from core.experiments import EIS
         def get_value(tuple):
             #we just want the x value!
@@ -263,11 +261,9 @@ class AreaDialog(BaseDataDialog):
 
     def create_variable_selector(self):
 
-        print(self.experiments[0])
         sequence_path = getattr(self.experiments[0], 'gsequence', None)
-        print(sequence_path)
 
-        from .xml_reader import VariableSelector
+        from .gamry_sequence import VariableSelector
         VariableSelector({"Final reference potential": self.final_potential,
                         "Ru": self.Ru_box,
                         "Geometrical Area": self.value_box},

@@ -13,7 +13,7 @@ def tree(experiments):
 
 
 def test_overpotentials_window_warns_about_missing_area(qapp):
-    from gui.overpotentials import OverpotentialsWindow
+    from gui.analyses.overpotentials import OverpotentialsWindow
     lsv = load_experiments('HER_#1_*.DTA')[:3]
     lsv[0].set_area(0.196)
     manager, sample_tree = tree(lsv)
@@ -25,7 +25,7 @@ def test_overpotentials_window_warns_about_missing_area(qapp):
 
 
 def test_no_warning_when_every_area_is_set(qapp):
-    from gui.overpotentials import OverpotentialsWindow
+    from gui.analyses.overpotentials import OverpotentialsWindow
     lsv = load_experiments('HER_#1_*.DTA')[:2]
     for e in lsv:
         e.set_area(0.196)
@@ -35,7 +35,7 @@ def test_no_warning_when_every_area_is_set(qapp):
 
 
 def test_chronopoints_window_warns_about_missing_area(qapp):
-    from gui.chronopoints import ChronopointsAnalysisWindow
+    from gui.analyses.chronopoints import ChronopointsAnalysisWindow
     chrono = load_experiments('CHRONOPOINTS_#1_#1*.DTA', process=False)[:2]
     manager, sample_tree = tree(chrono)
     window = ChronopointsAnalysisWindow(sample_tree, manager=manager)
@@ -45,7 +45,7 @@ def test_chronopoints_window_warns_about_missing_area(qapp):
 
 def test_warning_changes_no_calculation(qapp):
     """The values the windows read are the same as before: J_GEO = Im / area, area 1 if not set."""
-    from gui.overpotentials import OverpotentialsWindow
+    from gui.analyses.overpotentials import OverpotentialsWindow
     lsv = load_experiments('HER_#1_#1.DTA')
     manager, sample_tree = tree(lsv)
     before = lsv[0].get_xy_data(0)[1].to_numpy().copy()

@@ -16,7 +16,7 @@ def menu_actions(menu: QMenu) -> dict:
 
 
 def test_ecsa_option_opens_cdl_window_with_the_clicked_files(main_window, monkeypatch):
-    import gui.double_layer
+    import gui.analyses.double_layer
     panel = main_window.experiment_panel
     panel.load_data(input_files('CV_ECSA_#1_*.DTA')[:3] + input_files('HER_#1_*.DTA')[:1])
     cv = [e for e in main_window.manager.dict_of_experiments.values() if 'CV_ECSA' in e.file_path]
@@ -30,7 +30,7 @@ def test_ecsa_option_opens_cdl_window_with_the_clicked_files(main_window, monkey
 
         def exec(self):
             return 0
-    monkeypatch.setattr(gui.double_layer, 'DoubleLayerDialog', FakeDialog)
+    monkeypatch.setattr(gui.analyses.double_layer, 'DoubleLayerDialog', FakeDialog)
 
     menu = QMenu()
     panel._build_experiment_menu(menu, cv[:2] + her)        # two CVs and one LSV right-clicked
@@ -43,7 +43,7 @@ def test_ecsa_option_opens_cdl_window_with_the_clicked_files(main_window, monkey
 
 
 def test_cdl_menu_entry_still_uses_the_selection(main_window, monkeypatch):
-    import gui.double_layer
+    import gui.analyses.double_layer
     panel = main_window.experiment_panel
     panel.load_data(input_files('CV_ECSA_#1_*.DTA')[:2])
     panel.tree_view.expandAll()
@@ -56,7 +56,7 @@ def test_cdl_menu_entry_still_uses_the_selection(main_window, monkeypatch):
 
         def exec(self):
             return 0
-    monkeypatch.setattr(gui.double_layer, 'DoubleLayerDialog', FakeDialog)
+    monkeypatch.setattr(gui.analyses.double_layer, 'DoubleLayerDialog', FakeDialog)
 
     panel.action_double_layer.trigger()                     # menu Analysis / Alt+1
     assert sum(len(v) for v in opened[0].values()) == 2

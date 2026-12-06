@@ -1,27 +1,27 @@
 from core import AnalysisManager
-from numpy.random import multinomial
 import os
 import sys
 import re
 import pandas as pd
 from pathlib import Path
-from PyQt5.QtWidgets import (QTreeWidget, QWidget, QLayout, QPushButton, QHBoxLayout, 
-                             QVBoxLayout, QTreeView, QFileDialog, QMessageBox, 
-                             QAbstractItemView, QDialog, QLabel, 
-                             QFormLayout, QDialogButtonBox, QTableView, QAction,
-                             QComboBox, QMenu, QTextBrowser, QShortcut, QInputDialog, QDoubleSpinBox, QLineEdit, QHeaderView)
-from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence, QBrush
-from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelectionModel, QPersistentModelIndex, pyqtSignal, QModelIndex
+from PyQt5.QtWidgets import (
+    QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QTreeView, QFileDialog, QMessageBox,
+    QAbstractItemView, QDialog, QLabel, QFormLayout, QDialogButtonBox, QAction, QMenu, QShortcut,
+    QInputDialog, QLineEdit, QHeaderView
+)
+from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence
+from PyQt5.QtCore import Qt, QItemSelectionModel, pyqtSignal, QModelIndex
 
 from core import ExperimentLoader, ExperimentManager, Experiment
-from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
-from gui.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
-from gui.gui_functions import origin_available, delete_shortcuts
-from gui.parameters_dialog import AreaDialogBox, AreaDialog
-from gui.configuration.config import icon_path
+from gui.widgets.gui_functions import open_file_in_system_editor
+from gui.widgets.gui_functions import (
+    load_files, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
+)
+from gui.widgets.gui_functions import origin_available, delete_shortcuts
+from gui.dialogs.parameters_dialog import AreaDialog
 from core.experiments.sample import Sample
-from gui.small_widgets import TreeFilterProxyModel
-from gui.pandas_viewer import DataPreviewDialog
+from gui.widgets.small_widgets import TreeFilterProxyModel
+from gui.widgets.pandas_viewer import DataPreviewDialog
 from gui.resources import qrc_resources
 
 
@@ -54,8 +54,6 @@ class ExperimentInfoDialog(QDialog):
         data = DataPreviewDialog(self.experiment)
         data.exec()
     
-    def open_with(self):
-        open_file_in_system_editor(self.experiment.file_path)
 
 
 class ExperimentPanel(QWidget):
@@ -63,6 +61,7 @@ class ExperimentPanel(QWidget):
     itemsExported = pyqtSignal(list)
     plotRequested = pyqtSignal(list)
     parametersChanged = pyqtSignal()     # area, reference potential, Ru or ECSA changed
+    dataLoaded = pyqtSignal()            # files were added to the list
 
     def __init__(self, loader: ExperimentLoader, manager: ExperimentManager, analysis_manager: AnalysisManager, parent=None, settings=None):
         super().__init__(parent)
@@ -211,15 +210,16 @@ class ExperimentPanel(QWidget):
         """
         The single toolbar: actions, None for a separator, or the name of a menu from menu_layout,
         which becomes a button that opens that menu.
+        Mini Origin has no button of its own: it is in Analizy (Alt+5) and in the context menus.
         """
         return [self.action_load_files, self.action_load_folder, None,
                 self.action_open_area_dialog, self.action_set_ecsa, None,
-                'A&nalizy', self.action_mini_origin, None,
+                'A&nalizy', None,
                 'E&ksport']
 
     def open_mean_calculator(self, experiments=None):
         """Mean curve of the given experiments (default: the selected ones)."""
-        from gui.mean_calculator import MeanCalculator
+        from gui.analyses.mean_calculator import MeanCalculator
         if not experiments:
             experiments = self.get_selected_experiments()
         if not experiments:
@@ -233,10 +233,10 @@ class ExperimentPanel(QWidget):
     def open_deareis(self, experiments=None):
         """
         Start DearEIS with the files of the given EIS experiments (default: the selected ones);
-        without EIS experiments DearEIS opens empty. See gui/deareis.py.
+        without EIS experiments DearEIS opens empty. See gui/integrations/deareis.py.
         """
         from core.experiments import EIS
-        from gui import deareis
+        from gui.integrations import deareis
         if experiments is None:
             experiments = self.get_selected_experiments()
         files = [e.file_path for e in experiments if isinstance(e, EIS)]
@@ -338,7 +338,7 @@ class ExperimentPanel(QWidget):
     # =========================================================================
     def export_samples_to_origin(self):
         try:
-            from .origin_export import create_sheet, create_or_get_book
+            from gui.integrations.origin_export import create_sheet, create_or_get_book
         except ImportError:
             show_origin_unavailable(self)
             return
@@ -590,7 +590,7 @@ class ExperimentPanel(QWidget):
         eis_exps = [e for e in experiments if getattr(e, 'object_type', None) == 'EIS' or e.__class__.__name__ == 'EIS']
         if eis_exps:
             from core.experiments import EIS
-            from gui.small_widgets import DataSelector
+            from gui.widgets.small_widgets import DataSelector
             eis_exps: list[EIS]
             menu.addSeparator()
             eis_menu = menu.addMenu("EIS")
@@ -701,7 +701,7 @@ class ExperimentPanel(QWidget):
 
     def double_layer(self, experiments=None):
         """Open the CDL window with the given experiments (default: the selected ones); only ECSA CVs are used."""
-        from gui.double_layer import DoubleLayerDialog
+        from gui.analyses.double_layer import DoubleLayerDialog
         if experiments is None:
             _, selected_experiments, _ = self._get_business_objects_from_selection()
         else:
@@ -710,38 +710,34 @@ class ExperimentPanel(QWidget):
         sample_experiment_tree = self.manager.construct_tree(filtered)
 
         x = DoubleLayerDialog(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('elo')
+        x.exec()
 
     def overpotentials(self):
-        from gui.overpotentials import OverpotentialsWindow
+        from gui.analyses.overpotentials import OverpotentialsWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
         x = OverpotentialsWindow(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('naura')
+        x.exec()
 
     def tafel_analysis(self):
-        from gui.tafel import TafelAnalysisWindow
+        from gui.analyses.tafel import TafelAnalysisWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
         x = TafelAnalysisWindow(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('elo')
+        x.exec()
 
     def chronopoint_analysis(self):
-        from gui.chronopoints import ChronopointsAnalysisWindow
+        from gui.analyses.chronopoints import ChronopointsAnalysisWindow
         _, selected_experiments, _ = self._get_business_objects_from_selection()
         filtered = self.manager.filter(selected_experiments, object_type = 'Chronoamperometry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
         x = ChronopointsAnalysisWindow(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('elo')
+        x.exec()
 
     def open_mini_origin(self):
-        from gui.mini_origin import MiniOriginDialog
+        from gui.analyses.mini_origin import MiniOriginDialog
         _, selected_objects, _ = self._get_business_objects_from_selection()
         
         if not selected_objects:
@@ -912,6 +908,8 @@ class ExperimentPanel(QWidget):
 
         for sample in touched_samples:
             self.refresh_sample_in_model(sample)
+        if touched_samples:
+            self.dataLoaded.emit()
 
         if skipped and show_report:
             max_listed = 20
@@ -1003,18 +1001,17 @@ class ExperimentPanel(QWidget):
                 experiments.append(obj)
         return experiments
 
-    def restore_pickle(self, pickle_obj_path):
-        import pickle
+    # ---- the state of the session: "Zapisz stan programu…", "Otwórz zapisany stan…" and the
+    #      automatic copies (gui/session_backup.py) use the same three keys
+    def session_state(self) -> dict:
+        return {'samples': self.manager.samples,
+                'analyses': self.analysis_manager.get_analyses(),
+                'dict_of_experiments': self.manager.dict_of_experiments}
 
-        file_name = get_file()
-        if file_name:
-            with open(file_name.with_suffix('.pkl'), 'rb') as f:
-                restored_data_dict = pickle.load(f)
-        else:
-            return
-
+    def apply_session_state(self, restored_data_dict: dict):
+        """Replace the measurements and the analyses with a saved state."""
         samples = restored_data_dict['samples']
-        analyses = restored_data_dict['analyses']
+        analyses = list(restored_data_dict['analyses'])
         dict_of_experiments = restored_data_dict['dict_of_experiments']
         self.manager.restore_experiments(samples, dict_of_experiments)
 
@@ -1028,21 +1025,27 @@ class ExperimentPanel(QWidget):
         self.model.removeRows(0, self.model.rowCount())
         for sample_obj in samples.values():
             self.refresh_sample_in_model(sample_obj)
+        # the analyses are replaced too (they used to be added to the ones already there)
+        self.analysis_manager.clear()
         self.analysis_manager.restore_analyses(analyses)
+
+    def restore_pickle(self, pickle_obj_path):
+        from gui.session_backup import load_session_file
+
+        file_name = get_file(filter='Stan programu (*.pkl *.pkl.gz);;Wszystkie pliki (*)')
+        if not file_name:
+            return
+        # automatic copies end with .pkl.gz; other names are read as .pkl, as before
+        if not (file_name.name.endswith('.pkl') or file_name.name.endswith('.pkl.gz')):
+            file_name = file_name.with_suffix('.pkl')
+        self.apply_session_state(load_session_file(file_name))
 
     def save_to_pickle(self):
         import pickle
-        analyses_obj = self.analysis_manager.get_analyses()
-        samples_obj = self.manager.samples
-        dict_of_experiments_obj = self.manager.dict_of_experiments
-
-        data_dict = {
-                                                'samples': samples_obj,
-                                                'analyses': analyses_obj,
-                                                'dict_of_experiments': dict_of_experiments_obj}
+        from gui.session_backup import write_atomic
 
         filename = get_save_filename()
-        if filename: 
-            with open(filename.with_suffix('.pkl'), 'wb') as f:
-                pickle.dump(data_dict, f)
+        if filename:
+            # the same format as before; written to a temporary file first, then swapped in
+            write_atomic(filename.with_suffix('.pkl'), pickle.dumps(self.session_state()))
 

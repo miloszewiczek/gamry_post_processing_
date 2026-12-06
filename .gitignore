@@ -11,6 +11,7 @@ Fugue_icons/*
 .DS_Store
 
 # local results and exports: kept on disk, not in the repository
+lokalne/
 *.h5
 *.pkl
 dane.csv

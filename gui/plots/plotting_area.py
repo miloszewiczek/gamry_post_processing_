@@ -1,9 +1,11 @@
-from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QTreeView, QListWidget, QListWidgetItem, QLabel, QShortcut, QMenu, QFileDialog
+from PyQt5.QtWidgets import (
+    QVBoxLayout, QPushButton, QWidget, QListWidget, QListWidgetItem, QLabel, QShortcut, QMenu
+)
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from random import sample
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtGui import QKeySequence, QColor
+from PyQt5.QtGui import QColor
 from .painting import create_line_icon, ColorManager
 import numpy as np
 import pandas as pd
@@ -13,7 +15,7 @@ from core.experiments import Experiment
 from matplotlib.widgets import SpanSelector
 from scipy.stats import linregress
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
-from gui.plot_units import (quantity_of, show_in_units, with_prefix, DELTA_I, TAFEL_DERIVATIVE,
+from gui.plots.plot_units import (quantity_of, show_in_units, with_prefix, DELTA_I, TAFEL_DERIVATIVE,
                              robust_limits, choose_scale, tick_text)
 
 
@@ -40,6 +42,11 @@ class PlotToolbar(NavigationToolbar):
         ('Save', 'Zapisz wykres do pliku (PNG, PDF, SVG…)', 'filesave', 'save_figure'),
     ]
 
+    def save_figure(self, *args):
+        """The common "Zapisz wykres…" of the program (format, size in cm, remembered folder)."""
+        from gui.plots.save_plot import save_figure
+        return save_figure(self.canvas.window(), self.canvas)
+
 
 class AnalysisPlotToolbar(PlotToolbar):
     """The Polish plot toolbar of the analysis windows; they keep the margins button they had."""
@@ -55,11 +62,6 @@ class AnalysisPlotToolbar(PlotToolbar):
         if engine is not None and not engine.adjust_compatible:
             figure.set_layout_engine(None)
         return super().configure_subplots(*args)
-
-    def save_figure(self, *args):
-        """The common "Zapisz wykres…" of the analysis windows (format, size in cm, remembered folder)."""
-        from gui.save_plot import save_figure
-        return save_figure(self.canvas.window(), self.canvas)
 
 
 def plot_labels(experiments) -> list[str]:
@@ -79,18 +81,6 @@ def plot_labels(experiments) -> list[str]:
     return [f'{label} (ID {exp.id})' if labels.count(label) > 1 else label
             for exp, label in zip(experiments, labels)]
 
-class PlottingCanvasTest(FigureCanvas):
-    def __init__(self):
-        self.fig = Figure(figsize=(5, 4), dpi=100)
-        self.axes = self.fig.add_subplot(111)
-        
-        super().__init__(self.fig)
-
-    def plot_experiments(self, experiments_list=None):
-        self.axes.clear()
-        # Generujemy losowe dane do testu
-        self.axes.plot(sample(range(1, 101), 10), sample(range(1, 101), 10), 'o-')
-        self.draw()
 
 
 class PlottingCanvas(FigureCanvas):
@@ -111,7 +101,8 @@ class PlottingCanvas(FigureCanvas):
 
 
     def setup_toolbar(self):
-        self.toolbar = NavigationToolbar(self)
+        # the Polish toolbar with the margins button and the common "Zapisz wykres…" (EIS point selection)
+        self.toolbar = AnalysisPlotToolbar(self)
     
     def get_toolbar(self):
         if hasattr(self, 'toolbar'):
@@ -130,7 +121,7 @@ class PlottingCanvas(FigureCanvas):
         the first curve (e.g. I next to j_GEO) are not drawn; E and E_iR may share the axis,
         with a warning. What was left out is in self.plot_status and sent by plotStatus.
         """
-        from gui.plot_units import quantity_of, choose_scale
+        from gui.plots.plot_units import quantity_of, choose_scale
         self.axes.clear()
         status = {'skipped': [], 'message': '', 'level': ''}
 
@@ -261,6 +252,7 @@ class OCPPlot(FigureCanvas):
         super().__init__(self.fig)
 
         self.toolbar = NavigationToolbar(self)
+        self.save_name = 'OCP'                            # proposed by "Zapisz wykres…"
         # Axes settings
         self.label = label
         self.axes = self.fig.add_subplot(111)
@@ -288,7 +280,6 @@ class OCPPlot(FigureCanvas):
         for cid in self.cids:
             self.fig.canvas.mpl_disconnect(cid)
         del self.cids
-        print(event)
 
     def on_movement(self, event):
         if not event.inaxes:
@@ -341,11 +332,8 @@ class OCPPlot(FigureCanvas):
         action = menu.exec_(event.globalPos())
 
         if action == action_save_graph:
-            path, _ = QFileDialog.getSaveFileName(
-                self, "Zapisz wykres jako", "", "PNG (*.png);;PDF (*.pdf);;Wszystkie pliki (*)"
-            )
-            if path:
-                self.fig.savefig(path)
+            from gui.plots.save_plot import save_figure          # the common "Zapisz wykres…"
+            save_figure(self.window(), self)
 
     def get_entry(self):
         if hasattr(self, 'selected_point'):
@@ -397,10 +385,6 @@ class MyListWidget(QListWidget):
         super().__init__()
         self.counter = 0
 
-    def get_current_index(self):
-        counter_str = 'Plot ' + str(self.counter)
-        self.counter += 1
-        return counter_str
 
     def addItem(self, item):
         super().addItem(item)
@@ -427,7 +411,7 @@ class PlotManagerPanel(QWidget):
         self.list_widget.itemChanged.connect(self.update_canvas)
 
         # Delete (and ⌫ on macOS) removes the selected curves from the plot
-        from gui.gui_functions import delete_shortcuts
+        from gui.widgets.gui_functions import delete_shortcuts
         self.delete_shortcuts = []
         for key in delete_shortcuts():
             shortcut = QShortcut(key, self.list_widget)
@@ -530,6 +514,7 @@ class PlottingArea(QWidget):
         super().__init__()
 
         self.Canvas = PlottingCanvas(auto_margins = True)
+        self.Canvas.save_name = 'Wykres'                  # proposed by "Zapisz wykres…"
         self.Canvas.setMinimumSize(300, 200)
         self.axes = self.Canvas.axes
         self.toolbar = PlotToolbar(self.Canvas, self)
@@ -558,8 +543,6 @@ class PlottingArea(QWidget):
         self.notice.setText(status.get('message', ''))
         self.notice.setVisible(bool(status.get('message')))
 
-    def get_canvas(self):
-        return self.Canvas
     
 
 class DoubleLayerCanvas(FigureCanvas):
@@ -823,7 +806,7 @@ class TafelCanvas(FigureCanvas):
 
     def apply_common_style(self):
         """Fonts and grid of the common "Czcionki i wygląd" settings."""
-        from gui.plot_style import PlotStyle, apply_style
+        from gui.plots.plot_style import PlotStyle, apply_style
         apply_style(self.fig, PlotStyle.load())
 
     def _on_span_select(self, xmin: float, xmax: float):
@@ -934,7 +917,7 @@ class ChronopointCanvas(FigureCanvas):
         x_name, y_name = getattr(x, 'name', 'T [s]'), getattr(y, 'name', 'J_GEO [A/cm2]')
         show_in_units(self.ax, quantity_of(x_name, experiment), [], axis='x')
         self.y_factor, self.y_unit = show_in_units(self.ax, quantity_of(y_name, experiment), y, axis='y')
-        from gui.plot_style import PlotStyle, apply_style
+        from gui.plots.plot_style import PlotStyle, apply_style
         apply_style(self.fig, PlotStyle.load())
 
         self.current_x = x

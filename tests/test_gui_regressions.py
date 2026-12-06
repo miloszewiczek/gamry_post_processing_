@@ -79,7 +79,7 @@ def test_empty_files_are_reported_and_tree_has_one_row_per_sample(main_window, m
 
 
 def test_folder_dialog_accepted_without_add_uses_highlighted_folder(qapp, monkeypatch):
-    import gui.gui_functions as gf
+    import gui.widgets.gui_functions as gf
 
     def accept_with_input_highlighted(dialog):
         dialog.setDirectory(str(ROOT))
@@ -160,7 +160,7 @@ def test_origin_export_without_originpro_shows_message(qapp, messages, no_modal_
         pytest.skip('originpro is installed: the export would really run')
     except ImportError:
         pass
-    from gui.pandas_viewer import AnalysisViewer
+    from gui.widgets.pandas_viewer import AnalysisViewer
     AnalysisViewer(pd.DataFrame({'a': [1]}), parent_name='x', df_name='y').export_to_origin()
     assert any(title == 'Origin niedostępny' for _, title, _ in messages)
 
@@ -177,7 +177,7 @@ def lsv_tree(loaded):
 
 
 def test_overpotentials_reset(lsv_tree):
-    from gui.overpotentials import OverpotentialsWindow
+    from gui.analyses.overpotentials import OverpotentialsWindow
     manager, lsv = lsv_tree
     window = OverpotentialsWindow(manager.construct_tree(lsv), manager=manager)
     window.line_edit.setText('-10 -20')
@@ -187,7 +187,7 @@ def test_overpotentials_reset(lsv_tree):
 
 
 def test_overpotentials_geo_and_ecsa_with_missing_ecsa(lsv_tree, analyses):
-    from gui.overpotentials import OverpotentialsWindow
+    from gui.analyses.overpotentials import OverpotentialsWindow
     manager, lsv = lsv_tree
     lsv[0].apply_parameter('ecsa', 2.0)
     for e in lsv[:2]:
@@ -210,7 +210,7 @@ def test_overpotentials_geo_and_ecsa_with_missing_ecsa(lsv_tree, analyses):
 
 
 def test_escape_closes_tafel_window(lsv_tree, messages):
-    from gui.tafel import TafelAnalysisWindow
+    from gui.analyses.tafel import TafelAnalysisWindow
     manager, lsv = lsv_tree
     window = TafelAnalysisWindow(manager.construct_tree(lsv), manager=manager)
     window.show()
@@ -222,8 +222,8 @@ def test_escape_closes_tafel_window(lsv_tree, messages):
 
 def test_chronopoints(qapp, analyses):
     from core import ExperimentManager
-    from gui.chronopoints import ChronopointsAnalysisWindow
-    from gui.plotting_area import ChronopointCanvas
+    from gui.analyses.chronopoints import ChronopointsAnalysisWindow
+    from gui.plots.plotting_area import ChronopointCanvas
 
     manager = ExperimentManager()
     chrono = load_experiments('CHRONOPOINTS_#1_#1*.DTA', process=False)[:2]

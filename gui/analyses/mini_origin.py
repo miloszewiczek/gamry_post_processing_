@@ -17,7 +17,7 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MultipleLocator
 
 
-from gui.plot_style import PALETTE
+from gui.plots.plot_style import PALETTE
 PALETA_DOMYSLNA = list(PALETTE)      # the same colours in every plot
 
 
@@ -105,8 +105,8 @@ def wyciagnij_xy_z_eksperymentu(exp):
 
 
 def etykieta_osi(kolumna, exp=None):
-    """Default axis title of a column, from gui/plot_units (in the form the label fields take)."""
-    from gui.plot_units import quantity_of, editable_label
+    """Default axis title of a column, from gui/plots/plot_units (in the form the label fields take)."""
+    from gui.plots.plot_units import quantity_of, editable_label
     wielkosc = quantity_of(str(kolumna), exp)
     if not wielkosc.unit:                       # a column plot_units does not know
         return formatuj_tekst_osi(kolumna)
@@ -130,7 +130,7 @@ class MiniOriginDialog(QDialog):
     def __init__(self, selected_experiments=None, manager=None, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Mini Origin – Stylizacja Wykresu, Jednostki (m²/cm⁻²), Skala Osi & Eksport LabPlot")
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 860)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
 
@@ -287,8 +287,8 @@ class MiniOriginDialog(QDialog):
         v_mean.addLayout(f_mean)
         left_layout.addWidget(grp_mean)
 
-        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plot_style.py)
-        from gui.plot_style import PlotStylePanel
+        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plots/plot_style.py)
+        from gui.plots.plot_style import PlotStylePanel
         self.style_panel = PlotStylePanel("3. Czcionki i wygląd (wspólne z innymi oknami), rozmiar w Wordzie",
                                           with_size=True)
         self.style_panel.changed.connect(self.odswiez_wykres)
@@ -424,7 +424,9 @@ class MiniOriginDialog(QDialog):
         btn_save_excel = QPushButton("Zapisz kolumny X i Y do Excela / CSV (pod LabPlot)")
         btn_save_excel.clicked.connect(self.eksportuj_xy_do_pliku)
 
-        btn_save_img = QPushButton("Zapisz wykres w skali 1:1 dla Worda (300 DPI)")
+        btn_save_img = QPushButton("Zapisz wykres…")
+        btn_save_img.setToolTip('Domyślnie w skali 1:1 (szerokość i wysokość z panelu), PNG 300 DPI,\n'
+                                'z przyciętymi białymi marginesami; także PDF, SVG i inne formaty')
         btn_save_img.clicked.connect(self.zapisz_obrazek)
         self.btn_save_excel, self.btn_save_img = btn_save_excel, btn_save_img
 
@@ -440,9 +442,14 @@ class MiniOriginDialog(QDialog):
 
         self.fig = Figure(figsize=(15.0 / 2.54, 10.0 / 2.54), dpi=100, facecolor="white")
         self.canvas = FigureCanvas(self.fig)
-        self.canvas.save_name = 'Wykres_MiniOrigin'          # proposed by the toolbar "Zapisz wykres"
+        # the common "Zapisz wykres…" (the button and the toolbar diskette): by default the size
+        # from the panel (1:1) with the white margins cut, the plot drawn anew for the file
+        self.canvas.save_name = 'Wykres_MiniOrigin'
+        self.canvas.save_defaults = lambda: {'size_cm': (self.spn_width_cm.value(), self.spn_height_cm.value()),
+                                             'trim': True}
+        self.canvas.export_figure = self.figura_do_pliku
         self.ax = self.fig.add_subplot(111)
-        from gui.plotting_area import AnalysisPlotToolbar
+        from gui.plots.plotting_area import AnalysisPlotToolbar
         self.toolbar = AnalysisPlotToolbar(self.canvas, self)
 
         self.canvas_scroll = QScrollArea()
@@ -457,7 +464,7 @@ class MiniOriginDialog(QDialog):
         splitter.setStretchFactor(1, 1)
 
         # Common frame: the save buttons in one row at the bottom, the figure highlighted
-        from gui.analysis_frame import ButtonRow
+        from gui.analyses.analysis_frame import ButtonRow
         self.buttons = ButtonRow(self, primary=[btn_save_img], secondary=[btn_save_excel])
         main_layout.addLayout(self.buttons)
 
@@ -715,7 +722,7 @@ class MiniOriginDialog(QDialog):
         fig.patch.set_facecolor("white")
         ax = fig.add_subplot(111)
 
-        from gui.plot_style import apply_grid
+        from gui.plots.plot_style import apply_grid
         style = self.style_panel.style()
 
         mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
@@ -823,7 +830,7 @@ class MiniOriginDialog(QDialog):
         widoczne_serie = [s for s in self.serie if s.get("widoczna", True)]
         if not widoczne_serie:
             return
-        from gui.save_plot import ask_save_path
+        from gui.plots.save_plot import ask_save_path
         sciezka = ask_save_path(
             self, "Zapisz kolumny X i Y pod LabPlot / Excel",
             "Dane_Wykresu_XY_LabPlot.xlsx",
@@ -872,20 +879,13 @@ class MiniOriginDialog(QDialog):
             f"Zapisano kolumny X i Y (wraz z granicami obszaru błędu) pod LabPlot:\n{sciezka}"
         )
 
+    def figura_do_pliku(self, w_in, h_in):
+        """A new figure of w_in × h_in inches with the plot drawn anew, for the saved file (1:1)."""
+        fig_export = Figure(figsize=(w_in, h_in), dpi=300, facecolor="white")
+        self._rysuj_zawartosc_na_figurze(fig_export)
+        return fig_export
+
     def zapisz_obrazek(self):
-        from gui.save_plot import ask_save_path
-        sciezka = ask_save_path(
-            self, "Zapisz wykres w skali Worda (300 DPI)",
-            "Wykres_LSV_Word_300DPI.png",
-            "Obraz PNG 300 DPI (*.png);;Dokument PDF (*.pdf);;Grafika SVG (*.svg)"
-        )
-        if sciezka:
-            w_in = self.spn_width_cm.value() / 2.54
-            h_in = self.spn_height_cm.value() / 2.54
-            fig_export = Figure(figsize=(w_in, h_in), dpi=300, facecolor="white")
-            self._rysuj_zawartosc_na_figurze(fig_export)
-            fig_export.savefig(sciezka, dpi=300, bbox_inches="tight", facecolor="white")
-            QMessageBox.information(
-                self, "Zapisano wykres",
-                f"Zapisano wykres w skali 1:1 ({self.spn_width_cm.value()} cm x {self.spn_height_cm.value()} cm, 300 DPI):\n{sciezka}"
-            )
+        """The common "Zapisz wykres…" (the same as the toolbar diskette)."""
+        from gui.plots.save_plot import save_figure
+        return save_figure(self, self.canvas)

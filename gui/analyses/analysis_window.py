@@ -1,12 +1,12 @@
 """Window with the list of analyses (moved unchanged from core/managers/analysis_manager.py)."""
 import pandas as pd
-from PyQt5.QtWidgets import QWidget, QTreeView, QPushButton, QLabel, QVBoxLayout
+from PyQt5.QtWidgets import QWidget, QTreeView, QPushButton, QVBoxLayout
 from PyQt5.QtGui import QStandardItemModel, QStandardItem
-from PyQt5.QtCore import Qt, pyqtSignal, QObject
+from PyQt5.QtCore import Qt
 
 from core.experiments.analysis import BaseAnalysis
 from core.managers.analysis_manager import AnalysisManager, analysis_manager
-from gui.pandas_viewer import AnalysisViewer
+from gui.widgets.pandas_viewer import AnalysisViewer
 
 
 class AnalysisTreeModel(QStandardItemModel):
@@ -19,9 +19,13 @@ class AnalysisTreeModel(QStandardItemModel):
 
         # Registering the callback
         self.manager.register_on_added(self._handle_analysis_added)
+        self.manager.register_on_cleared(self._handle_cleared)
 
         for analysis in self.manager.get_all():
             self._add_analysis_to_tree(analysis)
+
+    def _handle_cleared(self):
+        self.removeRows(0, self.rowCount())
 
     def _handle_analysis_added(self, analysis:BaseAnalysis):
 
@@ -95,9 +99,7 @@ class AnalysisWindow(QWidget):
 
         match object:
 
-            case str():
-                print(object)
-            case int():
-                print(object)
+            case str() | int():
+                pass                    # a single value: nothing more to show
             case pd.DataFrame():
                 x = AnalysisViewer(object, parent_name = parent_name, df_name = object_name)

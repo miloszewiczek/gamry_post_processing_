@@ -59,14 +59,14 @@ Jeśli masz kilka wersji Pythona, wskaż właściwą, np. `py -3.13 -m venv .ven
 Eksport do Origin wymaga zainstalowanego programu Origin i pakietu `originpro`:
 
 ```bat
-.venv\Scripts\python -m pip install -r requirements_win.txt
+.venv\Scripts\python -m pip install -r requirements-win.txt
 ```
 
 Bez internetu można zainstalować go z folderu [paczki_offline_windows/](paczki_offline_windows/).
 Pakiety w tym folderze są przygotowane dla Pythona 3.13 na Windows (64-bit):
 
 ```bat
-.venv\Scripts\python -m pip install --no-index --find-links paczki_offline_windows -r requirements_win.txt
+.venv\Scripts\python -m pip install --no-index --find-links paczki_offline_windows -r requirements-win.txt
 ```
 
 Ten folder zawiera tylko pakiety potrzebne do Origin. Resztę i tak trzeba zainstalować z `requirements.txt`.
@@ -138,7 +138,7 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
    | Analiza Tafela | Alt+3 |
    | Chronopunkty | Alt+4 |
    | Średnia krzywa | menu lub prawy przycisk |
-   | Mini Origin | Alt+5 |
+   | Mini Origin | Alt+5, menu lub prawy przycisk |
    | DearEIS (analiza EIS) | Alt+6 |
 
    Wszystkie okna analiz mają ten sam układ:
@@ -157,11 +157,22 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
    | Analizy do Excela | *Eksport → Analizy do Excela (LabPlot)…* (Alt+7) |
    | HDF5 | *Eksport → Do HDF5…* |
    | Origin | *Eksport → Do Origin…* |
-   | Wykres z okna analizy | *Zapisz wykres…*: PNG z wybraną rozdzielczością, PDF albo SVG; rozmiar z ekranu albo w cm |
+   | Wykres (każde okno z wykresem) | dyskietka na pasku wykresu lub *Zapisz wykres…*: PNG, PDF, SVG, TIFF, EPS lub JPG; rozmiar z ekranu albo w cm; opcja „Przytnij białe marginesy” (w Mini Origin domyślnie włączona i rozmiar z panelu) |
    | Stan programu, do późniejszego wczytania | *Plik → Zapisz stan programu…* / *Otwórz zapisany stan…* |
 
-   W oknach analiz zapis zawsze pyta o miejsce i zaczyna w ostatnio używanym folderze. Program pyta też
-   przed nadpisaniem pliku.
+   Zapis zawsze pyta o miejsce i zaczyna w ostatnio używanym folderze. Program pyta też przed nadpisaniem
+   pliku. Wszystkie wykresy (główny, okna analiz, Mini Origin, OCP, wybór punktu EIS) zapisuje to samo okno
+   „Zapisz wykres”; po zapisie niebieski pasek na wykresie pokazuje, gdzie jest plik.
+6. **Kopie sesji i awaria:**
+   - program sam zapisuje stan (pomiary, parametry, zapisane analizy) w tle: po wczytaniu plików, po zmianie
+     parametrów, po każdej zapisanej analizie i co 5 minut; trzyma 5 ostatnich kopii (spakowanych);
+   - po awarii (zawieszenie, brak prądu, wymuszone zamknięcie) przy następnym starcie pyta
+     „Przywrócić poprzednią sesję?”; po „Nie teraz” kopia zostaje odłożona i nie zostanie skasowana;
+   - *Plik → Przywróć kopię automatyczną…* pokazuje listę kopii; *Plik → Automatyczne kopie sesji* je wyłącza;
+   - w kopii nie ma: niezakończonych kolejek Tafela i chronopunktów, wierszy CDL niezapisanych przyciskiem
+     „Zapisz analizę”, ustawień otwartego Mini Origin ani krzywych na wykresie głównym.
+
+   Kopie są w folderze danych programu (patrz [Twoje dane programu](#twoje-dane-programu-poza-repozytorium)).
 
 ### Ważne założenia obliczeń
 
@@ -187,7 +198,8 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
 ## Testy
 
 Testy sprawdzają obliczenia (m.in. Cdl, średnie krzywe, Tafel), poprawione wcześniej błędy, a także menu,
-układ okien, osie i jednostki na wykresach, okna analiz i zapis wykresów.
+układ okien, osie i jednostki na wykresach, okna analiz, zapis wykresów, kopie sesji (także prawdziwą awarię
+programu) i plik elektrod odniesienia.
 Okna otwierają się w tle, nic nie wyskakuje na ekranie. Trwa to kilka sekund.
 
 Jednorazowo zainstaluj pytest:
@@ -207,7 +219,7 @@ Uruchamianie w folderze projektu:
 .venv/bin/python -m pytest -rs                   # z listą pominiętych testów i powodem
 ```
 
-Prawidłowy wynik kończy się linią typu `174 passed`.
+Prawidłowy wynik kończy się linią typu `202 passed`.
 
 Testy korzystają z 37 plików pomiarowych w [input/](input/), które są w repozytorium. Pozostałe pliki
 w `input/` są tylko lokalne (pomija je `.gitignore`), więc nowe pomiary nie trafią przypadkiem do repozytorium.
@@ -226,27 +238,40 @@ core/                    obliczenia
                          symbole jednostek (unicode_mapping.py)
 gui/                     okna i widżety programu
   experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
-  parameters_dialog.py   okno Parametry pomiaru (powierzchnia, elektroda odniesienia, Ru)
-  analysis_window.py     lista analiz
-  double_layer.py        Cdl i ECSA
-  overpotentials.py      nadpotencjały
-  tafel.py               analiza Tafela
-  chronopoints.py        chronopunkty
-  mean_calculator.py     średnie krzywe
-  mini_origin.py         Mini Origin
-  analysis_frame.py      wspólny układ okien analiz (rozmiar, paski, przyciski)
-  plot_style.py          wspólne ustawienia „Czcionki i wygląd” i paleta kolorów
-  plot_units.py          podpisy osi i jednostki (A, mA, µA) na wykresach
-  save_plot.py           wspólne „Zapisz wykres…” i pamiętanie folderu zapisu
-  area_warning.py        ostrzeżenie o braku powierzchni elektrody
-  measurement_details.py karta „Szczegóły pomiaru”
-  deareis.py             uruchamianie DearEIS
-  origin_export.py       eksport do Origin
-  plotting_area.py, small_widgets.py, pandas_viewer.py, gui_functions.py, ...   wspólne elementy okien
-  configuration/         ustawienia domyślne i elektrody odniesienia
+  session_backup.py      automatyczne kopie sesji i przywracanie po awarii
+  analyses/              okna analiz:
+    double_layer.py      Cdl i ECSA
+    overpotentials.py    nadpotencjały
+    tafel.py             analiza Tafela
+    chronopoints.py      chronopunkty
+    mean_calculator.py   średnie krzywe
+    mini_origin.py       Mini Origin
+    analysis_frame.py    wspólny układ okien analiz (rozmiar, paski, przyciski)
+    analysis_window.py   lista analiz („Wyniki analiz”)
+  plots/                 wykresy:
+    plotting_area.py     wykres główny i wykresy okien analiz (CDL, Tafel, chronopunkty, OCP)
+    plot_style.py        wspólne ustawienia „Czcionki i wygląd” i paleta kolorów
+    plot_units.py        podpisy osi i jednostki (A, mA, µA) na wykresach
+    save_plot.py         wspólne „Zapisz wykres…” i pamiętanie folderu zapisu
+    painting.py          kolory krzywych i ikonki linii na liście
+  dialogs/               okna i panele o pomiarach:
+    parameters_dialog.py okno Parametry pomiaru (powierzchnia, elektroda odniesienia, Ru)
+    reference_manager.py menedżer elektrod odniesienia (kalibracje z pomiarów OCP)
+    gamry_sequence.py    sekwencje Gamry (.GSequence): wybór wartości ze zmiennych sekwencji
+    measurement_details.py  karta „Szczegóły pomiaru”
+    area_warning.py      ostrzeżenie o braku powierzchni elektrody
+  widgets/               wspólne elementy okien:
+    small_widgets.py     listy wyboru pomiarów, pola liczb, okno wyboru punktu (np. Ru z EIS)
+    pandas_viewer.py     tabele wyników i podgląd danych pomiaru
+    gui_functions.py     wczytywanie plików, otwieranie folderów i plików w systemie, skróty klawiszowe
+  integrations/          inne programy:
+    deareis.py           uruchamianie DearEIS
+    origin_export.py     eksport do Origin (tylko Windows)
+  configuration/         ustawienia domyślne i wzór pliku elektrod odniesienia
   resources/             ikony i plik zasobów Qt
 tests/                   testy (pytest)
 input/                   przykładowe pliki .DTA używane przez testy
+lokalne/                 Twoje pliki robocze (wyniki, stare pliki stanu); tylko na dysku, poza repozytorium
 requirements*.txt        listy pakietów
 todo.txt                 lista planowanych zmian
 ZMIANY.md                opis zmian, instrukcja analiz, co mogło zmienić wyniki
@@ -254,6 +279,20 @@ ZMIANY.md                opis zmian, instrukcja analiz, co mogło zmienić wynik
 
 Klasy pomiarów są w `core/experiments/`, a pliki stanu programu (*Plik → Zapisz stan programu…*, format pickle) zapisują ścieżki do tych klas.
 Dlatego przenoszenie tego folderu albo zmiana nazw klas w nim sprawi, że starych plików pickle nie da się wczytać.
+
+### Twoje dane programu (poza repozytorium)
+
+Program zapisuje je w folderze danych programu: na macOS
+`~/Library/Application Support/MyChemistryLab/ElectrodeAnalyzer/`, na Windows
+`%APPDATA%\MyChemistryLab\ElectrodeAnalyzer\`.
+
+- `elektrody_odniesienia.json`: elektrody odniesienia i ich kalibracje z menedżera elektrod. Przy pierwszym
+  uruchomieniu program kopiuje tu `gui/configuration/reference_potentials.json` z całą zawartością; ten plik
+  w repozytorium jest tylko wzorem i program go nie zmienia. Poprzednia wersja zostaje jako
+  `elektrody_odniesienia.json.bak` (program wczyta ją sam, jeśli główny plik będzie uszkodzony).
+- `sesje/`: automatyczne kopie sesji (*Plik → Przywróć kopię automatyczną…*).
+
+Testy zapisują te pliki tylko w folderze tymczasowym.
 
 Ikony: [Fugue Icons](https://p.yusukekamiyamane.com/) (Yusuke Kamiyamane), licencja CC BY 3.0, zobacz
 `gui/resources/Fugue_icons/fugue-icons-3.5.6/README.txt`.

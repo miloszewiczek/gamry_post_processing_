@@ -17,11 +17,6 @@
     - live processing - load and process the files automatically as they are produced during potentiostat operation (while loop?)
 
 GUI fixes (do together with the GUI work)
-- Reference electrode manager: the "+" button (add new electrode) has no icon.
-  gui/reference_manager.py:68 uses QIcon(icon_path + 'plus'); icon_path in
-  gui/configuration/config.py points to 'Fugue_icons/...' relative to the working
-  directory and without '.png', so the file is never found. Fix: add the plus icon to
-  resources.qrc (e.g. alias "plus.png"), rebuild qrc_resources.py and use QIcon(":plus.png").
 - Dialogs still inside core/ (core should have no windows): the analysis name prompt
   (QInputDialog in core/experiments/analysis.py, BaseAnalysis, and in
   core/managers/analysis_manager.py, ask_for_analysis_name) and the file dialog of
@@ -45,8 +40,26 @@ GUI stages put off (decided with the user on 2026-12-05; do them after the analy
   folder) and asks before overwriting; the formats of the exported files stay the same.
 - Also: the analysis list ("Wyniki analiz") and the result tables (AnalysisViewer) in
   Polish; the "Osie i krzywe" dialog of the plot toolbar comes from matplotlib (English).
-- Main window: the "Zapisz wykres" button of the plot toolbar still opens the matplotlib save
-  dialog. Connect it to the common gui/save_plot.py (format, size in cm, remembered folder,
-  overwrite question), as in the analysis windows (added 2026-12-05).
 - Main window: the "Marginesy wykresu" dialog of the analysis plot toolbar (matplotlib
   SubplotTool) is in English.
+
+Repository clean-up (stage "ulepszenia-2", decided with the user on 2026-12-06)
+- SequenceViewer (gui/dialogs/gamry_sequence.py, formerly gui/xml_reader.py): a window with
+  the tree of a Gamry sequence (.GSequence) that the program never opens. Kept unchanged;
+  decide later whether to connect it (e.g. "Pokaż sekwencję…" in the measurement menu).
+- Split gui/plots/plotting_area.py (about 1000 lines) into the main plot and the plots of the
+  analysis windows; left out of the gui/ subfolder step.
+- AreaDialogBox (gui/dialogs/parameters_dialog.py) prints the Qt warnings "QLayout::addChildLayout:
+  layout already has a parent" and "Attempting to add QLayout to AreaDialogBox, which already
+  has a layout" when it opens: a layout is set twice. Found on 2026-12-06, not changed yet.
+- Reference electrodes: an electrode added in the manager without any calibration is saved
+  as an empty entry and skipped when the file is read (ReferenceManager.construct_from_json),
+  so it is gone after a restart. It was so before the file moved out of the repository too
+  (checked on 2026-12-06). Keep such electrodes, or warn when one is saved without a calibration.
+- Reference electrode manager (gui/dialogs/reference_manager.py) is still in English
+  ("Electrode selection", "Add", "Load file", "OK"/"Cancel"…) and its layout is cramped: the
+  OCP plot and the plot of the offsets are narrow and cut. Translate it and give the plots
+  room, as in the analysis windows (noted on 2026-12-06).
+- Results summary in one table (put off by the user on 2026-12-05; remember it when designing
+  how analyses are saved): every analysis now has metadata (type, date, window settings,
+  source files: BaseAnalysis.metadata, describe_sources) to build it from, without recalculating.

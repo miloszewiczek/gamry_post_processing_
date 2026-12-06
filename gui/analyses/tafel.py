@@ -1,27 +1,14 @@
-import sys
 from pathlib import Path
-from PyQt5.QtWidgets import (QTreeWidget, QWidget, QLayout, QPushButton, QHBoxLayout, 
-                             QVBoxLayout, QTreeView, QFileDialog, QMessageBox, 
-                             QAbstractItemView, QDialog, QLabel, 
-                             QFormLayout, QDialogButtonBox, QTableView,
-                             QComboBox, QMenu, QTextBrowser, QShortcut, QInputDialog, QDoubleSpinBox, QLineEdit)
-from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence, QBrush
-from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelectionModel, QPersistentModelIndex, pyqtSignal, QModelIndex
+from PyQt5.QtWidgets import QWidget, QPushButton, QVBoxLayout, QMessageBox, QDialog
+from PyQt5.QtCore import Qt
 
-from core import ExperimentLoader, ExperimentManager, Experiment
-from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer
-from gui.gui_functions import load_data, load_files, load_folder
-from gui.parameters_dialog import AreaDialogBox, AreaDialog
-from gui.configuration.config import icon_path
+from core import ExperimentManager, Experiment
 from core.experiments.sample import Sample
-from gui.small_widgets import TreeFilterProxyModel, SelectorWithSample
+from gui.widgets.small_widgets import SelectorWithSample
 from core.experiments import LinearVoltammetry
-from gui.plotting_area import TafelCanvas
+from gui.plots.plotting_area import TafelCanvas
 from numpy import gradient
-from core.functions.functions import calc_closest_value
-from scipy.stats import linregress
 from core import ExperimentManager, analysis_manager
-from core.experiments.analysis import BaseAnalysis
 import pandas as pd
 
 
@@ -30,7 +17,7 @@ class TafelAnalysisWindow(QDialog):
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
         self.setWindowTitle("Analiza Tafela")
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 760)
         
         self.manager = manager
@@ -62,8 +49,8 @@ class TafelAnalysisWindow(QDialog):
                         LSV_experiment.process_data()
 
     def build_ui(self):
-        from gui.analysis_frame import analysis_layout, ButtonRow
-        from gui.area_warning import AreaWarning
+        from gui.analyses.analysis_frame import analysis_layout, ButtonRow
+        from gui.dialogs.area_warning import AreaWarning
         # Tafel slopes use j_GEO: warn when the area is not set (the calculation is unchanged)
         self.area_warning = AreaWarning(self.selected_indices)
         self.save_plot_btn = QPushButton('Zapisz wykres…')
@@ -74,7 +61,7 @@ class TafelAnalysisWindow(QDialog):
 
 
     def save_plot(self):
-        from gui.save_plot import save_figure
+        from gui.plots.save_plot import save_figure
         return save_figure(self, self.tafel_analyzer.canvas)
 
 
@@ -95,7 +82,7 @@ class TafelCoreWidget(QWidget):
 
         # Tworzymy widgety, które są specyficzne dla TEGO widżetu
         self.canvas = canvas_type()
-        from gui.save_plot import suggested_name
+        from gui.plots.save_plot import suggested_name
         self.canvas.save_name = lambda: suggested_name(self.default_analysis_prefix)
         # Wywołujemy metodę budującą interfejs (może być nadpisana w potomku)
         self.setup_ui()
@@ -106,7 +93,7 @@ class TafelCoreWidget(QWidget):
     def setup_ui(self):
         """Domyślny, pionowy układ dla TafelCoreWidget: pasek wykresu, pasek instrukcji, wykres.
         Przycisk startu (plot_btn) umieszcza okno w dolnym rzędzie przycisków."""
-        from gui.analysis_frame import InfoBar
+        from gui.analyses.analysis_frame import InfoBar
 
         self.plot_btn = QPushButton('Rozpocznij analizę')
         self.plot_btn.clicked.connect(self.start_analysis_queue)
@@ -126,7 +113,7 @@ class TafelCoreWidget(QWidget):
             self._base_title = window.windowTitle()
         window.setWindowTitle(f'{self._base_title} – pomiar {number} z {total}')
         # proposed file name of "Zapisz wykres…": the analysis, the sample and the file
-        from gui.save_plot import suggested_name
+        from gui.plots.save_plot import suggested_name
         from pathlib import Path
         self.canvas.save_name = suggested_name(self.default_analysis_prefix,
                                                Path(str(sample.sample_name)).name, Path(exp.file_name).stem)
@@ -138,8 +125,6 @@ class TafelCoreWidget(QWidget):
         self.experiments = experiments
         self.experiments_dict = self.manager.construct_tree_with_cycles(experiments)
 
-    def get_display_names(self):
-        return self.display_names_to_dataframe
 
     def start_analysis_queue(self):
         """Buduje płaską kolejkę eksperymentów do analizy krok po kroku."""
@@ -168,7 +153,7 @@ class TafelCoreWidget(QWidget):
             if hasattr(self, 'info_bar'):
                 self.info_bar.setText(f'Gotowe: przeanalizowano pomiary: {len(self.experiment_queue)}. '
                                       'Wynik jest na liście „Wyniki analiz” w głównym oknie.')
-            print(self.create_analysis())
+            self.create_analysis()
             QMessageBox.information(self, "Koniec", "Przeanalizowano wszystkie próbki z kolejki!")
             return
 
@@ -208,7 +193,13 @@ class TafelCoreWidget(QWidget):
 
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:
-            analysis = TafelAnalysis(name = name, experiments = self.experiments, data = data)
+            from core.experiments.analysis import describe_sources
+            # fitted range of each measurement (log10|j|), for a later summary of results
+            ranges = [(float(d['Selected xy'].iloc[:, 0].min()), float(d['Selected xy'].iloc[:, 0].max()))
+                      for d in self.data]
+            metadata = {'parameters': {'fit_ranges_log10_j': ranges},
+                        'sources': describe_sources([exp for _, _, exp in self.experiment_queue])}
+            analysis = TafelAnalysis(name = name, experiments = self.experiments, data = data, metadata = metadata)
             analysis_manager.add_analysis(analysis)
 
 

@@ -56,6 +56,13 @@ def separate_settings(tmp_path_factory):
     QSettings.setPath(QSettings.IniFormat, QSettings.UserScope, str(tmp_path_factory.mktemp('settings')))
     QCoreApplication.setOrganizationName('GamryProcesserTests')
     QCoreApplication.setApplicationName('Tests')
+    # standard folders (e.g. the folder of session copies) point to a test location, never the user's
+    from PyQt5.QtCore import QStandardPaths
+    QStandardPaths.setTestModeEnabled(True)
+    # the program's data (reference electrodes, session copies) go to a temporary folder too
+    from gui.configuration.config import USER_FOLDER_ENV, references
+    os.environ[USER_FOLDER_ENV] = str(tmp_path_factory.mktemp('dane_programu'))
+    references.reload()
     yield
 
 
@@ -92,6 +99,7 @@ def analyses(monkeypatch):
     from core import analysis_manager
     monkeypatch.setattr(analysis_manager, '_analyses', [])
     monkeypatch.setattr(analysis_manager, '_on_analysis_added_callbacks', [])
+    monkeypatch.setattr(analysis_manager, '_on_cleared_callbacks', [])
     monkeypatch.setattr(analysis_manager, 'ask_for_analysis_name', lambda *a, **k: 'test')
     return analysis_manager
 

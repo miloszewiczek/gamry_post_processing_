@@ -43,7 +43,7 @@ class MeanCalculator(QDialog):
         main_layout.addWidget(self.table)
 
         # Common frame: one row of buttons at the bottom, the calculation highlighted
-        from gui.analysis_frame import ButtonRow
+        from gui.analyses.analysis_frame import ButtonRow
         calculate_button = QPushButton('Oblicz średnią')
         calculate_button.clicked.connect(self.calculate_mean)
         self.buttons = ButtonRow(self, primary=[calculate_button])
@@ -51,7 +51,7 @@ class MeanCalculator(QDialog):
 
         self.table.setColumnWidth(0, 400)
         self.table.setColumnWidth(1, 40)
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 600, 450)
         self.table.horizontalHeader().setStretchLastSection(True)
 
@@ -126,7 +126,11 @@ class MeanCalculator(QDialog):
 
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:
+            from core.experiments.analysis import describe_sources
+            metadata = {'parameters': {'curve': 0, 'x': x_name, 'y': y_name},
+                        'sources': describe_sources(experiments)}
             analysis = MeanAnalysis(name = name,
                                     # short keys: they become Excel sheet names (max 31 characters)
-                                    data = {'Mean': summary, 'Interpolated': interpolated})
+                                    data = {'Mean': summary, 'Interpolated': interpolated},
+                                    metadata = metadata)
             analysis_manager.add_analysis(analysis)

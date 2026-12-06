@@ -34,18 +34,6 @@ class ColorManager():
         # Ten well-distinguishable colours (matplotlib "tab10"), readable on white
         self.colors = {'List 1': list(PALETTE)}
         
-    def get_next_color(self, list):
-        
-        #first instance or more plots than there are in the color list
-        if (self.last_used is None) or (self.last_used is self.colors[list][-1]):
-            color = self.colors[list][0]
-        else:
-            color_index = self.colors[list].index(self.last_used) + 1
-            color = self.colors[list][color_index]
-
-        self.last_used = color
-        
-        return color
 
     def get_free_color(self, used, list = 'List 1'):
         """First colour of the palette that no curve uses; when all are taken, start again."""

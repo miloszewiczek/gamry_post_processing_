@@ -1,11 +1,14 @@
-from PyQt5.QtWidgets import QDialog, QHBoxLayout, QPushButton, QComboBox, QVBoxLayout, QLabel, QInputDialog, QGridLayout, QFormLayout, QGroupBox, QTextEdit
+from PyQt5.QtWidgets import (
+    QHBoxLayout, QPushButton, QComboBox, QVBoxLayout, QLabel, QInputDialog, QFormLayout, QGroupBox,
+    QTextEdit
+)
 from PyQt5.QtGui import QIcon
 from core.managers.experiment_loader import ExperimentLoader
-from gui.configuration.config import references, icon_path
-from gui.plotting_area import OCPPlot, PlottingCanvas
-from gui.gui_functions import load_files, shorten_path
+from gui.configuration.config import references
+from gui.plots.plotting_area import OCPPlot, PlottingCanvas
+from gui.widgets.gui_functions import load_files, shorten_path
 from pandas import DataFrame
-from .small_widgets import BaseDataDialog
+from gui.widgets.small_widgets import BaseDataDialog
 
 
 class ReferenceManagerWindow(BaseDataDialog):
@@ -65,7 +68,7 @@ class ReferenceManagerWindow(BaseDataDialog):
         self.references_combobox.currentTextChanged.connect(self.update_reference_info)
 
         add_new_electrode_button = QPushButton('Add')
-        add_new_electrode_button.setIcon(QIcon(icon_path + 'plus'))
+        add_new_electrode_button.setIcon(QIcon(":plus-button.png"))
         add_new_electrode_button.clicked.connect(self.create_new_reference_electrode)
 
         row_layout = QHBoxLayout()
@@ -183,8 +186,6 @@ class ReferenceManagerWindow(BaseDataDialog):
 
     def update_combobox(self, event = None):
 
-        print(event == '<all>')
-        print(type(event))
         if event == '<all>':
             current_electrodes = references.get_electrode(all = True, group = False)
         else:

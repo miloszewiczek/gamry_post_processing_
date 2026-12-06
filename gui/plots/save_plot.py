@@ -1,17 +1,27 @@
 """
-Saving from the analysis windows: one "Zapisz wykres…" (PNG 300 DPI, PDF or SVG, the size on the
-screen or in cm) and one place that remembers the folder of the last save.
+One "Zapisz wykres…" for every plot of the program (the main plot, the analysis windows,
+Mini Origin, the OCP plot of the reference electrodes and the EIS point selection): the format,
+the size on the screen or in cm, the resolution and "Przytnij białe marginesy", then the file.
+After a save a light-blue bar on the plot says where the file is (no window to click away).
+One place also remembers the folder of the last save.
 
 Every save asks where to write; the dialog starts in the folder used last time and proposes a
 name with the sample. Writing over an existing file is always confirmed. The data exports keep
 their format: they only use ask_save_path for the folder and the overwrite question.
+
+A canvas can adjust the save:
+  save_name           proposed file name (a text or a function)
+  save_defaults()     {'size_cm': (w, h), 'trim': bool}: what the dialog starts with
+  export_figure(w, h) a new figure of w × h inches drawn for the file, instead of resizing
+                      the figure on the screen (Mini Origin draws its plot 1:1 this way)
+  layout_for_size(w, h) lay out the screen figure for the size of the file (CDL)
 """
 import os
 import re
 from pathlib import Path
 
-from PyQt5.QtCore import QSettings
-from PyQt5.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
+from PyQt5.QtCore import QSettings, QTimer
+from PyQt5.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
                              QFormLayout, QMessageBox, QSpinBox, QVBoxLayout, QLabel)
 
 FOLDER_KEY = 'save/last_folder'
@@ -21,8 +31,14 @@ FORMATS = {                     # extension: (name in the list, file filter)
     'png': ('PNG – obraz, do Worda i prezentacji', 'Obraz PNG (*.png)'),
     'pdf': ('PDF – wektorowy, do publikacji', 'Dokument PDF (*.pdf)'),
     'svg': ('SVG – wektorowy, do edycji (Inkscape, LabPlot)', 'Grafika SVG (*.svg)'),
+    'tif': ('TIFF – obraz, dla niektórych czasopism', 'Obraz TIFF (*.tif *.tiff)'),
+    'eps': ('EPS – wektorowy, dla starszych programów', 'Grafika EPS (*.eps)'),
+    'jpg': ('JPG – obraz skompresowany', 'Obraz JPG (*.jpg *.jpeg)'),
 }
+RASTER = {'png', 'tif', 'jpg'}              # the formats with a resolution (DPI)
+TYPED_EXTENSIONS = {'tiff': 'tif', 'jpeg': 'jpg'}
 SIZE_SCREEN, SIZE_CM = 'Jak na ekranie', 'Własny (cm)'
+NOTICE_MS = 8000                            # how long the "Zapisano wykres" bar stays
 
 
 # ---- folder and file name ----------------------------------------------------------------------
@@ -80,11 +96,16 @@ def ask_save_path(parent, title: str, name: str, filters: str) -> str | None:
 
 # ---- the plot ----------------------------------------------------------------------------------
 class SavePlotDialog(QDialog):
-    """Format and size of the saved plot; the choice is remembered for the next time."""
+    """
+    Format and size of the saved plot; the format, the resolution and the size are remembered
+    for the next time. A window can start the dialog with its own size and "Przytnij białe
+    marginesy" (defaults); that size is then not remembered for the other windows.
+    """
 
-    def __init__(self, parent=None, figure=None):
+    def __init__(self, parent=None, figure=None, defaults: dict | None = None):
         super().__init__(parent)
         self.setWindowTitle('Zapisz wykres')
+        self.defaults = dict(defaults or {})
         settings = QSettings()
         settings.beginGroup(OPTIONS_GROUP)
 
@@ -98,7 +119,7 @@ class SavePlotDialog(QDialog):
         self.size.addItems([SIZE_SCREEN, SIZE_CM])
         self.size.setCurrentText(settings.value('size', SIZE_SCREEN, type=str))
 
-        from gui.plot_style import PlotStyle
+        from gui.plots.plot_style import PlotStyle
         style = PlotStyle.load()
         self.width_cm = self._cm_box(settings.value('width_cm', getattr(style, 'width_cm', 15.0), type=float))
         self.height_cm = self._cm_box(settings.value('height_cm', getattr(style, 'height_cm', 10.0), type=float))
@@ -108,6 +129,16 @@ class SavePlotDialog(QDialog):
         self.dpi.setSuffix(' DPI')
         self.dpi.setValue(settings.value('dpi', 300, type=int))
         settings.endGroup()
+
+        if self.defaults.get('size_cm'):
+            width, height = self.defaults['size_cm']
+            self.size.setCurrentText(SIZE_CM)
+            self.width_cm.setValue(width)
+            self.height_cm.setValue(height)
+        self.trim = QCheckBox('Przytnij białe marginesy')
+        self.trim.setToolTip('Plik obejmuje tylko wykres z opisami, bez pustego brzegu wokół\n'
+                             '(wymiary pliku mogą być wtedy trochę mniejsze niż podane)')
+        self.trim.setChecked(bool(self.defaults.get('trim', False)))
 
         screen = ''
         if figure is not None:
@@ -122,6 +153,7 @@ class SavePlotDialog(QDialog):
         form.addRow('Szerokość:', self.width_cm)
         form.addRow('Wysokość:', self.height_cm)
         form.addRow('Rozdzielczość:', self.dpi)
+        form.addRow('', self.trim)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText('Wybierz plik…')
         buttons.button(QDialogButtonBox.Cancel).setText('Anuluj')
@@ -150,33 +182,45 @@ class SavePlotDialog(QDialog):
         custom = self.size.currentText() == SIZE_CM
         self.width_cm.setEnabled(custom)
         self.height_cm.setEnabled(custom)
-        self.dpi.setEnabled(self.format.currentData() == 'png')      # vector formats have no DPI
+        self.dpi.setEnabled(self.format.currentData() in RASTER)    # vector formats have no DPI
 
     def options(self) -> dict:
         custom = self.size.currentText() == SIZE_CM
         return {'format': self.format.currentData(),
                 'size_cm': (self.width_cm.value(), self.height_cm.value()) if custom else None,
-                'dpi': self.dpi.value()}
+                'dpi': self.dpi.value(),
+                'trim': self.trim.isChecked()}
 
     def accept(self):
         settings = QSettings()
         settings.beginGroup(OPTIONS_GROUP)
         settings.setValue('format', self.format.currentData())
-        settings.setValue('size', self.size.currentText())
-        settings.setValue('width_cm', self.width_cm.value())
-        settings.setValue('height_cm', self.height_cm.value())
         settings.setValue('dpi', self.dpi.value())
+        if not self.defaults.get('size_cm'):        # a window's own size stays with that window
+            settings.setValue('size', self.size.currentText())
+            settings.setValue('width_cm', self.width_cm.value())
+            settings.setValue('height_cm', self.height_cm.value())
         settings.endGroup()
         super().accept()
 
 
-def write_figure(canvas, path: str, size_cm=None, dpi: int = 300, file_format: str | None = None):
+def write_figure(canvas, path: str, size_cm=None, dpi: int = 300, file_format: str | None = None,
+                 trim: bool = False):
     """
     Save the figure of a canvas. With size_cm the file has exactly this size (the margins are
     computed for it); the plot on the screen is put back afterwards. A canvas can lay itself
-    out for the new size with layout_for_size(width_px, height_px) (the CDL plots do).
+    out for the new size with layout_for_size(width_px, height_px) (the CDL plots do), or draw
+    a new figure for the file with export_figure(width_in, height_in) (Mini Origin does).
+    trim: cut the white margins (bbox_inches='tight'); the file is then a bit smaller.
     """
     figure = canvas.figure
+    bbox = 'tight' if trim else None
+    export = getattr(canvas, 'export_figure', None)
+    if export is not None:
+        width, height = ((size_cm[0] / 2.54, size_cm[1] / 2.54) if size_cm is not None
+                         else tuple(figure.get_size_inches()))
+        export(width, height).savefig(path, dpi=dpi, format=file_format, bbox_inches=bbox, facecolor='white')
+        return
     screen_size = figure.get_size_inches().copy()
     relayout = getattr(canvas, 'layout_for_size', None)
     try:
@@ -185,7 +229,7 @@ def write_figure(canvas, path: str, size_cm=None, dpi: int = 300, file_format: s
         if relayout is not None:
             width, height = figure.get_size_inches()
             relayout(width, height)
-        figure.savefig(path, dpi=dpi, format=file_format, facecolor='white')
+        figure.savefig(path, dpi=dpi, format=file_format, bbox_inches=bbox, facecolor='white')
     finally:
         figure.set_size_inches(*screen_size, forward=False)
         if relayout is not None:
@@ -205,9 +249,45 @@ def canvas_file_name(canvas) -> str:
     return safe_file_name(name or 'wykres')
 
 
+def canvas_defaults(canvas) -> dict:
+    """What the save dialog starts with for this canvas (canvas.save_defaults, if it has one)."""
+    defaults = getattr(canvas, 'save_defaults', None)
+    if callable(defaults):
+        try:
+            defaults = defaults()
+        except Exception:
+            defaults = None
+    return dict(defaults or {})
+
+
+def show_saved_notice(canvas, path: str):
+    """A light-blue bar on top of the plot: "Zapisano wykres: …". It goes away by itself."""
+    from gui.analyses.analysis_frame import InfoBar
+    notice = getattr(canvas, '_saved_notice', None)
+    if notice is None:
+        notice = InfoBar('', canvas)
+        notice.setObjectName('saved_notice')
+        canvas._saved_notice = notice
+        notice._timer = QTimer(notice)
+        notice._timer.setSingleShot(True)
+        notice._timer.timeout.connect(notice.hide)
+        notice.mousePressEvent = lambda event: notice.hide()       # a click hides it at once
+    notice.setText(f'Zapisano wykres: <b>{os.path.basename(path)}</b><br>w folderze {os.path.dirname(path)}')
+    notice.setToolTip(path)
+    notice.setFixedWidth(max(120, min(canvas.width() - 16, 560)))
+    notice.adjustSize()
+    notice.move(8, 8)
+    notice.raise_()
+    notice.show()
+    notice._timer.start(NOTICE_MS)
+
+
 def save_figure(parent, canvas, name: str | None = None) -> str | None:
-    """The common "Zapisz wykres…": format and size, then the file. The path, or None."""
-    dialog = SavePlotDialog(parent, canvas.figure)
+    """
+    The common "Zapisz wykres…": format and size, then the file; afterwards the light-blue bar
+    on the plot says where it is. The path, or None.
+    """
+    dialog = SavePlotDialog(parent, canvas.figure, canvas_defaults(canvas))
     if dialog.exec() != QDialog.Accepted:
         return None
     options = dialog.options()
@@ -218,10 +298,12 @@ def save_figure(parent, canvas, name: str | None = None) -> str | None:
         return None
     # the type follows the extension that was typed (e.g. .pdf in the PNG list)
     typed = Path(path).suffix.lower().lstrip('.')
+    typed = TYPED_EXTENSIONS.get(typed, typed)
     file_format = typed if typed in FORMATS else extension
     try:
-        write_figure(canvas, path, options['size_cm'], options['dpi'], file_format)
+        write_figure(canvas, path, options['size_cm'], options['dpi'], file_format, options['trim'])
     except Exception as error:
         QMessageBox.critical(parent, 'Nie zapisano wykresu', f'Nie udało się zapisać pliku:\n{path}\n\n{error}')
         return None
+    show_saved_notice(canvas, path)
     return path

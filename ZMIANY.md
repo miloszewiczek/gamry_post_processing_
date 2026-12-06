@@ -1,6 +1,6 @@
 # Zmiany w programie Gamry Processer
 
-Ten plik opisuje prace na gałęziach `restructure` i `nowe-gui`, połączone potem z `main`.
+Ten plik opisuje prace na gałęziach `restructure`, `nowe-gui` i `ulepszenia-2`, połączone potem z `main`.
 
 Punktem odniesienia jest **pierwotna wersja** programu, czyli `origin/main`, commit `a4f6fd8`.
 Na końcu jest lista zmian, które **mogły zmienić wyniki** względem tej wersji.
@@ -29,7 +29,7 @@ Krótko:
 - Usunięte nieużywane skrypty i resztki odtwarzacza muzyki. Można je odzyskać z historii gita.
 - Usunięty kod, którego nie dało się uruchomić.
 - Lista pakietów w `requirements.txt`, README po polsku.
-- Testy (pytest), uruchamiane jednym poleceniem; teraz 174 testy.
+- Testy (pytest), uruchamiane jednym poleceniem; teraz 202 testy.
 - Pliki wyników i pliki doktoratu zostają na dysku, ale nie trafiają do repozytorium.
 
 ### Okno główne
@@ -88,12 +88,54 @@ Dotyczy okien: CDL i ECSA, Nadpotencjały, Tafel, Chronopunkty, Średnia krzywa 
 - **Wszystkie teksty po polsku.** Skróty i nazwy naukowe zostały: CDL, ECSA, GEO, RHE, OER, C_dl, r².
 - **„Zapisz wykres…”:**
   - jest w każdym oknie z wykresem (przycisk i dyskietka na pasku);
-  - formaty: PNG z wybraną rozdzielczością (domyślnie 300 DPI), PDF albo SVG;
+  - formaty: PNG z wybraną rozdzielczością (domyślnie 300 DPI), PDF albo SVG (od etapu „ulepszenia-2” także TIFF, EPS i JPG);
   - rozmiar „jak na ekranie” albo w cm.
 - **Pamiętanie folderu:** każdy zapis pyta o miejsce i zaczyna w ostatnio używanym folderze.
   - Nazwa pliku zawiera próbkę.
   - Program zawsze pyta przed nadpisaniem pliku.
   - Eksporty danych do Excela korzystają z tego samego folderu, a ich format się nie zmienił.
+
+### Etap „ulepszenia-2”
+
+- **Kopie sesji i przywracanie po awarii:**
+  - program sam zapisuje stan w tle: po wczytaniu plików, po zmianie parametrów, po każdej zapisanej analizie
+    i co 5 minut (tylko gdy coś się zmieniło); trzyma 5 ostatnich kopii, spakowanych;
+  - zapis jest bezpieczny: najpierw do pliku tymczasowego, potem podmiana; awaria w trakcie zapisu nie psuje
+    poprzedniej kopii;
+  - po awarii przy starcie pytanie „Przywrócić poprzednią sesję?”; po „Nie teraz” kopia zostaje odłożona
+    (dopisek „_po_awarii”) i nowe kopie jej nie skasują;
+  - *Plik → Przywróć kopię automatyczną…* (lista kopii) i *Plik → Automatyczne kopie sesji* (wyłączenie);
+  - *Otwórz zapisany stan…* otwiera też kopie automatyczne; przywrócenie stanu nie podwaja już analiz;
+  - ręczny *Zapisz stan programu…* też zapisuje przez plik tymczasowy, w tym samym formacie co dotąd.
+- **Jedna metoda zapisu wykresów** we wszystkich oknach: wykres główny, okna analiz, Mini Origin, wykres OCP
+  w menedżerze elektrod i okno wyboru punktu EIS.
+  - Dyskietka na pasku i przyciski „Zapisz wykres…” otwierają to samo okno.
+  - Nowa opcja „Przytnij białe marginesy”. W Mini Origin jest domyślnie włączona, a okno zaczyna z rozmiarem
+    z panelu, więc pliki są takie same jak z dawnego przycisku „Zapisz wykres w skali 1:1 dla Worda (300 DPI)”.
+  - Zamiast okienka „Zapisano wykres” niebieski pasek na wykresie pokazuje, gdzie jest plik.
+- **Mini Origin:** bez osobnego przycisku na pasku. Otwiera się z menu Analizy (Alt+5) i spod prawego przycisku.
+- **Elektrody odniesienia poza repozytorium:** w pliku `elektrody_odniesienia.json` w folderze danych programu
+  (obok kopii sesji). Przy pierwszym uruchomieniu program kopiuje tam plik z repozytorium. Zapis przez plik
+  tymczasowy, poprzednia wersja zostaje jako `.bak`. Przycisk „+” w menedżerze elektrod ma ikonę.
+- **Analizy zapamiętują, jak powstały** (typ, data, ustawienia okna, pliki źródłowe). Tabele wyników i eksporty
+  się nie zmieniły; to przygotowanie pod przyszłe zestawienie wyników w jednej tabeli.
+- **Nowa struktura `gui/`:**
+
+  | Folder | Co zawiera |
+  |---|---|
+  | `gui/analyses/` | okna analiz, ich wspólny układ i lista analiz |
+  | `gui/plots/` | wykresy, styl, jednostki, zapis wykresu, kolory |
+  | `gui/dialogs/` | Parametry pomiaru, menedżer elektrod, sekwencje Gamry, Szczegóły pomiaru, ostrzeżenie o powierzchni |
+  | `gui/widgets/` | wspólne elementy okien (listy wyboru, tabele, funkcje pomocnicze) |
+  | `gui/integrations/` | DearEIS i Origin |
+
+  W `gui/` zostały `experiment_panel.py` i `session_backup.py`. `core/` się nie zmienił, więc stare pliki stanu
+  (pickle) nadal się wczytują.
+- **Porządki:**
+  - usunięty nieużywany kod (m.in. `base_analysis_window.py`), wydruki diagnostyczne i nieużywane importy;
+  - nowe nazwy: `requirements-win.txt`, `gui/dialogs/gamry_sequence.py`; `toolbar.py` w `main_app.py`;
+  - pliki robocze w ignorowanym folderze `lokalne/`; stare środowisko `venv/` przeniesione poza projekt;
+  - VS Code nie pokazuje w drzewie plików `__pycache__`, `.pytest_cache` i `.DS_Store`.
 
 ---
 
@@ -182,7 +224,8 @@ Służy do przygotowania wykresu do pracy lub publikacji.
   - zakresy osi i podpisy osi;
   - mnożnik 1× / 1000×;
   - czcionki i rozmiar w cm.
-- **„Zapisz wykres w skali 1:1 dla Worda (300 DPI)”** zapisuje PNG, PDF lub SVG w podanym rozmiarze.
+- **„Zapisz wykres…”** (i dyskietka na pasku) zapisuje wykres w skali 1:1: domyślnie w rozmiarze z panelu, 300 DPI,
+  z przyciętymi białymi marginesami (dawniej przycisk „Zapisz wykres w skali 1:1 dla Worda (300 DPI)”).
 - **„Zapisz kolumny X i Y do Excela / CSV”** zapisuje dane do LabPlot.
 
 ### DearEIS (Alt+6)
@@ -195,7 +238,7 @@ Otwiera zaznaczone pomiary EIS w zewnętrznym programie DearEIS. Instalacja jest
 
 Po pobraniu tej wersji:
 
-1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `174 passed`.
+1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `202 passed`.
 2. **Własne dane:** wczytaj jeden folder i ustaw powierzchnię, elektrodę odniesienia i Ru.
    - Na wykresie powinno być „E vs RHE” i prąd w mA/cm².
    - Bez ustawionych parametrów powinno być „E vs odn.” i „I”.
@@ -206,6 +249,10 @@ Po pobraniu tej wersji:
    - zapisz drugi raz: okno zapisu powinno zacząć w tym samym folderze;
    - zapisz pod istniejącą nazwą: program powinien zapytać przed nadpisaniem.
 5. **Eksporty:** otwórz eksport do Excela (analizy, CDL i Mini Origin). Arkusze i kolumny powinny wyglądać tak jak dotąd.
+6. **Kopie sesji:** wczytaj pliki, zapisz analizę i zamknij program siłą; przy następnym starcie program powinien
+   zapytać o przywrócenie sesji.
+7. **Elektrody odniesienia:** po pierwszym uruchomieniu w folderze danych programu powinien być plik
+   `elektrody_odniesienia.json`; elektrodę dodawaj od razu z kalibracją (rozdział 5).
 
 ---
 
@@ -214,6 +261,10 @@ Po pobraniu tej wersji:
 Te zmiany wprowadzono w pierwszych commitach z poprawkami: `f6e5815`, `60ccd93`, `7e06c23`, `d5776b4` i `3be6e7c`. Każda była sprawdzana na plikach z `input/`.
 
 Wszystkie późniejsze zmiany okien (menu, osie, okna analiz, tłumaczenie, zapis) **nie zmieniły wyników**. Przed tymi zmianami i po nich porównano wyniki CDL, nadpotencjałów, Tafela, chronopunktów, średniej i eksportów Mini Origin dla plików z `input/`: są identyczne.
+
+Etap „ulepszenia-2” też **nie zmienił wyników**. Po każdym kroku porównano wyniki wszystkich analiz dla plików
+z `input/` z wynikami sprzed etapu: są identyczne. Pliki z Mini Origin (PNG, PDF, SVG) zapisane nową metodą są
+takie same jak dawniej: ten sam rozmiar w pikselach, PNG identyczny co do piksela, PDF i SVG z tą samą treścią.
 
 | Co | Dawniej | Teraz | Kiedy wynik jest inny |
 |---|---|---|---|
@@ -229,7 +280,11 @@ Bez wpływu na liczby:
 - ostrzeżenie o potencjałach względem Eoc (flaga T) tylko informuje;
 - podpisy osi w µA czy mA zmieniają tylko rysunek;
 - podpowiedź w mA/cm² w oknie nadpotencjałów;
-- nazwy kolumn i arkuszy w eksportach (nie zostały zmienione).
+- nazwy kolumn i arkuszy w eksportach (nie zostały zmienione);
+- metadane analiz (typ, data, ustawienia, pliki źródłowe) są zapisane obok tabel i ich nie zmieniają;
+- obrazy z dyskietki w oknie głównym: dawniej okno zapisu z matplotlib (PNG w rozdzielczości ekranu), teraz wspólne
+  okno zapisu (domyślnie PNG 300 DPI, białe tło), więc pliki obrazów mogą wyglądać nieco inaczej; dane na wykresie
+  są te same.
 
 ---
 
@@ -243,12 +298,15 @@ Najważniejsze otwarte sprawy:
   - podgląd pomiaru po jednym kliknięciu na liście.
 - **Okno „Parametry pomiaru”:** jest częściowo po angielsku; potrzebne są jasne podpisy, jednostki i informacja, do których pomiarów trafiają wartości.
 - **Jedno menu Eksport,** w którym każdy eksport pyta o miejsce, pamięta folder i pyta przed nadpisaniem.
-- **Okno główne:** „Zapisz wykres” na pasku wykresu otwiera jeszcze okno zapisu z matplotlib. Trzeba go podłączyć do wspólnego zapisu z okien analiz.
 - **Lista analiz („Wyniki analiz”) i tabele wyników** są jeszcze po angielsku. Okienka „Osie i krzywe” i „Marginesy wykresu” pochodzą z matplotlib i są po angielsku.
 - **Nazwy kolumn w eksportach:** kolumna „E vs RHE [V]” jest używana także bez potencjału odniesienia, choć wtedy zawiera potencjał względem elektrody odniesienia. Zmiana nazw zmieni eksportowane pliki i stare pliki pickle, więc wymaga decyzji.
 - **Okienka w `core/`:** pytanie o nazwę analizy i wybór pliku przy zapisie analiz powinny trafić do `gui/`.
+- **Zestawienie wyników w jednej tabeli** (odłożone): analizy mają już metadane, z których da się je zbudować.
+- **Menedżer elektrod odniesienia:** jest po angielsku i ma ciasny układ. Elektroda zapisana bez żadnej kalibracji
+  znika po ponownym uruchomieniu (tak było i wcześniej), więc dodawaj elektrodę od razu z kalibracją.
+- **Drobne:** ostrzeżenie Qt o układzie przy otwieraniu okienka powierzchni (`AreaDialogBox`); nieużywane okno
+  podglądu sekwencji Gamry (`SequenceViewer`); podział `gui/plots/plotting_area.py` na mniejsze pliki.
 - **Inne:**
-  - brakująca ikona „+” w menedżerze elektrod odniesienia;
   - pH ustawiane globalnie;
   - podgląd danych na żywo;
   - automatyczna obróbka całych folderów;

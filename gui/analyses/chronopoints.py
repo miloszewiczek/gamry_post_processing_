@@ -9,14 +9,13 @@ from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySe
 from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelectionModel, QPersistentModelIndex, pyqtSignal, QModelIndex
 
 from core import ExperimentLoader, ExperimentManager, Experiment
-from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer
-from gui.gui_functions import load_data, load_files, load_folder
-from gui.parameters_dialog import AreaDialogBox, AreaDialog
-from gui.configuration.config import icon_path
+from gui.widgets.gui_functions import open_file_in_system_editor, open_folder_in_explorer
+from gui.widgets.gui_functions import load_data, load_files, load_folder
+from gui.dialogs.parameters_dialog import AreaDialogBox, AreaDialog
 from core.experiments.sample import Sample
-from gui.small_widgets import TreeFilterProxyModel, SelectorWithSample
+from gui.widgets.small_widgets import TreeFilterProxyModel, SelectorWithSample
 from core.experiments import LinearVoltammetry
-from gui.plotting_area import ChronopointCanvas
+from gui.plots.plotting_area import ChronopointCanvas
 from numpy import gradient
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from scipy.stats import linregress
@@ -61,7 +60,11 @@ class ChronopointsCoreWidget(TafelCoreWidget):
         data = {'Chronopoints': data_to_add}
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:
-            analysis = ChronopointAnalysis(name = name, experiments = self.experiments, data = data)
+            from core.experiments.analysis import describe_sources
+            metadata = {'parameters': {'picked_times_s': [row[0] for row in self.data]},
+                        'sources': describe_sources([exp for _, _, exp in self.experiment_queue])}
+            analysis = ChronopointAnalysis(name = name, experiments = self.experiments, data = data,
+                                           metadata = metadata)
             analysis_manager.add_analysis(analysis)
 
 
@@ -71,7 +74,7 @@ class ChronopointsAnalysisWindow(QDialog):
     def __init__(self, selected_indices, parent=None, manager=None):
         super().__init__(parent)
         self.setWindowTitle("Analiza chronopunktów")
-        from gui.analysis_frame import fit_to_screen
+        from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 760)
         
         self.manager = manager
@@ -89,7 +92,7 @@ class ChronopointsAnalysisWindow(QDialog):
 
 
         self._bootstrap_data(selected_indices)
-        from gui.area_warning import AreaWarning
+        from gui.dialogs.area_warning import AreaWarning
         self.area_warning = AreaWarning(selected_indices)   # only a message, the calculation is unchanged
         self.build_ui()
 
@@ -106,12 +109,12 @@ class ChronopointsAnalysisWindow(QDialog):
                         experiment.process_data()
 
     def save_plot(self):
-        from gui.save_plot import save_figure
+        from gui.plots.save_plot import save_figure
         return save_figure(self, self.chronop_analyzer.canvas)
 
     def build_ui(self):
 
-        from gui.analysis_frame import analysis_layout, ButtonRow
+        from gui.analyses.analysis_frame import analysis_layout, ButtonRow
         self.save_plot_btn = QPushButton('Zapisz wykres…')
         self.save_plot_btn.setToolTip('PNG 300 DPI, PDF lub SVG, w rozmiarze z ekranu albo w cm')
         self.save_plot_btn.clicked.connect(self.save_plot)
