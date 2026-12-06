@@ -160,8 +160,19 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
    | Wykres (każde okno z wykresem) | dyskietka na pasku wykresu lub *Zapisz wykres…*: PNG, PDF, SVG, TIFF, EPS lub JPG; rozmiar z ekranu albo w cm; opcja „Przytnij białe marginesy” (w Mini Origin domyślnie włączona i rozmiar z panelu) |
    | Stan programu, do późniejszego wczytania | *Plik → Zapisz stan programu…* / *Otwórz zapisany stan…* |
 
-   W oknach analiz zapis zawsze pyta o miejsce i zaczyna w ostatnio używanym folderze. Program pyta też
-   przed nadpisaniem pliku.
+   Zapis zawsze pyta o miejsce i zaczyna w ostatnio używanym folderze. Program pyta też przed nadpisaniem
+   pliku. Wszystkie wykresy (główny, okna analiz, Mini Origin, OCP, wybór punktu EIS) zapisuje to samo okno
+   „Zapisz wykres”; po zapisie niebieski pasek na wykresie pokazuje, gdzie jest plik.
+6. **Kopie sesji i awaria:**
+   - program sam zapisuje stan (pomiary, parametry, zapisane analizy) w tle: po wczytaniu plików, po zmianie
+     parametrów, po każdej zapisanej analizie i co 5 minut; trzyma 5 ostatnich kopii (spakowanych);
+   - po awarii (zawieszenie, brak prądu, wymuszone zamknięcie) przy następnym starcie pyta
+     „Przywrócić poprzednią sesję?”; po „Nie teraz” kopia zostaje odłożona i nie zostanie skasowana;
+   - *Plik → Przywróć kopię automatyczną…* pokazuje listę kopii; *Plik → Automatyczne kopie sesji* je wyłącza;
+   - w kopii nie ma: niezakończonych kolejek Tafela i chronopunktów, wierszy CDL niezapisanych przyciskiem
+     „Zapisz analizę”, ustawień otwartego Mini Origin ani krzywych na wykresie głównym.
+
+   Kopie są w folderze danych programu (patrz [Twoje dane programu](#twoje-dane-programu-poza-repozytorium)).
 
 ### Ważne założenia obliczeń
 
@@ -187,7 +198,8 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
 ## Testy
 
 Testy sprawdzają obliczenia (m.in. Cdl, średnie krzywe, Tafel), poprawione wcześniej błędy, a także menu,
-układ okien, osie i jednostki na wykresach, okna analiz i zapis wykresów.
+układ okien, osie i jednostki na wykresach, okna analiz, zapis wykresów, kopie sesji (także prawdziwą awarię
+programu) i plik elektrod odniesienia.
 Okna otwierają się w tle, nic nie wyskakuje na ekranie. Trwa to kilka sekund.
 
 Jednorazowo zainstaluj pytest:
@@ -207,7 +219,7 @@ Uruchamianie w folderze projektu:
 .venv/bin/python -m pytest -rs                   # z listą pominiętych testów i powodem
 ```
 
-Prawidłowy wynik kończy się linią typu `174 passed`.
+Prawidłowy wynik kończy się linią typu `202 passed`.
 
 Testy korzystają z 37 plików pomiarowych w [input/](input/), które są w repozytorium. Pozostałe pliki
 w `input/` są tylko lokalne (pomija je `.gitignore`), więc nowe pomiary nie trafią przypadkiem do repozytorium.

@@ -60,3 +60,6 @@ Repository clean-up (stage "ulepszenia-2", decided with the user on 2026-12-06)
   ("Electrode selection", "Add", "Load file", "OK"/"Cancel"…) and its layout is cramped: the
   OCP plot and the plot of the offsets are narrow and cut. Translate it and give the plots
   room, as in the analysis windows (noted on 2026-12-06).
+- Results summary in one table (put off by the user on 2026-12-05; remember it when designing
+  how analyses are saved): every analysis now has metadata (type, date, window settings,
+  source files: BaseAnalysis.metadata, describe_sources) to build it from, without recalculating.
