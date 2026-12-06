@@ -113,6 +113,11 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
 „Krzywe na wykresie”, „Wyniki analiz” i „Szczegóły pomiaru”. Panel chowa i pokazuje skrót Ctrl+J
 (*Widok → Dolny panel*).
 
+Wygląd zmienia *Widok → Motyw*: **Jasny**, **Ciemny** albo **Zgodny z systemem** (domyślnie; program zmienia
+się razem z ustawieniem macOS). Zmiana działa od razu, bez ponownego uruchomienia, i zostaje zapamiętana.
+W ciemnym motywie wykresy na ekranie też są ciemne, ale zapisane obrazy (*Zapisz wykres…*) są zawsze jasne, takie
+same jak w jasnym motywie. Mini Origin zostaje jasny, bo pokazuje wykres tak, jak trafi do Worda.
+
 1. **Wczytanie plików:**
    - pliki: *Plik → Wczytaj pliki…* (Ctrl+O);
    - cały folder: *Plik → Wczytaj folder…* (Ctrl+Shift+O).
@@ -199,7 +204,7 @@ Okno główne: po lewej drzewo pomiarów (według próbek), po prawej wykres. Po
 
 Testy sprawdzają obliczenia (m.in. Cdl, średnie krzywe, Tafel), poprawione wcześniej błędy, a także menu,
 układ okien, osie i jednostki na wykresach, okna analiz, zapis wykresów, kopie sesji (także prawdziwą awarię
-programu) i plik elektrod odniesienia.
+programu), plik elektrod odniesienia i motyw (zapisane wykresy są takie same w obu motywach).
 Okna otwierają się w tle, nic nie wyskakuje na ekranie. Trwa to kilka sekund.
 
 Jednorazowo zainstaluj pytest:
@@ -219,7 +224,7 @@ Uruchamianie w folderze projektu:
 .venv/bin/python -m pytest -rs                   # z listą pominiętych testów i powodem
 ```
 
-Prawidłowy wynik kończy się linią typu `202 passed`.
+Prawidłowy wynik kończy się linią typu `217 passed`.
 
 Testy korzystają z 37 plików pomiarowych w [input/](input/), które są w repozytorium. Pozostałe pliki
 w `input/` są tylko lokalne (pomija je `.gitignore`), więc nowe pomiary nie trafią przypadkiem do repozytorium.
@@ -239,6 +244,7 @@ core/                    obliczenia
 gui/                     okna i widżety programu
   experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
   session_backup.py      automatyczne kopie sesji i przywracanie po awarii
+  theme.py               motyw (jasny, ciemny, zgodny z systemem): kolory, wygląd okien, ikony, kolory wykresów
   analyses/              okna analiz:
     double_layer.py      Cdl i ECSA
     overpotentials.py    nadpotencjały
@@ -268,7 +274,7 @@ gui/                     okna i widżety programu
     deareis.py           uruchamianie DearEIS
     origin_export.py     eksport do Origin (tylko Windows)
   configuration/         ustawienia domyślne i wzór pliku elektrod odniesienia
-  resources/             ikony i plik zasobów Qt
+  resources/             ikony i plik zasobów Qt; icons/tabler/ i icons/custom/ to ikony liniowe (SVG) programu
 tests/                   testy (pytest)
 input/                   przykładowe pliki .DTA używane przez testy
 lokalne/                 Twoje pliki robocze (wyniki, stare pliki stanu); tylko na dysku, poza repozytorium
@@ -294,5 +300,8 @@ Program zapisuje je w folderze danych programu: na macOS
 
 Testy zapisują te pliki tylko w folderze tymczasowym.
 
-Ikony: [Fugue Icons](https://p.yusukekamiyamane.com/) (Yusuke Kamiyamane), licencja CC BY 3.0, zobacz
-`gui/resources/Fugue_icons/fugue-icons-3.5.6/README.txt`.
+Ikony:
+- [Tabler Icons](https://tabler.io/icons) (Paweł Kuna), licencja MIT, zobacz `gui/resources/icons/tabler/LICENSE.txt`;
+  ikony w `gui/resources/icons/custom/` są narysowane w tym samym stylu dla tego programu;
+- [Fugue Icons](https://p.yusukekamiyamane.com/) (Yusuke Kamiyamane), licencja CC BY 3.0, zobacz
+  `gui/resources/Fugue_icons/fugue-icons-3.5.6/README.txt`; dawne ikony programu, zostają w zasobach.
