@@ -1,5 +1,5 @@
 """
-Starting DearEIS (gui/deareis.py). DearEIS itself is never started: small stand-in scripts
+Starting DearEIS (gui/integrations/deareis.py). DearEIS itself is never started: small stand-in scripts
 are used instead, and the program's settings are replaced by a temporary file.
 """
 import shutil
@@ -25,7 +25,7 @@ def make_program(path: Path, body: str = 'exit 0') -> Path:
 @pytest.fixture
 def deareis(qapp, tmp_path, monkeypatch):
     """The module with temporary settings and log, no DearEIS on PATH or in the standard place."""
-    from gui import deareis as module
+    from gui.integrations import deareis as module
     settings = QSettings(str(tmp_path / 'settings.ini'), QSettings.IniFormat)
     monkeypatch.setattr(module, 'settings', lambda: settings)
     monkeypatch.setattr(module, 'LOG_FILE', tmp_path / 'deareis.log')
@@ -62,7 +62,7 @@ def test_found_in_standard_location(deareis, tmp_path, monkeypatch):
 
 
 def test_standard_location_is_in_the_home_folder_of_the_current_user(qapp):
-    from gui import deareis
+    from gui.integrations import deareis
     assert all(Path.home() in p.parents for p in deareis.standard_locations())
 
 
@@ -115,7 +115,7 @@ def test_run_through_uv(deareis, tmp_path, monkeypatch):
 
 
 def test_uv_next_to_python_is_found(qapp, tmp_path, monkeypatch):
-    from gui import deareis
+    from gui.integrations import deareis
     uv = make_program(tmp_path / 'venv' / 'bin' / 'uv')
     monkeypatch.setattr(deareis.shutil, 'which', lambda name: None)
     monkeypatch.setattr(deareis.sys, 'executable', str(tmp_path / 'venv' / 'bin' / 'python'))
@@ -231,7 +231,7 @@ def test_program_that_cannot_start(deareis, tmp_path, messages):
 
 def test_dialogs_can_be_built(qapp, monkeypatch):
     from PyQt5.QtWidgets import QMessageBox
-    from gui import deareis
+    from gui.integrations import deareis
     monkeypatch.setattr(QMessageBox, 'exec_', lambda self: 0)
     assert deareis.ask_when_not_found(None, '/old/deareis', uv='/venv/bin/uv') == 'cancel'
     assert deareis.ask_when_not_found(None, '', uv=None) == 'cancel'
@@ -241,7 +241,7 @@ def test_dialogs_can_be_built(qapp, monkeypatch):
 # ---------- the main window
 
 def test_main_window_passes_only_selected_eis_files(main_window, monkeypatch):
-    from gui import deareis
+    from gui.integrations import deareis
     panel = main_window.experiment_panel
     eis = input_files('EIS_POTENTIAL_*.DTA')[:2]
     panel.load_data(eis + input_files('HER_#1_*.DTA')[:1])

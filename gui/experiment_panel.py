@@ -233,10 +233,10 @@ class ExperimentPanel(QWidget):
     def open_deareis(self, experiments=None):
         """
         Start DearEIS with the files of the given EIS experiments (default: the selected ones);
-        without EIS experiments DearEIS opens empty. See gui/deareis.py.
+        without EIS experiments DearEIS opens empty. See gui/integrations/deareis.py.
         """
         from core.experiments import EIS
-        from gui import deareis
+        from gui.integrations import deareis
         if experiments is None:
             experiments = self.get_selected_experiments()
         files = [e.file_path for e in experiments if isinstance(e, EIS)]
@@ -338,7 +338,7 @@ class ExperimentPanel(QWidget):
     # =========================================================================
     def export_samples_to_origin(self):
         try:
-            from .origin_export import create_sheet, create_or_get_book
+            from gui.integrations.origin_export import create_sheet, create_or_get_book
         except ImportError:
             show_origin_unavailable(self)
             return

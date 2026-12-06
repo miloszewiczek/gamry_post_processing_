@@ -241,9 +241,10 @@ gui/                     okna i widżety programu
   session_backup.py      automatyczne kopie sesji i przywracanie po awarii
   area_warning.py        ostrzeżenie o braku powierzchni elektrody
   measurement_details.py karta „Szczegóły pomiaru”
-  deareis.py             uruchamianie DearEIS
-  origin_export.py       eksport do Origin
   plotting_area.py, small_widgets.py, pandas_viewer.py, gui_functions.py, ...   wspólne elementy okien
+  integrations/          inne programy:
+    deareis.py           uruchamianie DearEIS
+    origin_export.py     eksport do Origin (tylko Windows)
   configuration/         ustawienia domyślne i wzór pliku elektrod odniesienia
   resources/             ikony i plik zasobów Qt
 tests/                   testy (pytest)
