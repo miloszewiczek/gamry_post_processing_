@@ -1,6 +1,6 @@
 from core import ExperimentLoader, ExperimentManager, analysis_manager
 from gui.experiment_panel import ExperimentPanel
-from gui.plotting_area import PlottingArea, PlotManagerPanel
+from gui.plots.plotting_area import PlottingArea, PlotManagerPanel
 from core.experiments import *
 from PyQt5.QtWidgets import QApplication, QMainWindow, QSplitter, QTabWidget, QToolBar, QToolButton, QAction
 from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QTranslator

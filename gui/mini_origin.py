@@ -17,7 +17,7 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import MultipleLocator
 
 
-from gui.plot_style import PALETTE
+from gui.plots.plot_style import PALETTE
 PALETA_DOMYSLNA = list(PALETTE)      # the same colours in every plot
 
 
@@ -105,8 +105,8 @@ def wyciagnij_xy_z_eksperymentu(exp):
 
 
 def etykieta_osi(kolumna, exp=None):
-    """Default axis title of a column, from gui/plot_units (in the form the label fields take)."""
-    from gui.plot_units import quantity_of, editable_label
+    """Default axis title of a column, from gui/plots/plot_units (in the form the label fields take)."""
+    from gui.plots.plot_units import quantity_of, editable_label
     wielkosc = quantity_of(str(kolumna), exp)
     if not wielkosc.unit:                       # a column plot_units does not know
         return formatuj_tekst_osi(kolumna)
@@ -287,8 +287,8 @@ class MiniOriginDialog(QDialog):
         v_mean.addLayout(f_mean)
         left_layout.addWidget(grp_mean)
 
-        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plot_style.py)
-        from gui.plot_style import PlotStylePanel
+        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plots/plot_style.py)
+        from gui.plots.plot_style import PlotStylePanel
         self.style_panel = PlotStylePanel("3. Czcionki i wygląd (wspólne z innymi oknami), rozmiar w Wordzie",
                                           with_size=True)
         self.style_panel.changed.connect(self.odswiez_wykres)
@@ -449,7 +449,7 @@ class MiniOriginDialog(QDialog):
                                              'trim': True}
         self.canvas.export_figure = self.figura_do_pliku
         self.ax = self.fig.add_subplot(111)
-        from gui.plotting_area import AnalysisPlotToolbar
+        from gui.plots.plotting_area import AnalysisPlotToolbar
         self.toolbar = AnalysisPlotToolbar(self.canvas, self)
 
         self.canvas_scroll = QScrollArea()
@@ -722,7 +722,7 @@ class MiniOriginDialog(QDialog):
         fig.patch.set_facecolor("white")
         ax = fig.add_subplot(111)
 
-        from gui.plot_style import apply_grid
+        from gui.plots.plot_style import apply_grid
         style = self.style_panel.style()
 
         mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
@@ -830,7 +830,7 @@ class MiniOriginDialog(QDialog):
         widoczne_serie = [s for s in self.serie if s.get("widoczna", True)]
         if not widoczne_serie:
             return
-        from gui.save_plot import ask_save_path
+        from gui.plots.save_plot import ask_save_path
         sciezka = ask_save_path(
             self, "Zapisz kolumny X i Y pod LabPlot / Excel",
             "Dane_Wykresu_XY_LabPlot.xlsx",
@@ -887,5 +887,5 @@ class MiniOriginDialog(QDialog):
 
     def zapisz_obrazek(self):
         """The common "Zapisz wykres…" (the same as the toolbar diskette)."""
-        from gui.save_plot import save_figure
+        from gui.plots.save_plot import save_figure
         return save_figure(self, self.canvas)

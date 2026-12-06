@@ -223,7 +223,7 @@ def test_escape_closes_tafel_window(lsv_tree, messages):
 def test_chronopoints(qapp, analyses):
     from core import ExperimentManager
     from gui.chronopoints import ChronopointsAnalysisWindow
-    from gui.plotting_area import ChronopointCanvas
+    from gui.plots.plotting_area import ChronopointCanvas
 
     manager = ExperimentManager()
     chrono = load_experiments('CHRONOPOINTS_#1_#1*.DTA', process=False)[:2]

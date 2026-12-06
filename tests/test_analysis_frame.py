@@ -86,7 +86,7 @@ def test_tafel_warns_about_missing_area(lsv_window):
 
 
 def test_analysis_toolbar_polish_with_margins_button(qapp):
-    from gui.plotting_area import TafelCanvas, DoubleLayerCanvas, ChronopointCanvas
+    from gui.plots.plotting_area import TafelCanvas, DoubleLayerCanvas, ChronopointCanvas
     for canvas_type in (TafelCanvas, DoubleLayerCanvas, ChronopointCanvas):
         canvas = canvas_type()
         tips = [a.toolTip() for a in canvas.toolbar.actions() if a.toolTip()]

@@ -5,7 +5,7 @@ from PyQt5.QtWidgets import (
 from PyQt5.QtGui import QIcon
 from core.managers.experiment_loader import ExperimentLoader
 from gui.configuration.config import references
-from gui.plotting_area import OCPPlot, PlottingCanvas
+from gui.plots.plotting_area import OCPPlot, PlottingCanvas
 from gui.widgets.gui_functions import load_files, shorten_path
 from pandas import DataFrame
 from gui.widgets.small_widgets import BaseDataDialog

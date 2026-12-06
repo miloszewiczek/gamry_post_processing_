@@ -6,7 +6,7 @@ from core import ExperimentManager, Experiment
 from core.experiments.sample import Sample
 from gui.widgets.small_widgets import SelectorWithSample
 from core.experiments import LinearVoltammetry
-from gui.plotting_area import TafelCanvas
+from gui.plots.plotting_area import TafelCanvas
 from numpy import gradient
 from core import ExperimentManager, analysis_manager
 import pandas as pd
@@ -61,7 +61,7 @@ class TafelAnalysisWindow(QDialog):
 
 
     def save_plot(self):
-        from gui.save_plot import save_figure
+        from gui.plots.save_plot import save_figure
         return save_figure(self, self.tafel_analyzer.canvas)
 
 
@@ -82,7 +82,7 @@ class TafelCoreWidget(QWidget):
 
         # Tworzymy widgety, które są specyficzne dla TEGO widżetu
         self.canvas = canvas_type()
-        from gui.save_plot import suggested_name
+        from gui.plots.save_plot import suggested_name
         self.canvas.save_name = lambda: suggested_name(self.default_analysis_prefix)
         # Wywołujemy metodę budującą interfejs (może być nadpisana w potomku)
         self.setup_ui()
@@ -113,7 +113,7 @@ class TafelCoreWidget(QWidget):
             self._base_title = window.windowTitle()
         window.setWindowTitle(f'{self._base_title} – pomiar {number} z {total}')
         # proposed file name of "Zapisz wykres…": the analysis, the sample and the file
-        from gui.save_plot import suggested_name
+        from gui.plots.save_plot import suggested_name
         from pathlib import Path
         self.canvas.save_name = suggested_name(self.default_analysis_prefix,
                                                Path(str(sample.sample_name)).name, Path(exp.file_name).stem)

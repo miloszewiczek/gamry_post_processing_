@@ -1,4 +1,4 @@
-"""Common "Czcionki i wygląd" settings of the analysis windows (gui/plot_style.py)."""
+"""Common "Czcionki i wygląd" settings of the analysis windows (gui/plots/plot_style.py)."""
 import pytest
 from matplotlib.figure import Figure
 
@@ -9,7 +9,7 @@ from conftest import load_experiments
 def fresh_style(qapp):
     """Start every test with the default settings."""
     from PyQt5.QtCore import QSettings
-    from gui.plot_style import SETTINGS_GROUP
+    from gui.plots.plot_style import SETTINGS_GROUP
     settings = QSettings()
     settings.remove(SETTINGS_GROUP)
     yield
@@ -18,14 +18,14 @@ def fresh_style(qapp):
 
 def test_only_installed_fonts_are_offered(monkeypatch):
     from matplotlib import font_manager
-    from gui import plot_style
+    from gui.plots import plot_style
     fake = [type('F', (), {'name': n})() for n in ('Arial', 'DejaVu Sans')]
     monkeypatch.setattr(font_manager.fontManager, 'ttflist', fake)
     assert plot_style.available_families() == ['Arial', 'DejaVu Sans']
 
 
 def test_apply_style_sets_fonts_and_keeps_them_after_zoom(fresh_style):
-    from gui.plot_style import PlotStyle, apply_style
+    from gui.plots.plot_style import PlotStyle, apply_style
     fig = Figure()
     ax = fig.add_subplot(111)
     ax.plot([0, 1, 2], [0, 1, 4], label='a')
@@ -45,7 +45,7 @@ def test_apply_style_sets_fonts_and_keeps_them_after_zoom(fresh_style):
 
 
 def test_settings_are_shared_between_windows(fresh_style):
-    from gui.plot_style import PlotStylePanel, available_families
+    from gui.plots.plot_style import PlotStylePanel, available_families
     first = PlotStylePanel()
     family = available_families()[-1]
     first.family.setCurrentText(family)
@@ -59,7 +59,7 @@ def test_cdl_and_mini_origin_use_the_common_panel(fresh_style):
     from core import ExperimentManager
     from gui.double_layer import DoubleLayerCoreWidget
     from gui.mini_origin import MiniOriginDialog
-    from gui.plot_style import PlotStylePanel
+    from gui.plots.plot_style import PlotStylePanel
     manager = ExperimentManager()
     cdl = DoubleLayerCoreWidget(manager=manager)
     assert isinstance(cdl.style_panel, PlotStylePanel)
@@ -75,7 +75,7 @@ def test_cdl_and_mini_origin_use_the_common_panel(fresh_style):
 
 
 def test_same_palette_everywhere():
-    from gui.painting import PALETTE
+    from gui.plots.painting import PALETTE
     from gui.mini_origin import PALETA_DOMYSLNA
     from gui.double_layer import DoubleLayerCoreWidget
     assert PALETA_DOMYSLNA == list(PALETTE)

@@ -47,7 +47,7 @@ Repository clean-up (stage "ulepszenia-2", decided with the user on 2026-12-06)
 - SequenceViewer (gui/dialogs/gamry_sequence.py, formerly gui/xml_reader.py): a window with
   the tree of a Gamry sequence (.GSequence) that the program never opens. Kept unchanged;
   decide later whether to connect it (e.g. "Pokaż sekwencję…" in the measurement menu).
-- Split gui/plotting_area.py (about 1000 lines) into the main plot and the plots of the
+- Split gui/plots/plotting_area.py (about 1000 lines) into the main plot and the plots of the
   analysis windows; left out of the gui/ subfolder step.
 - AreaDialogBox (gui/dialogs/parameters_dialog.py) prints the Qt warnings "QLayout::addChildLayout:
   layout already has a parent" and "Attempting to add QLayout to AreaDialogBox, which already
@@ -56,3 +56,7 @@ Repository clean-up (stage "ulepszenia-2", decided with the user on 2026-12-06)
   as an empty entry and skipped when the file is read (ReferenceManager.construct_from_json),
   so it is gone after a restart. It was so before the file moved out of the repository too
   (checked on 2026-12-06). Keep such electrodes, or warn when one is saved without a calibration.
+- Reference electrode manager (gui/dialogs/reference_manager.py) is still in English
+  ("Electrode selection", "Add", "Load file", "OK"/"Cancel"…) and its layout is cramped: the
+  OCP plot and the plot of the offsets are narrow and cut. Translate it and give the plots
+  room, as in the analysis windows (noted on 2026-12-06).

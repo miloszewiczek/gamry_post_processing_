@@ -1,4 +1,4 @@
-"""Common "Zapisz wykres…" and the remembered save folder (gui/save_plot.py)."""
+"""Common "Zapisz wykres…" and the remembered save folder (gui/plots/save_plot.py)."""
 import os
 
 import pytest
@@ -23,7 +23,7 @@ def file_dialog(monkeypatch):
 @pytest.fixture
 def accept_options(monkeypatch):
     """The format and size dialog is accepted with what is set in it."""
-    from gui import save_plot
+    from gui.plots import save_plot
     chosen = {}
 
     def fake_exec(dialog):
@@ -43,7 +43,7 @@ def accept_options(monkeypatch):
 
 
 def test_folder_is_remembered_and_the_name_proposed(qapp, file_dialog, tmp_path):
-    from gui.save_plot import ask_save_path
+    from gui.plots.save_plot import ask_save_path
     file_dialog['answer'] = str(tmp_path / 'wynik.xlsx')
     assert ask_save_path(None, 'T', 'Wyniki.xlsx', 'Pliki Excel (*.xlsx)') == str(tmp_path / 'wynik.xlsx')
     ask_save_path(None, 'T', 'CDL_Próbka A.png', 'Obraz PNG (*.png)')
@@ -51,7 +51,7 @@ def test_folder_is_remembered_and_the_name_proposed(qapp, file_dialog, tmp_path)
 
 
 def test_cancel_saves_nothing_and_keeps_the_folder(qapp, file_dialog, tmp_path):
-    from gui.save_plot import ask_save_path, last_folder, remember_folder
+    from gui.plots.save_plot import ask_save_path, last_folder, remember_folder
     remember_folder(str(tmp_path / 'x.png'))
     file_dialog['answer'] = ''
     assert ask_save_path(None, 'T', 'a.png', 'Obraz PNG (*.png)') is None
@@ -59,7 +59,7 @@ def test_cancel_saves_nothing_and_keeps_the_folder(qapp, file_dialog, tmp_path):
 
 
 def test_extension_added_and_overwrite_confirmed(qapp, file_dialog, tmp_path, monkeypatch):
-    from gui.save_plot import ask_save_path
+    from gui.plots.save_plot import ask_save_path
     (tmp_path / 'wykres.png').write_bytes(b'old')
     file_dialog['answer'] = str(tmp_path / 'wykres')            # typed without the extension
     answers = []
@@ -72,8 +72,8 @@ def test_extension_added_and_overwrite_confirmed(qapp, file_dialog, tmp_path, mo
 
 def test_size_in_cm_is_exact_and_the_screen_is_kept(qapp, file_dialog, accept_options, tmp_path):
     from matplotlib.image import imread
-    from gui.plotting_area import ChronopointCanvas
-    from gui.save_plot import save_figure
+    from gui.plots.plotting_area import ChronopointCanvas
+    from gui.plots.save_plot import save_figure
     exp = load_experiments('CHRONOPOINTS_#1_#1.DTA')[0]
     canvas = ChronopointCanvas()
     canvas.plot_chrono(*exp.get_xy_data(0), exp)
@@ -89,8 +89,8 @@ def test_size_in_cm_is_exact_and_the_screen_is_kept(qapp, file_dialog, accept_op
 
 @pytest.mark.parametrize('extension, start', [('pdf', b'%PDF'), ('svg', b'<?xml')])
 def test_vector_formats(qapp, file_dialog, accept_options, tmp_path, extension, start):
-    from gui.plotting_area import TafelCanvas
-    from gui.save_plot import save_figure
+    from gui.plots.plotting_area import TafelCanvas
+    from gui.plots.save_plot import save_figure
     canvas = TafelCanvas()
     accept_options.update(format=extension)
     file_dialog['answer'] = str(tmp_path / f'tafel.{extension}')
@@ -131,7 +131,7 @@ def test_cdl_saved_side_by_side_and_screen_layout_restored(qapp, file_dialog, ac
 
 
 def test_toolbar_button_uses_the_common_save(qapp, file_dialog, accept_options, tmp_path):
-    from gui.plotting_area import TafelCanvas
+    from gui.plots.plotting_area import TafelCanvas
     canvas = TafelCanvas()
     canvas.save_name = 'Tafel_próbka_HER_#1_#1'
     accept_options.update(format='png', size='Jak na ekranie')
@@ -142,14 +142,14 @@ def test_toolbar_button_uses_the_common_save(qapp, file_dialog, accept_options, 
 
 
 def test_safe_file_name():
-    from gui.save_plot import safe_file_name, suggested_name
+    from gui.plots.save_plot import safe_file_name, suggested_name
     assert safe_file_name('a/b:c?') == 'a_b_c'
     assert suggested_name('CDL', 'Próbka A', '') == 'CDL_Próbka A'
 
 
 def test_every_plot_toolbar_uses_the_common_save(qapp):
     """The main plot, the analysis windows, Mini Origin and the EIS point selection: one save."""
-    from gui.plotting_area import AnalysisPlotToolbar, PlotToolbar, PlottingArea, PlottingCanvas, TafelCanvas
+    from gui.plots.plotting_area import AnalysisPlotToolbar, PlotToolbar, PlottingArea, PlottingCanvas, TafelCanvas
     toolbars = [PlottingArea().toolbar, TafelCanvas().toolbar, PlottingCanvas(toolbar=True).toolbar]
     assert isinstance(toolbars[-1], AnalysisPlotToolbar)        # EIS point selection: Polish, with margins
     for toolbar in toolbars:
@@ -158,7 +158,7 @@ def test_every_plot_toolbar_uses_the_common_save(qapp):
 
 
 def test_main_plot_diskette(qapp, file_dialog, accept_options, tmp_path):
-    from gui.plotting_area import PlottingArea
+    from gui.plots.plotting_area import PlottingArea
     area = PlottingArea()
     accept_options.update(format='pdf')
     file_dialog['answer'] = str(tmp_path / 'glowny.pdf')
@@ -172,7 +172,7 @@ def test_ocp_plot_context_menu_uses_the_common_save(qapp, file_dialog, accept_op
     from PyQt5.QtCore import QPoint
     from PyQt5.QtGui import QContextMenuEvent
     from PyQt5.QtWidgets import QLabel, QMenu
-    from gui.plotting_area import OCPPlot
+    from gui.plots.plotting_area import OCPPlot
     plot = OCPPlot((5, 5), 100, QLabel())
     monkeypatch.setattr(QMenu, 'exec_', lambda menu, *a: next(a for a in menu.actions() if a.text() == 'Zapisz wykres…'))
     accept_options.update(format='png', size='Jak na ekranie')
@@ -186,7 +186,7 @@ def test_trim_white_margins(qapp, file_dialog, accept_options, tmp_path):
     from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg
     from matplotlib.figure import Figure
     from matplotlib.image import imread
-    from gui.save_plot import save_figure
+    from gui.plots.save_plot import save_figure
     sizes = {}
     for trim in (False, True):
         canvas = FigureCanvasQTAgg(Figure())
@@ -202,15 +202,15 @@ def test_trim_white_margins(qapp, file_dialog, accept_options, tmp_path):
 
 
 def test_trim_is_off_by_default_outside_mini_origin(qapp):
-    from gui.save_plot import SavePlotDialog
+    from gui.plots.save_plot import SavePlotDialog
     assert not SavePlotDialog().trim.isChecked()
 
 
 @pytest.mark.parametrize('extension, start', [('tif', (b'II*\x00', b'MM\x00*')), ('eps', (b'%!PS',)),
                                               ('jpg', (b'\xff\xd8',))])
 def test_more_formats(qapp, file_dialog, accept_options, tmp_path, extension, start):
-    from gui.plotting_area import TafelCanvas
-    from gui.save_plot import save_figure
+    from gui.plots.plotting_area import TafelCanvas
+    from gui.plots.save_plot import save_figure
     accept_options.update(format=extension)
     file_dialog['answer'] = str(tmp_path / f'wykres.{extension}')
     save_figure(None, TafelCanvas())
@@ -224,7 +224,7 @@ def test_mini_origin_button_and_diskette_save_1_to_1_with_trimmed_margins(qapp, 
     from matplotlib.figure import Figure
     from matplotlib.image import imread
     from PyQt5.QtCore import QSettings
-    from gui import save_plot
+    from gui.plots import save_plot
     from gui.mini_origin import MiniOriginDialog
     seen = []
 

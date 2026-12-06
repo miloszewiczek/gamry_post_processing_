@@ -3,7 +3,7 @@ from conftest import load_experiments
 
 
 def test_tafel_axis_titles_and_derivative_range(qapp):
-    from gui.plotting_area import TafelCanvas
+    from gui.plots.plotting_area import TafelCanvas
     import numpy as np
     lsv = load_experiments('HER_#1_*.DTA')[0]
     lsv.set_processing_parameters(geometrical_area=0.196, reference_potential=0.9)
@@ -19,7 +19,7 @@ def test_tafel_axis_titles_and_derivative_range(qapp):
 
 
 def test_tafel_without_reference_potential_says_odn(qapp):
-    from gui.plotting_area import TafelCanvas
+    from gui.plots.plotting_area import TafelCanvas
     lsv = load_experiments('HER_#1_*.DTA')[0]
     x, y = lsv.get_xy_tafel_data(0)
     canvas = TafelCanvas()
@@ -29,7 +29,7 @@ def test_tafel_without_reference_potential_says_odn(qapp):
 
 def test_chronopoints_in_readable_units_click_unchanged(qapp):
     from matplotlib.backend_bases import MouseEvent
-    from gui.plotting_area import ChronopointCanvas
+    from gui.plots.plotting_area import ChronopointCanvas
     exp = load_experiments('CHRONOPOINTS_#1_#1.DTA')[0]
     x, y = exp.get_xy_data(0)
     canvas = ChronopointCanvas()

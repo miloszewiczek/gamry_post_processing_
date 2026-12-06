@@ -12,7 +12,7 @@ from core import ExperimentManager, analysis_manager
 
 def density_hint(text: str) -> str:
     """A current density typed in A/cm², shown with a readable prefix ("= −10 mA/cm²")."""
-    from gui.plot_units import with_prefix
+    from gui.plots.plot_units import with_prefix
     try:
         return '= ' + with_prefix(float(text), 'A/cm²')
     except ValueError:

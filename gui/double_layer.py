@@ -13,7 +13,7 @@ from PyQt5.QtGui import QColor
 
 from core.experiments import ECSA
 from gui.widgets.small_widgets import SimpleDoubleSpinBox, SelectorWithSample
-from gui.plotting_area import DoubleLayerCanvas
+from gui.plots.plotting_area import DoubleLayerCanvas
 from core.functions.functions import calculate_ECSA_from_slope
 from core import ExperimentManager, analysis_manager
 from core.experiments.analysis import DoubleLayerAnalysis
@@ -83,7 +83,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.previous_selection = None
 
     def get_sample_color(self, sample, index=0):
-        from gui.plot_style import PALETTE
+        from gui.plots.plot_style import PALETTE
         default_palette = list(PALETTE)       # the same colours in every plot
         if sample not in self.sample_colors:
             self.sample_colors[sample] = default_palette[index % len(default_palette)]
@@ -125,8 +125,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         self.color_btn = QPushButton("Ustaw kolory próbek...")
         self.color_btn.clicked.connect(self.choose_sample_colors)
 
-        # --- CZCIONKI I WYGLĄD: the common panel of all analysis windows (gui/plot_style.py) ---
-        from gui.plot_style import PlotStylePanel
+        # --- CZCIONKI I WYGLĄD: the common panel of all analysis windows (gui/plots/plot_style.py) ---
+        from gui.plots.plot_style import PlotStylePanel
         self.style_panel = PlotStylePanel()
         # the former names of the controls, kept for code that uses them
         self.font_family_combo = self.style_panel.family
@@ -235,7 +235,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
 
     def update_results_table(self):
         from PyQt5.QtWidgets import QTableWidgetItem
-        from gui.plot_units import with_prefix
+        from gui.plots.plot_units import with_prefix
         results = getattr(self.canvas, 'fit_results', [])
         self.results_table.setRowCount(len(results))
         for row, r in enumerate(results):
@@ -264,7 +264,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
         """Stosuje wspólne ustawienia „Czcionki i wygląd” (pt, krój, styl, siatka) do wykresów CV i CDL."""
         if not hasattr(self, 'canvas') or not hasattr(self.canvas, 'figure'):
             return
-        from gui.plot_style import apply_style
+        from gui.plots.plot_style import apply_style
         style = self.style_panel.style()
         if hasattr(self.canvas, 'update_units'):
             self.canvas.update_units()
@@ -486,7 +486,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             QMessageBox.information(self, "Brak danych", "Najpierw wybierz eksperymenty i oblicz CDL.")
             return
 
-        from gui.save_plot import ask_save_path
+        from gui.plots.save_plot import ask_save_path
         file_path = ask_save_path(
             self, "Eksportuj wyniki CDL i krzywe CV do Excela (LabPlot)",
             "Wyniki_CDL_oraz_CV_LabPlot.xlsx", "Pliki Excel (*.xlsx)"
@@ -563,12 +563,12 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
 
     def save_figure_for_word(self):
         """The common "Zapisz wykres…" (PNG 300 DPI, PDF or SVG; the size on the screen or in cm)."""
-        from gui.save_plot import save_figure
+        from gui.plots.save_plot import save_figure
         self.apply_font_settings()
         return save_figure(self, self.canvas)              # says "Zapisano wykres" in a bar on the plot
 
     def plot_file_name(self) -> str:
         """Proposed file name: CDL and the analysed samples."""
-        from gui.save_plot import suggested_name
+        from gui.plots.save_plot import suggested_name
         names = [getattr(s, 'sample_name', str(s)) for s in self.experiment_dict]
         return suggested_name('CDL', *[os.path.basename(str(n)) for n in names])

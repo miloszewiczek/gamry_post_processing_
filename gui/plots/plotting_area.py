@@ -15,7 +15,7 @@ from core.experiments import Experiment
 from matplotlib.widgets import SpanSelector
 from scipy.stats import linregress
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
-from gui.plot_units import (quantity_of, show_in_units, with_prefix, DELTA_I, TAFEL_DERIVATIVE,
+from gui.plots.plot_units import (quantity_of, show_in_units, with_prefix, DELTA_I, TAFEL_DERIVATIVE,
                              robust_limits, choose_scale, tick_text)
 
 
@@ -44,7 +44,7 @@ class PlotToolbar(NavigationToolbar):
 
     def save_figure(self, *args):
         """The common "Zapisz wykres…" of the program (format, size in cm, remembered folder)."""
-        from gui.save_plot import save_figure
+        from gui.plots.save_plot import save_figure
         return save_figure(self.canvas.window(), self.canvas)
 
 
@@ -121,7 +121,7 @@ class PlottingCanvas(FigureCanvas):
         the first curve (e.g. I next to j_GEO) are not drawn; E and E_iR may share the axis,
         with a warning. What was left out is in self.plot_status and sent by plotStatus.
         """
-        from gui.plot_units import quantity_of, choose_scale
+        from gui.plots.plot_units import quantity_of, choose_scale
         self.axes.clear()
         status = {'skipped': [], 'message': '', 'level': ''}
 
@@ -332,7 +332,7 @@ class OCPPlot(FigureCanvas):
         action = menu.exec_(event.globalPos())
 
         if action == action_save_graph:
-            from gui.save_plot import save_figure          # the common "Zapisz wykres…"
+            from gui.plots.save_plot import save_figure          # the common "Zapisz wykres…"
             save_figure(self.window(), self)
 
     def get_entry(self):
@@ -806,7 +806,7 @@ class TafelCanvas(FigureCanvas):
 
     def apply_common_style(self):
         """Fonts and grid of the common "Czcionki i wygląd" settings."""
-        from gui.plot_style import PlotStyle, apply_style
+        from gui.plots.plot_style import PlotStyle, apply_style
         apply_style(self.fig, PlotStyle.load())
 
     def _on_span_select(self, xmin: float, xmax: float):
@@ -917,7 +917,7 @@ class ChronopointCanvas(FigureCanvas):
         x_name, y_name = getattr(x, 'name', 'T [s]'), getattr(y, 'name', 'J_GEO [A/cm2]')
         show_in_units(self.ax, quantity_of(x_name, experiment), [], axis='x')
         self.y_factor, self.y_unit = show_in_units(self.ax, quantity_of(y_name, experiment), y, axis='y')
-        from gui.plot_style import PlotStyle, apply_style
+        from gui.plots.plot_style import PlotStyle, apply_style
         apply_style(self.fig, PlotStyle.load())
 
         self.current_x = x

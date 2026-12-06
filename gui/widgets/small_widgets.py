@@ -548,7 +548,7 @@ class DataSelector(QDialog):
 
     def __init__(self, manager, experiments, canvas_type = None, parent=None, callback = None, *args, **kwargs):
         super().__init__(parent)
-        from gui.plotting_area import PlottingCanvas
+        from gui.plots.plotting_area import PlottingCanvas
 
         self.canvas = self.setup_canvas(PlottingCanvas)
         self.toolbar = self.canvas.get_toolbar()        

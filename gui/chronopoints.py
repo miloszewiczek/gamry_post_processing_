@@ -15,7 +15,7 @@ from gui.dialogs.parameters_dialog import AreaDialogBox, AreaDialog
 from core.experiments.sample import Sample
 from gui.widgets.small_widgets import TreeFilterProxyModel, SelectorWithSample
 from core.experiments import LinearVoltammetry
-from gui.plotting_area import ChronopointCanvas
+from gui.plots.plotting_area import ChronopointCanvas
 from numpy import gradient
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from scipy.stats import linregress
@@ -109,7 +109,7 @@ class ChronopointsAnalysisWindow(QDialog):
                         experiment.process_data()
 
     def save_plot(self):
-        from gui.save_plot import save_figure
+        from gui.plots.save_plot import save_figure
         return save_figure(self, self.chronop_analyzer.canvas)
 
     def build_ui(self):

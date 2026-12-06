@@ -6,7 +6,7 @@ from conftest import input_files, load_experiments
 
 
 def canvas():
-    from gui.plotting_area import PlottingCanvas
+    from gui.plots.plotting_area import PlottingCanvas
     c = PlottingCanvas(auto_margins=True)
     c.resize(800, 500)
     return c
@@ -156,6 +156,6 @@ def test_plot_follows_new_parameters(main_window, monkeypatch):
 @pytest.mark.parametrize('values, unit, factor', [([0.0175], 'mA', 1e3), ([6e-6], 'µA', 1e6),
                                                   ([2.5], 'A', 1.0), ([3e-10], 'nA', 1e9), ([0.0], 'A', 1.0)])
 def test_choose_scale(values, unit, factor):
-    from gui.plot_units import choose_scale, quantity_of
+    from gui.plots.plot_units import choose_scale, quantity_of
     f, u = choose_scale(values, quantity_of('I [A]'))
     assert u == unit and f == pytest.approx(factor)

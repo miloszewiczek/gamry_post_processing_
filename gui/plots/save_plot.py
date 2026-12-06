@@ -119,7 +119,7 @@ class SavePlotDialog(QDialog):
         self.size.addItems([SIZE_SCREEN, SIZE_CM])
         self.size.setCurrentText(settings.value('size', SIZE_SCREEN, type=str))
 
-        from gui.plot_style import PlotStyle
+        from gui.plots.plot_style import PlotStyle
         style = PlotStyle.load()
         self.width_cm = self._cm_box(settings.value('width_cm', getattr(style, 'width_cm', 15.0), type=float))
         self.height_cm = self._cm_box(settings.value('height_cm', getattr(style, 'height_cm', 10.0), type=float))

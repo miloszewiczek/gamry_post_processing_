@@ -88,7 +88,7 @@ def test_margins_keep_labels_inside(plotted):
 
 
 def test_same_file_name_in_two_folders_gets_the_folder():
-    from gui.plotting_area import plot_labels
+    from gui.plots.plotting_area import plot_labels
     a = SimpleNamespace(file_path='/x/Probka_A/HER_#1_#1.DTA', id=1)
     b = SimpleNamespace(file_path='/x/Probka_B/HER_#1_#1.DTA', id=2)
     c = SimpleNamespace(file_path='/x/Probka_B/HER_#1_#1.DTA', id=3)     # duplicated
@@ -98,7 +98,7 @@ def test_same_file_name_in_two_folders_gets_the_folder():
 
 
 def test_empty_plot_shows_a_hint(main_window):
-    from gui.plotting_area import EMPTY_PLOT_HINT
+    from gui.plots.plotting_area import EMPTY_PLOT_HINT
     texts = [t.get_text() for t in main_window.draw_panel.Canvas.axes.texts]
     assert EMPTY_PLOT_HINT in texts
 

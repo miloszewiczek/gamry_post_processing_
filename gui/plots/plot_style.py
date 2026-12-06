@@ -11,7 +11,7 @@ from PyQt5.QtCore import QSettings, pyqtSignal
 from PyQt5.QtWidgets import QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox, QSpinBox
 
 # The same ten colours as the main plot
-from gui.painting import PALETTE
+from gui.plots.painting import PALETTE
 
 FONT_FAMILIES = ('Arial', 'Times New Roman', 'Calibri', 'Helvetica', 'DejaVu Sans')
 LABEL_STYLES = ('Normalny', 'Pogrubiony (Bold)', 'Kursywa (Italic)', 'Pogrubiona kursywa')

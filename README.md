@@ -234,11 +234,13 @@ gui/                     okna i widżety programu
   mean_calculator.py     średnie krzywe
   mini_origin.py         Mini Origin
   analysis_frame.py      wspólny układ okien analiz (rozmiar, paski, przyciski)
-  plot_style.py          wspólne ustawienia „Czcionki i wygląd” i paleta kolorów
-  plot_units.py          podpisy osi i jednostki (A, mA, µA) na wykresach
-  save_plot.py           wspólne „Zapisz wykres…” i pamiętanie folderu zapisu
   session_backup.py      automatyczne kopie sesji i przywracanie po awarii
-  plotting_area.py, painting.py   wykresy i kolory krzywych
+  plots/                 wykresy:
+    plotting_area.py     wykres główny i wykresy okien analiz (CDL, Tafel, chronopunkty, OCP)
+    plot_style.py        wspólne ustawienia „Czcionki i wygląd” i paleta kolorów
+    plot_units.py        podpisy osi i jednostki (A, mA, µA) na wykresach
+    save_plot.py         wspólne „Zapisz wykres…” i pamiętanie folderu zapisu
+    painting.py          kolory krzywych i ikonki linii na liście
   dialogs/               okna i panele o pomiarach:
     parameters_dialog.py okno Parametry pomiaru (powierzchnia, elektroda odniesienia, Ru)
     reference_manager.py menedżer elektrod odniesienia (kalibracje z pomiarów OCP)
