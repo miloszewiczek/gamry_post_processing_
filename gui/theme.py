@@ -30,7 +30,7 @@ from pathlib import Path
 
 from PyQt5.QtCore import QByteArray, QObject, QPoint, QRect, QRectF, QSettings, QSize, Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor, QIcon, QIconEngine, QPainter, QPalette, QPixmap
-from PyQt5.QtWidgets import QApplication, QStyleFactory
+from PyQt5.QtWidgets import QApplication, QProxyStyle, QStyle, QStyleFactory
 
 SETTINGS_KEY = 'wyglad/motyw'
 MODES = {'jasny': 'Jasny', 'ciemny': 'Ciemny', 'system': 'Zgodny z systemem'}
@@ -138,11 +138,14 @@ QCheckBox::indicator, QAbstractItemView::indicator {{ width: 13px; height: 13px;
 QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{ background: {accent}; border-color: {accent};
     image: url({check}); }}
 QCheckBox::indicator:disabled, QAbstractItemView::indicator:disabled {{ background: {surface_alt}; border-color: {border}; }}
+QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled {{ image: url({check_off}); }}
 QRadioButton::indicator {{ width: 13px; height: 13px; border: 1px solid {control_border}; border-radius: 7px;
     background: {surface}; }}
 QRadioButton::indicator:checked {{ border-color: {accent}; background: qradialgradient(cx:0.5, cy:0.5, radius:0.5,
     fx:0.5, fy:0.5, stop:0 {accent_text}, stop:0.32 {accent_text}, stop:0.42 {accent}, stop:1 {accent}); }}
 QRadioButton::indicator:disabled {{ background: {surface_alt}; border-color: {border}; }}
+QRadioButton::indicator:checked:disabled {{ background: qradialgradient(cx:0.5, cy:0.5, radius:0.5,
+    fx:0.5, fy:0.5, stop:0 {muted}, stop:0.32 {muted}, stop:0.42 {surface_alt}, stop:1 {surface_alt}); }}
 """
 
 # the colours that items of lists and trees take from the theme, per role (see track_item_colors)
@@ -475,12 +478,24 @@ def _apply_look(app):
     if app is None:
         return
     if not _state.get('fusion'):                       # once (with a style sheet the name reads '')
-        app.setStyle(QStyleFactory.create('Fusion'))
+        _state['style'] = _Style(QStyleFactory.create('Fusion'))
+        app.setStyle(_state['style'])
         _state['fusion'] = True
     app.setPalette(palette())
     c = colors()
+    tick = 'M5 12l5 5l10 -10'
     app.setStyleSheet(APP_STYLE.format(chevron=_mark_file('chevron', 'M6 9l6 6l6 -6', c['text']),
-                                       check=_mark_file('check', 'M5 12l5 5l10 -10', c['accent_text']), **c))
+                                       check=_mark_file('check', tick, c['accent_text']),
+                                       check_off=_mark_file('check', tick, c['muted']), **c))
+
+
+class _Style(QProxyStyle):
+    """Fusion with the question mark of message boxes as a line icon (Fusion's is dark on dark)."""
+
+    def standardIcon(self, which, option=None, widget=None):
+        if which == QStyle.StandardPixmap.SP_MessageBoxQuestion:
+            return QIcon(_LineIconEngine(_svg('tabler/help-circle'), 'accent'))
+        return super().standardIcon(which, option, widget)
 
 
 # ---- applying the theme ---------------------------------------------------------------------------

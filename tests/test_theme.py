@@ -186,6 +186,14 @@ def test_line_icons_are_drawn_in_the_colour_of_the_theme(theme, qapp):
     assert theme.COLORS['ciemny']['text'].lower() in _icon_colours(icon)     # the same icon, redrawn
 
 
+def test_question_icon_and_disabled_marks_are_visible(theme, qapp):
+    from PyQt5.QtWidgets import QStyle
+    theme.set_mode('ciemny'); theme.apply_theme(qapp)
+    question = qapp.style().standardIcon(QStyle.StandardPixmap.SP_MessageBoxQuestion)
+    assert theme.COLORS['ciemny']['accent'].lower() in _icon_colours(question)
+    assert 'indicator:checked:disabled' in qapp.styleSheet()
+
+
 def test_old_icons_stay_in_the_program(theme):
     """Fugue and My_icons are not removed: the resources are still there (e.g. for a return)."""
     from PyQt5.QtGui import QIcon
