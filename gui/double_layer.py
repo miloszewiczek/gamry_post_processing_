@@ -455,6 +455,15 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             joined_data = pd.concat(data, axis=axis)
             return joined_data
 
+    def analysis_metadata(self) -> dict:
+        """Settings and files of the saved analysis (kept apart from the tables, for a later summary)."""
+        from core.experiments.analysis import describe_sources
+        tree = self.track.tree
+        rows = [{'potential_V': tree.topLevelItem(row).text(1), 'curve': tree.topLevelItem(row).text(2)}
+                for row in range(tree.topLevelItemCount())]
+        return {'parameters': {'method': 'Ia - Ic vs scan rate, Cdl = slope / 2', 'rows': rows},
+                'sources': describe_sources(self.experiments)}
+
     def create_analysis(self):
         raw_data, fitting_data = self.track.get_data()
 
@@ -468,6 +477,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                 cdl_analysis = DoubleLayerAnalysis(
                     name=name, 
                     data=data,
+                    metadata=self.analysis_metadata(),
                 )   
                 analysis_manager.add_analysis(cdl_analysis)
 

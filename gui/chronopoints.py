@@ -61,7 +61,11 @@ class ChronopointsCoreWidget(TafelCoreWidget):
         data = {'Chronopoints': data_to_add}
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:
-            analysis = ChronopointAnalysis(name = name, experiments = self.experiments, data = data)
+            from core.experiments.analysis import describe_sources
+            metadata = {'parameters': {'picked_times_s': [row[0] for row in self.data]},
+                        'sources': describe_sources([exp for _, _, exp in self.experiment_queue])}
+            analysis = ChronopointAnalysis(name = name, experiments = self.experiments, data = data,
+                                           metadata = metadata)
             analysis_manager.add_analysis(analysis)
 
 

@@ -211,7 +211,14 @@ class OverpotentialsWindow(QDialog):
         data = {'Overpotentials': overpotentials_vs_reference}
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:
-            overpotential_analysis = OverpotentialAnalysis(name = name, experiments = sample_experiments_dict, data = data)
+            from core.experiments.analysis import describe_sources
+            metadata = {'parameters': {'reaction': self.reference_potentials.currentText(),
+                                       'reaction_potential_V': self.reference_potential_line_edit.value(),
+                                       'densities_A_cm2': [(float(widget.text()), area_type.currentText())
+                                                           for widget, area_type in self.densities]},
+                        'sources': describe_sources(sample_experiments_list)}
+            overpotential_analysis = OverpotentialAnalysis(name = name, experiments = sample_experiments_dict,
+                                                           data = data, metadata = metadata)
             analysis_manager.add_analysis(overpotential_analysis)
 
     def strip(self):

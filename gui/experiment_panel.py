@@ -63,6 +63,7 @@ class ExperimentPanel(QWidget):
     itemsExported = pyqtSignal(list)
     plotRequested = pyqtSignal(list)
     parametersChanged = pyqtSignal()     # area, reference potential, Ru or ECSA changed
+    dataLoaded = pyqtSignal()            # files were added to the list
 
     def __init__(self, loader: ExperimentLoader, manager: ExperimentManager, analysis_manager: AnalysisManager, parent=None, settings=None):
         super().__init__(parent)
@@ -912,6 +913,8 @@ class ExperimentPanel(QWidget):
 
         for sample in touched_samples:
             self.refresh_sample_in_model(sample)
+        if touched_samples:
+            self.dataLoaded.emit()
 
         if skipped and show_report:
             max_listed = 20
@@ -1003,18 +1006,17 @@ class ExperimentPanel(QWidget):
                 experiments.append(obj)
         return experiments
 
-    def restore_pickle(self, pickle_obj_path):
-        import pickle
+    # ---- the state of the session: "Zapisz stan programu…", "Otwórz zapisany stan…" and the
+    #      automatic copies (gui/session_backup.py) use the same three keys
+    def session_state(self) -> dict:
+        return {'samples': self.manager.samples,
+                'analyses': self.analysis_manager.get_analyses(),
+                'dict_of_experiments': self.manager.dict_of_experiments}
 
-        file_name = get_file()
-        if file_name:
-            with open(file_name.with_suffix('.pkl'), 'rb') as f:
-                restored_data_dict = pickle.load(f)
-        else:
-            return
-
+    def apply_session_state(self, restored_data_dict: dict):
+        """Replace the measurements and the analyses with a saved state."""
         samples = restored_data_dict['samples']
-        analyses = restored_data_dict['analyses']
+        analyses = list(restored_data_dict['analyses'])
         dict_of_experiments = restored_data_dict['dict_of_experiments']
         self.manager.restore_experiments(samples, dict_of_experiments)
 
@@ -1028,21 +1030,27 @@ class ExperimentPanel(QWidget):
         self.model.removeRows(0, self.model.rowCount())
         for sample_obj in samples.values():
             self.refresh_sample_in_model(sample_obj)
+        # the analyses are replaced too (they used to be added to the ones already there)
+        self.analysis_manager.clear()
         self.analysis_manager.restore_analyses(analyses)
+
+    def restore_pickle(self, pickle_obj_path):
+        from gui.session_backup import load_session_file
+
+        file_name = get_file(filter='Stan programu (*.pkl *.pkl.gz);;Wszystkie pliki (*)')
+        if not file_name:
+            return
+        # automatic copies end with .pkl.gz; other names are read as .pkl, as before
+        if not (file_name.name.endswith('.pkl') or file_name.name.endswith('.pkl.gz')):
+            file_name = file_name.with_suffix('.pkl')
+        self.apply_session_state(load_session_file(file_name))
 
     def save_to_pickle(self):
         import pickle
-        analyses_obj = self.analysis_manager.get_analyses()
-        samples_obj = self.manager.samples
-        dict_of_experiments_obj = self.manager.dict_of_experiments
-
-        data_dict = {
-                                                'samples': samples_obj,
-                                                'analyses': analyses_obj,
-                                                'dict_of_experiments': dict_of_experiments_obj}
+        from gui.session_backup import write_atomic
 
         filename = get_save_filename()
-        if filename: 
-            with open(filename.with_suffix('.pkl'), 'wb') as f:
-                pickle.dump(data_dict, f)
+        if filename:
+            # the same format as before; written to a temporary file first, then swapped in
+            write_atomic(filename.with_suffix('.pkl'), pickle.dumps(self.session_state()))
 

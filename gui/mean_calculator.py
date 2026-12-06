@@ -126,7 +126,11 @@ class MeanCalculator(QDialog):
 
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:
+            from core.experiments.analysis import describe_sources
+            metadata = {'parameters': {'curve': 0, 'x': x_name, 'y': y_name},
+                        'sources': describe_sources(experiments)}
             analysis = MeanAnalysis(name = name,
                                     # short keys: they become Excel sheet names (max 31 characters)
-                                    data = {'Mean': summary, 'Interpolated': interpolated})
+                                    data = {'Mean': summary, 'Interpolated': interpolated},
+                                    metadata = metadata)
             analysis_manager.add_analysis(analysis)

@@ -19,9 +19,13 @@ class AnalysisTreeModel(QStandardItemModel):
 
         # Registering the callback
         self.manager.register_on_added(self._handle_analysis_added)
+        self.manager.register_on_cleared(self._handle_cleared)
 
         for analysis in self.manager.get_all():
             self._add_analysis_to_tree(analysis)
+
+    def _handle_cleared(self):
+        self.removeRows(0, self.rowCount())
 
     def _handle_analysis_added(self, analysis:BaseAnalysis):
 

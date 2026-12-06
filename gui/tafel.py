@@ -208,7 +208,13 @@ class TafelCoreWidget(QWidget):
 
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:
-            analysis = TafelAnalysis(name = name, experiments = self.experiments, data = data)
+            from core.experiments.analysis import describe_sources
+            # fitted range of each measurement (log10|j|), for a later summary of results
+            ranges = [(float(d['Selected xy'].iloc[:, 0].min()), float(d['Selected xy'].iloc[:, 0].max()))
+                      for d in self.data]
+            metadata = {'parameters': {'fit_ranges_log10_j': ranges},
+                        'sources': describe_sources([exp for _, _, exp in self.experiment_queue])}
+            analysis = TafelAnalysis(name = name, experiments = self.experiments, data = data, metadata = metadata)
             analysis_manager.add_analysis(analysis)
 
 

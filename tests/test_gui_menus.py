@@ -29,7 +29,9 @@ def test_every_action_is_in_exactly_one_menu(main_window):
         action = getattr(panel, name)
         assert in_menus.count(action) == 1, name
     assert in_menus.count(main_window.action_toggle_bottom) == 1         # Widok
-    assert len(in_menus) == len(ALL_ACTIONS) + 1
+    backup = main_window.session_backup                                   # Plik: automatic copies
+    assert in_menus.count(backup.action_restore) == 1 and in_menus.count(backup.action_enabled) == 1
+    assert len(in_menus) == len(ALL_ACTIONS) + 3
 
 
 def test_one_toolbar_with_text_and_menu_buttons(main_window):

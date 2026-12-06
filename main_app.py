@@ -70,6 +70,11 @@ class MainWindow(QMainWindow):
         self.main_splitter.setStretchFactor(1, 1)
         self.setCentralWidget(self.main_splitter)
 
+        # Automatic copies of the session (gui/session_backup.py); they only start working when
+        # the program is really started (start() in __main__), not when tests create a window
+        from gui.session_backup import SessionBackup
+        self.session_backup = SessionBackup(self)
+
         self._build_menus_and_toolbar()
         self._fit_to_screen()
         self.main_splitter.setSizes([440, self.width() - 440])
@@ -124,6 +129,12 @@ class MainWindow(QMainWindow):
                 self.toolbar.addWidget(button)
             else:
                 self.toolbar.addAction(item)
+
+        # Plik: automatic copies of the session
+        file_menu = self.menus['&Plik']
+        file_menu.addSeparator()
+        file_menu.addAction(self.session_backup.action_restore)
+        file_menu.addAction(self.session_backup.action_enabled)
 
         # Widok: show or hide the bottom panel (curves, analysis results, measurement details)
         self.action_toggle_bottom = QAction('&Dolny panel (krzywe, analizy, szczegóły)', self)
@@ -194,6 +205,11 @@ def handle_uncaught_exception(exc_type, exc_value, exc_traceback):
     details = "".join(traceback.format_exception(exc_type, exc_value, exc_traceback))
     print(details, file=sys.stderr)
 
+    # a copy of the session right away, in case the error is followed by a crash
+    backup = getattr(handle_uncaught_exception, 'session_backup', None)
+    if backup is not None:
+        backup.save_after_error()
+
     try:
         from PyQt5.QtWidgets import QMessageBox
         box = QMessageBox(QApplication.activeWindow())
@@ -219,6 +235,10 @@ if __name__ == '__main__':
     install_translations(app)
     mainwindow = MainWindow(argv)
     mainwindow.show()
+    # after a crash: "Przywrócić poprzednią sesję?"; then copies every few minutes and after analyses
+    mainwindow.session_backup.start()
+    handle_uncaught_exception.session_backup = mainwindow.session_backup
+    app.aboutToQuit.connect(mainwindow.session_backup.stop)
     app.exec_()
 
 

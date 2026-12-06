@@ -13,10 +13,28 @@ class AnalysisManager():
 
         self._analyses: List[BaseAnalysis] = []
         self._on_analysis_added_callbacks: List[Callable[[BaseAnalysis, None]]] = []
+        self._on_cleared_callbacks: List[Callable[[], None]] = []
         self.current_analysis_number = 1
 
     def register_on_added(self, callback: Callable[[BaseAnalysis], None]):
         self._on_analysis_added_callbacks.append(callback)
+
+    def unregister_on_added(self, callback: Callable[[BaseAnalysis], None]):
+        if callback in self._on_analysis_added_callbacks:
+            self._on_analysis_added_callbacks.remove(callback)
+
+    def register_on_cleared(self, callback: Callable[[], None]):
+        self._on_cleared_callbacks.append(callback)
+
+    def clear(self) -> None:
+        """Remove every analysis (before a saved state is restored, so nothing is doubled)."""
+        self._analyses.clear()
+        self.current_analysis_number = 1
+        for callback in self._on_cleared_callbacks:
+            try:
+                callback()
+            except Exception as e:
+                print(f'Callback failed during clear {e}')
 
     def add_analysis(self, analysis_obj: BaseAnalysis) -> None:
         """
@@ -31,6 +49,12 @@ class AnalysisManager():
 
         self._analyses.append(analysis_obj)
         self.current_analysis_number += 1
+
+        # metadata for a later summary of results; analyses from older saved states get it too
+        from datetime import datetime
+        metadata = analysis_obj.__dict__.setdefault('metadata', {})
+        metadata.setdefault('type', type(analysis_obj).__name__)
+        metadata.setdefault('created_at', datetime.now().isoformat(timespec='seconds'))
 
         for callback in self._on_analysis_added_callbacks:
             try:
