@@ -122,7 +122,8 @@ class Selector(BaseDataDialog):
         super().__init__()
         
         # 1. Modele i Widoki
-        self.source_model = QStandardItemModel()
+        from gui import theme
+        self.source_model = theme.track_item_colors(QStandardItemModel())   # colours follow the theme
         self.dest_model = QStandardItemModel()
         
         self.source_view = QTreeView()
@@ -149,6 +150,7 @@ class Selector(BaseDataDialog):
         for button in button_list:
             button.setContentsMargins(0,0,0,0)
             button.setMaximumWidth(30)
+            button.setProperty('compact', True)       # narrow: small padding in the theme (gui/theme.py)
 
         
         # Layout dla przycisków (pionowy)
@@ -398,8 +400,9 @@ class SelectorWithSample(Selector):
     def mark_as_analyzed(self):
         """Koloruje elementy, które aktualnie znajdują się w prawym oknie (są wybrane)"""
         # Definiujemy kolor tła (np. delikatny zielony) oraz alternatywnie tekst
-        analyzed_background = QBrush(QColor("#D4EDDA")) # Jasnozielony
-        analyzed_text = QBrush(QColor("#155724"))       # Ciemnozielony tekst dla kontrastu
+        from gui import theme                            # colours from gui/theme.py
+        analyzed_background = QBrush(theme.color('row_done_bg'))   # Jasnozielony
+        analyzed_text = QBrush(theme.color('row_done_text'))       # Ciemnozielony tekst dla kontrastu
 
         for row in range(self.source_model.rowCount()):
             sample_item = self.source_model.item(row, 0)
@@ -421,7 +424,7 @@ class SelectorWithSample(Selector):
             # Opcjonalnie: Jeśli chcesz pokolorować również rodzica (Sample), 
             # gdy choć jeden jego eksperyment był analizowany:
             if any_child_analyzed:
-                sample_item.setData(QBrush(QColor("#E2E3E5")), Qt.ItemDataRole.BackgroundRole) # Jasnoszary dla rodzica
+                sample_item.setData(QBrush(theme.color('row_sample_bg')), Qt.ItemDataRole.BackgroundRole) # Jasnoszary dla rodzica
 
         # Wymuszamy odświeżenie filtrów i widoków
         self.left_proxy.invalidateFilter()
@@ -668,7 +671,8 @@ class Tracker(QWidget):
 
     def add_delete_button(self, item):
         delete_btn = QPushButton()
-        delete_btn.setIcon(QIcon(":minus-button.png"))
+        from gui import theme
+        delete_btn.setIcon(theme.icon(":minus-button.png"))
         delete_btn.clicked.connect(lambda: self.remove_row(item))
         delete_btn.setStyleSheet("QPushButton { border: none; background: transparent; }")
         

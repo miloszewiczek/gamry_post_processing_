@@ -1,6 +1,8 @@
 """Yellow bar in analysis windows: the electrode area of some measurements is not set."""
 from PyQt5.QtWidgets import QLabel
 
+from gui import theme
+
 DEFAULT_AREA = 1      # the area every measurement has until it is set
 
 
@@ -28,8 +30,7 @@ class AreaWarning(QLabel):
     def __init__(self, sample_dict: dict, parent=None):
         super().__init__(parent)
         self.setWordWrap(True)
-        self.setStyleSheet('background: #fff3b0; color: #4a3b00; border: 1px solid #e0c200;'
-                           'border-radius: 3px; padding: 4px;')
+        theme.style(self, theme.WARNING_BAR)
         total = sum(len(v) for v in sample_dict.values())
         self.missing = experiments_without_area(sample_dict)
         self.setText(area_warning_text(self.missing, total))

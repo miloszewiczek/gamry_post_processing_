@@ -31,7 +31,9 @@ def test_every_action_is_in_exactly_one_menu(main_window):
     assert in_menus.count(main_window.action_toggle_bottom) == 1         # Widok
     backup = main_window.session_backup                                   # Plik: automatic copies
     assert in_menus.count(backup.action_restore) == 1 and in_menus.count(backup.action_enabled) == 1
-    assert len(in_menus) == len(ALL_ACTIONS) + 3
+    theme_menu = [a for a in main_window.menus['&Widok'].actions() if a.menu() is not None]
+    assert [a.text() for a in theme_menu] == ['&Motyw']                     # Widok → Motyw
+    assert len(in_menus) == len(ALL_ACTIONS) + 3 + 1
 
 
 def test_one_toolbar_with_text_and_menu_buttons(main_window):

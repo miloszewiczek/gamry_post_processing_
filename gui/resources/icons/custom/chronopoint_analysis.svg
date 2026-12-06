@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- chronopoints: drawn for Gamry Processer in the style of Tabler Icons (24 x 24, line 2) -->
+  <path d="M3 3v18h18" />
+  <path d="M6 5c1 6 3 9 6 10.5c2 1 5 1.5 9 1.5" />
+  <path d="M12 15.5v5.5" />
+  <path d="M12 15.5m-1.5 0a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0 -3 0" />
+</svg>

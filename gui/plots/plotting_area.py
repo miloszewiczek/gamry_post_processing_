@@ -15,6 +15,7 @@ from core.experiments import Experiment
 from matplotlib.widgets import SpanSelector
 from scipy.stats import linregress
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
+from gui import theme
 from gui.plots.plot_units import (quantity_of, show_in_units, with_prefix, DELTA_I, TAFEL_DERIVATIVE,
                              robust_limits, choose_scale, tick_text)
 
@@ -25,7 +26,19 @@ ColorRole = Qt.UserRole + 1
 EMPTY_PLOT_HINT = 'Zaznacz pomiary na liście i kliknij „Dodaj zaznaczone do wykresu”'
 
 
-class PlotToolbar(NavigationToolbar):
+class ThemedToolbar(NavigationToolbar):
+    """Matplotlib's toolbar with the line icons of the program (gui/theme.py)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from PyQt5.QtCore import QSize
+        self.setIconSize(QSize(20, 20))
+
+    def _icon(self, name):
+        return theme.plot_toolbar_icon(name) or super()._icon(name)
+
+
+class PlotToolbar(ThemedToolbar):
     """Matplotlib toolbar with Polish tooltips. "Configure subplots" is left out: the margins
     of the main plot are set automatically, so the curves and axis labels are never cut off."""
     toolitems = [
@@ -93,6 +106,7 @@ class PlottingCanvas(FigureCanvas):
         # legend always fit, also after resizing the window
         self.fig = Figure(figsize = (5, 4), dpi=100, layout = 'constrained' if auto_margins else None)
         super().__init__(self.fig)
+        theme.follow_plot(self)                # dark on the screen in the dark theme (gui/theme.py)
         self.axes = self.fig.add_subplot(111)
         self.selected_point_scatter = None
         self.selected_point_annotate = None
@@ -250,8 +264,9 @@ class OCPPlot(FigureCanvas):
     def __init__(self, figsize = (3,4), dpi = 100, label = None):
         self.fig = Figure(figsize = figsize, dpi = dpi)
         super().__init__(self.fig)
+        theme.follow_plot(self)                # dark on the screen in the dark theme (gui/theme.py)
 
-        self.toolbar = NavigationToolbar(self)
+        self.toolbar = ThemedToolbar(self)
         self.save_name = 'OCP'                            # proposed by "Zapisz wykres…"
         # Axes settings
         self.label = label
@@ -522,12 +537,12 @@ class PlottingArea(QWidget):
         my_layout.setContentsMargins(0, 0, 0, 0)
         self.btn = QPushButton('Dodaj zaznaczone do wykresu')
         self.btn.setToolTip('Dodaj zaznaczone pomiary do wykresu')
+        theme.style(self.btn, theme.PRIMARY_BUTTON)       # the main action, in the accent colour
 
         # Yellow bar above the plot: curves left out (other axes) or E and E_iR mixed
         self.notice = QLabel()
         self.notice.setWordWrap(True)
-        self.notice.setStyleSheet('background: #fff3b0; color: #4a3b00; border: 1px solid #e0c200;'
-                                  'border-radius: 3px; padding: 4px;')
+        theme.style(self.notice, theme.WARNING_BAR)
         self.notice.hide()
         self.Canvas.plotStatus.connect(self.show_status)
 
@@ -565,6 +580,7 @@ class DoubleLayerCanvas(FigureCanvas):
     def __init__(self):
         self.fig = Figure(figsize=(10, 4.5), dpi=100, layout='constrained')
         super().__init__(self.fig)
+        theme.follow_plot(self)                # dark on the screen in the dark theme (gui/theme.py)
 
         self.toolbar = AnalysisPlotToolbar(self)
 
@@ -768,6 +784,7 @@ class TafelCanvas(FigureCanvas):
         # constrained layout: the axis titles always fit, without tight_layout calls
         self.fig = Figure(figsize=(10, 6), dpi=100, layout='constrained')
         super().__init__(self.fig)
+        theme.follow_plot(self)                # dark on the screen in the dark theme (gui/theme.py)
         
         # Tworzymy pierwszy wykres (górny)
         self.tafel_cv = self.fig.add_subplot(2, 1, 1)
@@ -890,6 +907,7 @@ class ChronopointCanvas(FigureCanvas):
         # constrained layout: the axis titles always fit (the "T [s]" title used to be cut off)
         self.fig = Figure(figsize=(10, 6), dpi=100, layout='constrained')
         super().__init__(self.fig)
+        theme.follow_plot(self)                # dark on the screen in the dark theme (gui/theme.py)
         
         self.ax = self.fig.add_subplot(1,1,1)
         self.ax.set_xlabel(quantity_of('T [s]').label())

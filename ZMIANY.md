@@ -1,6 +1,6 @@
 # Zmiany w programie Gamry Processer
 
-Ten plik opisuje prace na gałęziach `restructure`, `nowe-gui` i `ulepszenia-2`, połączone potem z `main`.
+Ten plik opisuje prace na gałęziach `restructure`, `nowe-gui`, `ulepszenia-2` i `motyw`, połączone potem z `main`.
 
 Punktem odniesienia jest **pierwotna wersja** programu, czyli `origin/main`, commit `a4f6fd8`.
 Na końcu jest lista zmian, które **mogły zmienić wyniki** względem tej wersji.
@@ -29,7 +29,7 @@ Krótko:
 - Usunięte nieużywane skrypty i resztki odtwarzacza muzyki. Można je odzyskać z historii gita.
 - Usunięty kod, którego nie dało się uruchomić.
 - Lista pakietów w `requirements.txt`, README po polsku.
-- Testy (pytest), uruchamiane jednym poleceniem; teraz 202 testy.
+- Testy (pytest), uruchamiane jednym poleceniem; teraz 217 testów.
 - Pliki wyników i pliki doktoratu zostają na dysku, ale nie trafiają do repozytorium.
 
 ### Okno główne
@@ -137,6 +137,21 @@ Dotyczy okien: CDL i ECSA, Nadpotencjały, Tafel, Chronopunkty, Średnia krzywa 
   - pliki robocze w ignorowanym folderze `lokalne/`; stare środowisko `venv/` przeniesione poza projekt;
   - VS Code nie pokazuje w drzewie plików `__pycache__`, `.pytest_cache` i `.DS_Store`.
 
+### Etap „motyw”
+
+- ***Widok → Motyw*:** Jasny, Ciemny albo Zgodny z systemem (domyślnie). Zmiana działa od razu, bez ponownego
+  uruchomienia; wybór zostaje zapamiętany. Przy „Zgodny z systemem” program zmienia się razem z macOS.
+- **Nowy wygląd okien** w obu motywach: jasne, spokojne tło, białe pola, niebieskie wyróżnienia, zaokrąglone przyciski,
+  wyraźne pola wyboru, cienkie paski przewijania. Wszystkie kolory są w jednym pliku, `gui/theme.py`.
+- **Ikony liniowe** w stylu Tabler (licencja MIT) na pasku narzędzi, w menu, na liście pomiarów i na pasku wykresu.
+  Ikony z `My_icons` (CDL, Tafel, chronopunkty, nadpotencjały, DearEIS, Origin, HDF5, ECSA, LabPlot) są przerysowane
+  w tym samym stylu, oryginały zostały. Ikony zmieniają kolor razem z motywem. Ikony Fugue zostały w zasobach.
+- **Wykresy:** w ciemnym motywie wykres na ekranie jest ciemny (tło, osie, podpisy), a krzywe zachowują swoje kolory.
+  **Zapisane obrazy są zawsze jasne**, takie same jak dotąd. Mini Origin zostaje jasny.
+- **Paski i kolory stanu** (niebieski pasek z instrukcją, żółte ostrzeżenia, kolory próbek na liście: przeliczone wszystkie pomiary,
+  część pomiarów, żaden) mają wersje dla ciemnego motywu.
+- Okna zapisu i wyboru plików oraz okno wyboru koloru są oknami macOS i zmieniają się razem z motywem.
+
 ---
 
 ## 2. Jak wykonać każdą analizę
@@ -238,7 +253,7 @@ Otwiera zaznaczone pomiary EIS w zewnętrznym programie DearEIS. Instalacja jest
 
 Po pobraniu tej wersji:
 
-1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `202 passed`.
+1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `217 passed`.
 2. **Własne dane:** wczytaj jeden folder i ustaw powierzchnię, elektrodę odniesienia i Ru.
    - Na wykresie powinno być „E vs RHE” i prąd w mA/cm².
    - Bez ustawionych parametrów powinno być „E vs odn.” i „I”.
@@ -265,6 +280,11 @@ Wszystkie późniejsze zmiany okien (menu, osie, okna analiz, tłumaczenie, zapi
 Etap „ulepszenia-2” też **nie zmienił wyników**. Po każdym kroku porównano wyniki wszystkich analiz dla plików
 z `input/` z wynikami sprzed etapu: są identyczne. Pliki z Mini Origin (PNG, PDF, SVG) zapisane nową metodą są
 takie same jak dawniej: ten sam rozmiar w pikselach, PNG identyczny co do piksela, PDF i SVG z tą samą treścią.
+
+Etap „motyw” też **nie zmienił wyników ani eksportów**. Po każdym kroku porównano wyniki wszystkich analiz dla plików
+z `input/` z wynikami sprzed etapu: są identyczne. Wykresy z okna głównego, CDL, Tafela, chronopunktów, Mini Origin
+i OCP zapisane w jasnym i w ciemnym motywie (jak na ekranie i 12 × 8 cm z przycięciem) są identyczne co do piksela
+z zapisanymi przed etapem.
 
 | Co | Dawniej | Teraz | Kiedy wynik jest inny |
 |---|---|---|---|
@@ -305,7 +325,9 @@ Najważniejsze otwarte sprawy:
 - **Menedżer elektrod odniesienia:** jest po angielsku i ma ciasny układ. Elektroda zapisana bez żadnej kalibracji
   znika po ponownym uruchomieniu (tak było i wcześniej), więc dodawaj elektrodę od razu z kalibracją.
 - **Drobne:** ostrzeżenie Qt o układzie przy otwieraniu okienka powierzchni (`AreaDialogBox`); nieużywane okno
-  podglądu sekwencji Gamry (`SequenceViewer`); podział `gui/plots/plotting_area.py` na mniejsze pliki.
+  podglądu sekwencji Gamry (`SequenceViewer`); podział `gui/plots/plotting_area.py` na mniejsze pliki;
+  wykres Tafela zapisany drugi raz z tego samego okna różni się od pierwszego zapisu o kilkanaście pikseli
+  (tak było już przed etapem „motyw”).
 - **Inne:**
   - pH ustawiane globalnie;
   - podgląd danych na żywo;

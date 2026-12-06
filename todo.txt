@@ -63,3 +63,16 @@ Repository clean-up (stage "ulepszenia-2", decided with the user on 2026-12-06)
 - Results summary in one table (put off by the user on 2026-12-05; remember it when designing
   how analyses are saved): every analysis now has metadata (type, date, window settings,
   source files: BaseAnalysis.metadata, describe_sources) to build it from, without recalculating.
+
+Theme (stage "motyw", 2026-12-06)
+- Tafel window: saving the same plot a second time gives a PNG that differs from the first
+  save in 21 pixels (y 141-179, x 619-655 at 800x500 px). The code before the theme
+  (main, ca99d70) gives the same difference, so it is not caused by the theme; find out what
+  changes after the first draw / save (e.g. the span selection or the fitted line).
+- gui/analyses/double_layer.py still sets its own colours on the export, calculate and save
+  buttons (#15803D, #2a75ad); make_primary / plain override them, so they have no effect.
+  Remove them or use theme.PRIMARY_BUTTON when that window is next changed.
+- Native macOS dialogs (save / open file, colour) follow the theme through the macOS
+  appearance; CustomMultiFolderDialog (Wczytaj folder…) is a Qt dialog and uses the theme.
+- Old icons (Fugue, My_icons) stay in gui/resources; every icon the program shows now
+  comes from gui/resources/icons (theme.icon). Remove the old ones only with the user's consent.

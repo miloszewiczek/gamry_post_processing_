@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- overpotentials: drawn for Gamry Processer in the style of Tabler Icons (24 x 24, line 2) -->
+  <path d="M5 8h2v9" />
+  <path d="M7 11.5a4.5 4.5 0 0 1 9 0v9.5" />
+</svg>

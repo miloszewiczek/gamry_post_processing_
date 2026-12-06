@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
+     stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <!-- analyses to Excel (LabPlot): drawn for Gamry Processer in the style of Tabler Icons (24 x 24, line 2) -->
+  <path d="M12 20h-7a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v7" />
+  <path d="M3 9h18" />
+  <path d="M6 16l3 -3l3 2l3 -3" />
+  <path d="M18 15v6" />
+  <path d="M15.5 18.5l2.5 2.5l2.5 -2.5" />
+</svg>

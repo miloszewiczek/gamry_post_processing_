@@ -23,6 +23,7 @@ from core.experiments.sample import Sample
 from gui.widgets.small_widgets import TreeFilterProxyModel
 from gui.widgets.pandas_viewer import DataPreviewDialog
 from gui.resources import qrc_resources
+from gui import theme
 
 
 class ExperimentInfoDialog(QDialog):
@@ -74,7 +75,7 @@ class ExperimentPanel(QWidget):
         
         # 1. Inicjalizacja Modelu i Widoku
         self.tree_view = QTreeView()
-        self.model = QStandardItemModel()
+        self.model = theme.track_item_colors(QStandardItemModel())   # sample colours follow the theme
         self.model.setHorizontalHeaderLabels(['Pomiar', 'Typ / tag', 'ID'])
 
         self.proxy_model = TreeFilterProxyModel()
@@ -121,7 +122,7 @@ class ExperimentPanel(QWidget):
     def _init_actions(self):
         def action(icon, text, slot, shortcut=None, icon_text=None, tip=None, parent=self):
             """A QAction with a Polish name; icon_text is the short label shown in the toolbar."""
-            act = QAction(QIcon(icon), text, parent)
+            act = QAction(theme.icon(icon), text, parent)       # line icon in the colour of the theme
             if shortcut:
                 act.setShortcut(shortcut)
             if icon_text:
@@ -529,7 +530,7 @@ class ExperimentPanel(QWidget):
                     item = self.model.item(row)
                     if item and item.data(Qt.UserRole) == sample:
                         items_to_color.append(item)
-            self.color_items(items_to_color, QColor('green'))
+            self.color_items(items_to_color, theme.color('batch_bg'))
 
         batch_act.triggered.connect(process_sample_and_ui)
         
@@ -950,17 +951,17 @@ class ExperimentPanel(QWidget):
             self.model.appendRow(parent_item)
         
         parent_item.setRowCount(0)
-        color = 'yellow'
+        color = 'status_partial'
         
         process_status = [exp.isProcessed for exp in sample]
         if all(process_status):
-            color = 'green'
+            color = 'status_ok'
         elif any(process_status):
-            color = 'yellow'
+            color = 'status_partial'
         elif not all(process_status):
-            color = 'red'
+            color = 'status_bad'
 
-        parent_item.setForeground(QColor(color))
+        parent_item.setForeground(theme.color(color))      # colours from gui/theme.py
         for exp in sample.experiments:
             self.add_experiment_to_item(parent_item, exp)
 
@@ -971,7 +972,7 @@ class ExperimentPanel(QWidget):
         child_name.setData(exp, Qt.UserRole)
         
         if hasattr(exp, 'processed_data'):
-            child_name.setForeground(QColor('green'))
+            child_name.setForeground(theme.color('status_ok'))
 
         parent_item.appendRow([child_name, child_class, child_id])
 

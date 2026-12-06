@@ -2,14 +2,16 @@ from core import ExperimentLoader, ExperimentManager, analysis_manager
 from gui.experiment_panel import ExperimentPanel
 from gui.plots.plotting_area import PlottingArea, PlotManagerPanel
 from core.experiments import *
-from PyQt5.QtWidgets import QApplication, QMainWindow, QSplitter, QTabWidget, QToolBar, QToolButton, QAction
-from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QTranslator
+from PyQt5.QtWidgets import (QApplication, QMainWindow, QSplitter, QTabWidget, QToolBar, QToolButton, QAction,
+                             QActionGroup)
+from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QSize, QTranslator
 from sys import argv
 import sys
 import traceback
 from gui.configuration.config import defaults
 from gui.analyses.analysis_window import AnalysisWindow
 from gui.dialogs.measurement_details import MeasurementDetails
+from gui import theme
 
 # Ustawiamy metadane aplikacji raz na samym początku
 
@@ -118,6 +120,7 @@ class MainWindow(QMainWindow):
             self.menus[title] = menu
 
         self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.toolbar.setIconSize(QSize(18, 18))              # line icons (gui/theme.py)
         for item in self.experiment_panel.toolbar_layout():
             if item is None:
                 self.toolbar.addSeparator()
@@ -126,7 +129,9 @@ class MainWindow(QMainWindow):
                 menu = self.menus[item]
                 button = QToolButton(self.toolbar)
                 button.setText(item.replace('&', ''))
-                button.setIcon(next(a.icon() for a in menu.actions() if not a.isSeparator()))
+                name = f"menu:{item.replace('&', '')}"           # its own icon, else the first action's
+                button.setIcon(theme.icon(name) if name in theme.ICONS
+                               else next(a.icon() for a in menu.actions() if not a.isSeparator()))
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
                 button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
                 button.setMenu(menu)
@@ -150,6 +155,22 @@ class MainWindow(QMainWindow):
         self.action_toggle_bottom.toggled.connect(self.set_bottom_panel_visible)
         self.menus['&Widok'] = self.menuBar().addMenu('&Widok')
         self.menus['&Widok'].addAction(self.action_toggle_bottom)
+
+        # Widok → Motyw: light, dark or as the system; switched at once, remembered for the next start
+        theme_menu = self.menus['&Widok'].addMenu('&Motyw')
+        self.theme_actions = QActionGroup(self)
+        self.theme_actions.setExclusive(True)
+        for key, text in theme.MODES.items():
+            action = QAction(text, self, checkable=True)
+            action.setData(key)
+            action.setChecked(key == theme.mode())
+            self.theme_actions.addAction(action)
+            theme_menu.addAction(action)
+        self.theme_actions.triggered.connect(self.set_theme)
+
+    def set_theme(self, action):
+        theme.set_mode(action.data())
+        theme.apply_theme(QApplication.instance())
 
     def _fit_to_screen(self):
         """Start at a size that fits the screen (e.g. MacBook Air), with room for the Dock."""
@@ -238,6 +259,7 @@ if __name__ == '__main__':
 
     app = QApplication(argv)
     install_translations(app)
+    theme.apply_theme(app)              # Widok → Motyw (light, dark or as the system)
     mainwindow = MainWindow(argv)
     mainwindow.show()
     # after a crash: "Przywrócić poprzednią sesję?"; then copies every few minutes and after analyses
