@@ -226,7 +226,6 @@ core/                    obliczenia
                          symbole jednostek (unicode_mapping.py)
 gui/                     okna i widżety programu
   experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
-  parameters_dialog.py   okno Parametry pomiaru (powierzchnia, elektroda odniesienia, Ru)
   analysis_window.py     lista analiz
   double_layer.py        Cdl i ECSA
   overpotentials.py      nadpotencjały
@@ -239,9 +238,13 @@ gui/                     okna i widżety programu
   plot_units.py          podpisy osi i jednostki (A, mA, µA) na wykresach
   save_plot.py           wspólne „Zapisz wykres…” i pamiętanie folderu zapisu
   session_backup.py      automatyczne kopie sesji i przywracanie po awarii
-  area_warning.py        ostrzeżenie o braku powierzchni elektrody
-  measurement_details.py karta „Szczegóły pomiaru”
   plotting_area.py, painting.py   wykresy i kolory krzywych
+  dialogs/               okna i panele o pomiarach:
+    parameters_dialog.py okno Parametry pomiaru (powierzchnia, elektroda odniesienia, Ru)
+    reference_manager.py menedżer elektrod odniesienia (kalibracje z pomiarów OCP)
+    gamry_sequence.py    sekwencje Gamry (.GSequence): wybór wartości ze zmiennych sekwencji
+    measurement_details.py  karta „Szczegóły pomiaru”
+    area_warning.py      ostrzeżenie o braku powierzchni elektrody
   widgets/               wspólne elementy okien:
     small_widgets.py     listy wyboru pomiarów, pola liczb, okno wyboru punktu (np. Ru z EIS)
     pandas_viewer.py     tabele wyników i podgląd danych pomiaru

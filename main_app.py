@@ -9,7 +9,7 @@ import sys
 import traceback
 from gui.configuration.config import defaults
 from gui.analysis_window import AnalysisWindow
-from gui.measurement_details import MeasurementDetails
+from gui.dialogs.measurement_details import MeasurementDetails
 
 # Ustawiamy metadane aplikacji raz na samym początku
 

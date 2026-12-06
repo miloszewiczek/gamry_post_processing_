@@ -11,7 +11,7 @@ from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelection
 from core import ExperimentLoader, ExperimentManager, Experiment
 from gui.widgets.gui_functions import open_file_in_system_editor, open_folder_in_explorer
 from gui.widgets.gui_functions import load_data, load_files, load_folder
-from gui.parameters_dialog import AreaDialogBox, AreaDialog
+from gui.dialogs.parameters_dialog import AreaDialogBox, AreaDialog
 from gui.configuration.config import icon_path
 from core.experiments.sample import Sample
 from gui.widgets.small_widgets import TreeFilterProxyModel, SelectorWithSample
@@ -93,7 +93,7 @@ class ChronopointsAnalysisWindow(QDialog):
 
 
         self._bootstrap_data(selected_indices)
-        from gui.area_warning import AreaWarning
+        from gui.dialogs.area_warning import AreaWarning
         self.area_warning = AreaWarning(selected_indices)   # only a message, the calculation is unchanged
         self.build_ui()
 

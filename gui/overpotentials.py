@@ -36,7 +36,7 @@ class OverpotentialsWindow(QDialog):
 
         self.bootstrap_data(sample_dict)
         self.selector = SelectorWithSample(sample_dict)
-        from gui.area_warning import AreaWarning
+        from gui.dialogs.area_warning import AreaWarning
         self.area_warning = AreaWarning(sample_dict)      # only a message, the calculation is unchanged
 
         # Since we go to A/cm2, we have to divide by 1000 or multiply by 0.001

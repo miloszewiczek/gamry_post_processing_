@@ -83,7 +83,7 @@ def test_damaged_file_falls_back_to_the_backup(folders):
 def test_reference_window_saves_to_the_user_file(qapp, folders):
     template, data = folders
     before = template.read_bytes()
-    from gui.reference_manager import ReferenceManagerWindow
+    from gui.dialogs.reference_manager import ReferenceManagerWindow
     window = ReferenceManagerWindow()
     config.references.create_electrode('Hg2Cl2/Hg (3M KCl)', 'OKNO').add_data(
         '2026-12-06 13:00:00', 'OCP3.DTA', 10.0, 0.2, None)

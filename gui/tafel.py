@@ -50,7 +50,7 @@ class TafelAnalysisWindow(QDialog):
 
     def build_ui(self):
         from gui.analysis_frame import analysis_layout, ButtonRow
-        from gui.area_warning import AreaWarning
+        from gui.dialogs.area_warning import AreaWarning
         # Tafel slopes use j_GEO: warn when the area is not set (the calculation is unchanged)
         self.area_warning = AreaWarning(self.selected_indices)
         self.save_plot_btn = QPushButton('Zapisz wykres…')

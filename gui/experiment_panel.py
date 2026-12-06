@@ -18,7 +18,7 @@ from gui.widgets.gui_functions import (
     load_files, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
 )
 from gui.widgets.gui_functions import origin_available, delete_shortcuts
-from gui.parameters_dialog import AreaDialog
+from gui.dialogs.parameters_dialog import AreaDialog
 from core.experiments.sample import Sample
 from gui.widgets.small_widgets import TreeFilterProxyModel
 from gui.widgets.pandas_viewer import DataPreviewDialog
