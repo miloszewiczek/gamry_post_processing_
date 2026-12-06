@@ -59,14 +59,14 @@ Jeśli masz kilka wersji Pythona, wskaż właściwą, np. `py -3.13 -m venv .ven
 Eksport do Origin wymaga zainstalowanego programu Origin i pakietu `originpro`:
 
 ```bat
-.venv\Scripts\python -m pip install -r requirements_win.txt
+.venv\Scripts\python -m pip install -r requirements-win.txt
 ```
 
 Bez internetu można zainstalować go z folderu [paczki_offline_windows/](paczki_offline_windows/).
 Pakiety w tym folderze są przygotowane dla Pythona 3.13 na Windows (64-bit):
 
 ```bat
-.venv\Scripts\python -m pip install --no-index --find-links paczki_offline_windows -r requirements_win.txt
+.venv\Scripts\python -m pip install --no-index --find-links paczki_offline_windows -r requirements-win.txt
 ```
 
 Ten folder zawiera tylko pakiety potrzebne do Origin. Resztę i tak trzeba zainstalować z `requirements.txt`.

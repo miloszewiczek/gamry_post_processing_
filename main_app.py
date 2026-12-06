@@ -1,9 +1,8 @@
 from core import ExperimentLoader, ExperimentManager, analysis_manager
 from gui.experiment_panel import ExperimentPanel
 from gui.plotting_area import PlottingArea, PlotManagerPanel
-from gui.toolbar import MainToolbar
 from core.experiments import *
-from PyQt5.QtWidgets import QApplication, QMainWindow, QSplitter, QTabWidget, QToolButton, QAction
+from PyQt5.QtWidgets import QApplication, QMainWindow, QSplitter, QTabWidget, QToolBar, QToolButton, QAction
 from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QTranslator
 from sys import argv
 import sys
@@ -14,6 +13,12 @@ from gui.measurement_details import MeasurementDetails
 
 # Ustawiamy metadane aplikacji raz na samym początku
 
+
+class MainToolbar(QToolBar):
+    """The single toolbar of the main window (formerly gui/toolbar.py); it can be moved."""
+    def __init__(self, title, parent = None):
+        super().__init__(title, parent)
+        self.setMovable(True)
 
 
 class MainWindow(QMainWindow):

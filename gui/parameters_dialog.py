@@ -263,7 +263,7 @@ class AreaDialog(BaseDataDialog):
 
         sequence_path = getattr(self.experiments[0], 'gsequence', None)
 
-        from .xml_reader import VariableSelector
+        from .gamry_sequence import VariableSelector
         VariableSelector({"Final reference potential": self.final_potential,
                         "Ru": self.Ru_box,
                         "Geometrical Area": self.value_box},

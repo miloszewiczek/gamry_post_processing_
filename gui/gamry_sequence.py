@@ -1,3 +1,8 @@
+"""
+Gamry sequence files (.GSequence, XML): reading the variables defined in a sequence and
+VariableSelector, the window that sets a value of the "Parametry pomiaru" window from such a
+variable. SequenceViewer (the whole tree of a sequence) is not opened by the program yet.
+"""
 import xml.etree.ElementTree as ET
 from PyQt5.QtWidgets import (QTreeView, QTextEdit, QHBoxLayout, QSplitter, QWidget, 
                              QMainWindow, QApplication, QDialog, QComboBox, QLabel, 
