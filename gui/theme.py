@@ -1,9 +1,10 @@
 """
 The theme of the program: light, dark or the same as the system (Widok → Motyw). One place for the
-colours of the windows: the bars, the highlighted buttons, the colours of the samples in the lists.
-
-The light colours are the ones the program always used. The colours of the curves and of the data
-are not part of the theme, and nothing here changes a calculation or an export.
+look of the windows: the colours (window, lists, bars, buttons, samples), the style sheet (rounded
+fields and buttons, slim scroll bars, tabs underlined in the accent colour) and the icons (one set
+of line icons, drawn in the colour of the theme). The colours of the curves and of the data are not
+part of the theme; plots are saved in the light colours; nothing here changes a calculation or an
+export.
 
     theme.apply_theme(app)            at start and after set_mode(); also follows the system
     theme.style(widget, template)     a style sheet with {names} from COLORS, kept up to date
@@ -12,19 +13,24 @@ are not part of the theme, and nothing here changes a calculation or an export.
     theme.on_change(callback)         callback(dark: bool) after every change
     theme.follow_plot(canvas)         a plot on the screen in the colours of the theme
     with theme.light_plot(figure):    ... saved in the colours of today, whatever the theme
+    theme.icon(':file-load.png')      the line icon (gui/resources/icons) for a resource name
 
 On macOS the native controls (buttons, lists, file dialogs) are switched as well, through the
 Cocoa API called with ctypes (no extra package). Elsewhere the theme sets only the colours here.
 """
+import atexit
 import ctypes
 import ctypes.util
+import shutil
 import sys
+import tempfile
 import weakref
 from contextlib import contextmanager
+from pathlib import Path
 
-from PyQt5.QtCore import QObject, QSettings, Qt, pyqtSignal
-from PyQt5.QtGui import QBrush, QColor
-from PyQt5.QtWidgets import QApplication
+from PyQt5.QtCore import QByteArray, QObject, QPoint, QRect, QRectF, QSettings, QSize, Qt, pyqtSignal
+from PyQt5.QtGui import QBrush, QColor, QIcon, QIconEngine, QPainter, QPalette, QPixmap
+from PyQt5.QtWidgets import QApplication, QStyleFactory
 
 SETTINGS_KEY = 'wyglad/motyw'
 MODES = {'jasny': 'Jasny', 'ciemny': 'Ciemny', 'system': 'Zgodny z systemem'}
@@ -32,21 +38,27 @@ DEFAULT_MODE = 'system'
 
 COLORS = {
     'jasny': dict(
-        accent='#2563EB', accent_text='white',                                 # the main action of a window
+        window='#F5F6F8', surface='#FFFFFF', surface_alt='#EEF0F3', border='#D5D9E0',   # the windows
+        control_border='#9AA3AE',                                             # check boxes, radio buttons
+        text='#1F2328', muted='#5B6470',                                      # texts and hints
+        accent='#2563EB', accent_hover='#1D4ED8', accent_text='white',        # the main action of a window
+        selection_bg='#DCE8FF', selection_text='#1F2328',                     # selected rows
         info_bg='#e8f0fe', info_text='#1e3a8a', info_border='#bfd3f6',        # light-blue bar
         warn_bg='#fff3b0', warn_text='#4a3b00', warn_border='#e0c200',        # yellow bar
-        muted='gray',                                                         # hints
-        status_ok='green', status_partial='yellow', status_bad='red',         # samples: processed or not
-        batch_bg='green',                                                     # a sample after "process all"
+        status_ok='#15803D', status_partial='#B45309', status_bad='#B91C1C',  # samples: processed or not
+        batch_bg='#DCFCE7',                                                   # a sample after "process all"
         row_done_bg='#D4EDDA', row_done_text='#155724', row_sample_bg='#E2E3E5',   # analysed in a window
         # plots: the colours matplotlib draws with (see follow_plot); the files always get these
         plot_bg='white', plot_text='black', plot_axis='black', plot_legend_edge='0.8', plot_blue='blue',
     ),
     'ciemny': dict(
-        accent='#3B82F6', accent_text='white',
+        window='#1E1F22', surface='#26282C', surface_alt='#2F3237', border='#3D4148',
+        control_border='#8B939E',
+        text='#E6E8EB', muted='#9AA3AE',
+        accent='#3B82F6', accent_hover='#60A5FA', accent_text='white',
+        selection_bg='#1E3A6B', selection_text='#FFFFFF',
         info_bg='#1E2A44', info_text='#C7D8F8', info_border='#2F4A7A',
         warn_bg='#3A3212', warn_text='#F5E08A', warn_border='#6B5A1A',
-        muted='#9AA3AE',
         status_ok='#4ADE80', status_partial='#FBBF24', status_bad='#F87171',
         batch_bg='#14532D',
         row_done_bg='#1F3A2A', row_done_text='#86EFAC', row_sample_bg='#3A3D42',
@@ -58,8 +70,80 @@ INFO_BAR = ('background: {info_bg}; color: {info_text}; border: 1px solid {info_
             'border-radius: 3px; padding: 4px;')
 WARNING_BAR = ('background: {warn_bg}; color: {warn_text}; border: 1px solid {warn_border};'
                'border-radius: 3px; padding: 4px;')
-PRIMARY_BUTTON = 'background-color: {accent}; color: {accent_text}; font-weight: bold; padding: 5px;'
+PRIMARY_BUTTON = ('QPushButton {{ background-color: {accent}; color: {accent_text}; border: none; '
+                  'font-weight: bold; }} QPushButton:hover {{ background-color: {accent_hover}; }} '
+                  'QPushButton:disabled {{ background-color: {border}; color: {muted}; }}')
 HINT = 'color: {muted}'
+
+# the style sheet of the whole program ({names}: colours above; {chevron}: a small arrow in the
+# colour of the text; {check}: the tick of a check box). Combo boxes, spin boxes, check boxes and group boxes keep the drawing of
+# the Fusion style (with the colours of the theme): it fits, and keeps their arrows and sizes.
+APP_STYLE = """
+QMainWindow, QDialog {{ background: {window}; }}
+QToolBar {{ background: {window}; border: none; border-bottom: 1px solid {border}; padding: 3px 6px; spacing: 3px; }}
+QToolBar::separator {{ background: {border}; width: 1px; margin: 5px 6px; }}
+QToolButton {{ border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; color: {text}; }}
+QToolButton:hover {{ background: {surface_alt}; border-color: {border}; }}
+QToolButton:pressed, QToolButton:checked {{ background: {selection_bg}; border-color: {border}; }}
+QToolButton[popupMode="2"] {{ padding-right: 18px; }}
+QToolButton::menu-indicator {{ image: url({chevron}); subcontrol-origin: padding;
+    subcontrol-position: center right; right: 4px; width: 10px; height: 10px; }}
+QMenuBar {{ background: {window}; color: {text}; }}
+QMenuBar::item:selected {{ background: {surface_alt}; border-radius: 4px; }}
+QMenu {{ background: {surface}; color: {text}; border: 1px solid {border}; padding: 4px; }}
+QMenu::item {{ padding: 5px 22px 5px 10px; border-radius: 5px; }}
+QMenu::item:selected {{ background: {accent}; color: {accent_text}; }}
+QMenu::item:disabled {{ color: {muted}; }}
+QMenu::separator {{ height: 1px; background: {border}; margin: 4px 6px; }}
+QPushButton {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 7px;
+    padding: 5px 14px; }}
+QPushButton:hover {{ background: {surface_alt}; }}
+QPushButton:pressed, QPushButton:checked {{ background: {selection_bg}; }}
+QPushButton:disabled {{ color: {muted}; background: {surface_alt}; }}
+QPushButton[compact="true"] {{ padding: 3px 2px; border-radius: 6px; }}
+QLineEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 6px;
+    padding: 3px 6px; selection-background-color: {accent}; selection-color: {accent_text}; }}
+QLineEdit:focus {{ border: 1px solid {accent}; }}
+QLineEdit:disabled {{ color: {muted}; background: {surface_alt}; }}
+QTextEdit, QPlainTextEdit {{ background: {surface}; color: {text}; border: 1px solid {border}; border-radius: 6px; }}
+QTreeView, QListView, QTableView {{ background: {surface}; color: {text}; border: 1px solid {border};
+    border-radius: 8px; alternate-background-color: {surface_alt}; gridline-color: {border}; outline: none;
+    selection-background-color: {selection_bg}; selection-color: {selection_text}; }}
+QTreeView {{ show-decoration-selected: 1; }}
+QTreeView::item, QListView::item {{ padding: 2px 2px; }}
+QTreeView::item:selected, QListView::item:selected, QTableView::item:selected {{
+    background: {selection_bg}; color: {selection_text}; }}
+QTreeView::branch:selected {{ background: {selection_bg}; }}
+QHeaderView::section {{ background: {surface}; color: {muted}; border: none; border-bottom: 1px solid {border};
+    border-right: 1px solid {border}; padding: 4px 6px; font-weight: 600; }}
+QHeaderView::section:last {{ border-right: none; }}
+QTableCornerButton::section {{ background: {surface}; border: none; }}
+QTabWidget::pane {{ border: 1px solid {border}; border-radius: 8px; top: -1px; background: {surface}; }}
+QTabBar::tab {{ background: transparent; color: {muted}; padding: 6px 14px; border: none;
+    border-bottom: 2px solid transparent; }}
+QTabBar::tab:selected {{ color: {text}; border-bottom: 2px solid {accent}; }}
+QTabBar::tab:hover {{ color: {text}; }}
+QSplitter::handle {{ background: {window}; }}
+QScrollArea {{ border: none; }}
+QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}
+QScrollBar::handle:vertical {{ background: {border}; border-radius: 4px; min-height: 24px; }}
+QScrollBar:horizontal {{ background: transparent; height: 10px; margin: 2px; }}
+QScrollBar::handle:horizontal {{ background: {border}; border-radius: 4px; min-width: 24px; }}
+QScrollBar::handle:hover {{ background: {muted}; }}
+QScrollBar::add-line, QScrollBar::sub-line {{ width: 0; height: 0; }}
+QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
+QToolTip {{ background: {surface}; color: {text}; border: 1px solid {border}; padding: 4px; }}
+QCheckBox::indicator, QAbstractItemView::indicator {{ width: 13px; height: 13px; border: 1px solid {control_border};
+    border-radius: 4px; background: {surface}; }}
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{ background: {accent}; border-color: {accent};
+    image: url({check}); }}
+QCheckBox::indicator:disabled, QAbstractItemView::indicator:disabled {{ background: {surface_alt}; border-color: {border}; }}
+QRadioButton::indicator {{ width: 13px; height: 13px; border: 1px solid {control_border}; border-radius: 7px;
+    background: {surface}; }}
+QRadioButton::indicator:checked {{ border-color: {accent}; background: qradialgradient(cx:0.5, cy:0.5, radius:0.5,
+    fx:0.5, fy:0.5, stop:0 {accent_text}, stop:0.32 {accent_text}, stop:0.42 {accent}, stop:1 {accent}); }}
+QRadioButton::indicator:disabled {{ background: {surface_alt}; border-color: {border}; }}
+"""
 
 # the colours that items of lists and trees take from the theme, per role (see track_item_colors)
 ITEM_COLORS = {Qt.ItemDataRole.ForegroundRole: ('status_ok', 'status_partial', 'status_bad', 'row_done_text'),
@@ -74,6 +158,7 @@ _state = {'dark': False, 'notifier': None, 'listening': False}
 _styled = weakref.WeakKeyDictionary()       # widget -> style sheet template
 _models = weakref.WeakSet()                 # models whose item colours follow the theme
 _canvases = weakref.WeakSet()               # plots that follow the theme
+ICON_FOLDER = Path(__file__).resolve().parent / 'resources' / 'icons'
 
 
 # ---- the chosen mode ----------------------------------------------------------------------------
@@ -271,6 +356,133 @@ def _restore_plot(figure):
         getattr(artist, f'set_{prop}')(original)
 
 
+# ---- icons ----------------------------------------------------------------------------------------
+# Line icons: Tabler Icons (MIT, gui/resources/icons/tabler/LICENSE.txt) and the program's own,
+# drawn in the same style (gui/resources/icons/custom). They are drawn in the colour of the theme
+# when they are shown, so they follow a change of the theme by themselves. Names of the old
+# resources (Fugue, My_icons) are kept: theme.icon(':disk.png') gives the line icon for it.
+ICONS = {
+    ':file-load.png': 'tabler/file-plus', ':folder-load.png': 'tabler/folder-open',
+    ':leaf_arrow.png': 'tabler/file-import', ':leaf_plus.png': 'tabler/device-floppy',
+    ':file-delete.png': 'tabler/file-minus', ':file-copy.png': 'tabler/copy', ':tag.png': 'tabler/tag',
+    ':select-samples.png': 'tabler/flask', ':select-experiments.png': 'tabler/list-check',
+    ':expand.png': 'tabler/list-tree', ':parameters.png': 'tabler/adjustments-horizontal',
+    ':set_ecsa.png': 'custom/set_ecsa', ':double_layer_analysis.png': 'custom/double_layer_analysis',
+    ':overpotential_analysis.png': 'custom/overpotential_analysis', ':tafel_analysis.png': 'custom/tafel_analysis',
+    ':chronopoint_analysis.png': 'custom/chronopoint_analysis', ':group.png': 'tabler/math-avg',
+    ':mini_origin.png': 'tabler/chart-dots', ':dear_eis.png': 'custom/dear_eis',
+    ':disk.png': 'tabler/table-export', ':lab_plot.png': 'custom/lab_plot', ':save_hd5.png': 'custom/save_hd5',
+    ':origin.ico': 'custom/origin', ':plus-button.png': 'tabler/circle-plus', ':minus-button.png': 'tabler/circle-minus',
+    'menu:Analizy': 'tabler/chart-line', 'menu:Eksport': 'tabler/file-export',
+}
+# the plot toolbar (matplotlib's image names)
+PLOT_ICONS = {'home.png': 'tabler/home', 'back.png': 'tabler/arrow-left', 'forward.png': 'tabler/arrow-right',
+              'move.png': 'tabler/arrows-move', 'zoom_to_rect.png': 'tabler/zoom-in',
+              'subplots.png': 'tabler/adjustments', 'qt4_editor_options.png': 'tabler/pencil',
+              'filesave.png': 'tabler/device-floppy'}
+# an icon in a colour of its own (e.g. red "remove"), else the colour of the text
+ICON_COLORS = {':minus-button.png': 'status_bad', ':plus-button.png': 'status_ok'}
+
+
+class _LineIconEngine(QIconEngine):
+    """Draws an SVG line icon in the colour of the theme at the moment it is shown."""
+
+    def __init__(self, svg: str, color_name: str = 'text'):
+        super().__init__()
+        self.svg, self.color_name = svg, color_name
+
+    def _color(self, mode) -> str:
+        if mode == QIcon.Mode.Disabled:
+            return colors()['muted']
+        if mode == QIcon.Mode.Selected and self.color_name == 'text':
+            return colors()['accent_text']             # on the blue of a selected menu item
+        return colors()[self.color_name]
+
+    def paint(self, painter, rect, mode, state):
+        from PyQt5.QtSvg import QSvgRenderer
+        svg = self.svg.replace('currentColor', self._color(mode))
+        QSvgRenderer(QByteArray(svg.encode('utf-8'))).render(painter, QRectF(rect))
+
+    def pixmap(self, size, mode, state):
+        pixmap = QPixmap(size)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self.paint(painter, QRect(QPoint(0, 0), size), mode, state)
+        painter.end()
+        return pixmap
+
+    def clone(self):
+        return _LineIconEngine(self.svg, self.color_name)
+
+
+def _svg(name: str) -> str | None:
+    path = ICON_FOLDER / f'{name}.svg'
+    return path.read_text(encoding='utf-8') if path.exists() else None
+
+
+def icon(name: str) -> QIcon:
+    """The line icon for a resource name (see ICONS); the old resource when there is none."""
+    svg = _svg(ICONS.get(name, ''))
+    if svg is None:
+        return QIcon(name)
+    return QIcon(_LineIconEngine(svg, ICON_COLORS.get(name, 'text')))
+
+
+def plot_toolbar_icon(image_name: str):
+    """The line icon for a button of the plot toolbar, or None (then matplotlib's own)."""
+    svg = _svg(PLOT_ICONS.get(image_name, ''))
+    return QIcon(_LineIconEngine(svg)) if svg is not None else None
+
+
+def _mark_file(name: str, path_d: str, color: str) -> str:
+    """
+    A small mark for the style sheet (the arrow of a menu button, the tick of a check box) in one
+    colour: style sheets take a file, so it is written once to a temporary folder of the program.
+    """
+    folder = _state.get('folder')
+    if folder is None:
+        folder = _state['folder'] = tempfile.mkdtemp(prefix='gamry_motyw_')
+        atexit.register(shutil.rmtree, folder, True)
+    path = Path(folder) / f'{name}_{QColor(color).name().lstrip("#")}.svg'
+    if not path.exists():
+        path.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" '
+                        f'fill="none" stroke="{QColor(color).name()}" stroke-width="2.5" stroke-linecap="round" '
+                        f'stroke-linejoin="round"><path d="{path_d}"/></svg>', encoding='utf-8')
+    return path.as_posix()
+
+
+def palette() -> QPalette:
+    """The Qt palette of the theme (Fusion draws the controls with it)."""
+    c = colors()
+    p = QPalette()
+    roles = {QPalette.Window: c['window'], QPalette.WindowText: c['text'], QPalette.Base: c['surface'],
+             QPalette.AlternateBase: c['surface_alt'], QPalette.Text: c['text'], QPalette.Button: c['surface'],
+             QPalette.ButtonText: c['text'], QPalette.Highlight: c['accent'], QPalette.HighlightedText: c['accent_text'],
+             QPalette.ToolTipBase: c['surface'], QPalette.ToolTipText: c['text'], QPalette.PlaceholderText: c['muted'],
+             QPalette.Link: c['accent'], QPalette.BrightText: c['accent_text'],
+             QPalette.Light: c['surface'], QPalette.Midlight: c['surface_alt'], QPalette.Mid: c['border'],
+             QPalette.Dark: c['border'], QPalette.Shadow: c['border']}
+    for role, value in roles.items():
+        p.setColor(role, QColor(value))
+    for role in (QPalette.WindowText, QPalette.Text, QPalette.ButtonText):
+        p.setColor(QPalette.Disabled, role, QColor(c['muted']))
+    return p
+
+
+def _apply_look(app):
+    """Fusion style, the palette and the style sheet of the current colours."""
+    if app is None:
+        return
+    if not _state.get('fusion'):                       # once (with a style sheet the name reads '')
+        app.setStyle(QStyleFactory.create('Fusion'))
+        _state['fusion'] = True
+    app.setPalette(palette())
+    c = colors()
+    app.setStyleSheet(APP_STYLE.format(chevron=_mark_file('chevron', 'M6 9l6 6l6 -6', c['text']),
+                                       check=_mark_file('check', 'M5 12l5 5l10 -10', c['accent_text']), **c))
+
+
 # ---- applying the theme ---------------------------------------------------------------------------
 def apply_theme(app=None):
     """Use the chosen mode now (also after Widok → Motyw), without a restart."""
@@ -280,30 +492,38 @@ def apply_theme(app=None):
     if app is not None and not _state['listening']:
         app.paletteChanged.connect(_system_changed)    # the system switched light / dark
         _state['listening'] = True
-    _update()
+    _update(app, first=not _state.get('applied'))
+    _state['applied'] = True
 
 
 def _system_changed(*args):
-    _update()
+    if not _state.get('applying'):                     # not the palette set by the theme itself
+        _update(QApplication.instance())
 
 
-def _update():
+def _update(app=None, first=False):
     chosen = mode()
     dark = (chosen == 'ciemny') or (chosen == 'system' and _system_is_dark())
-    if dark == _state['dark']:
+    if dark == _state['dark'] and not first:
         return
     old, new = COLORS['ciemny' if _state['dark'] else 'jasny'], COLORS['ciemny' if dark else 'jasny']
     _state['dark'] = dark
+    _state['applying'] = True
+    try:
+        _apply_look(app)
+    finally:
+        _state['applying'] = False
     for widget, template in list(_styled.items()):
         try:
             widget.setStyleSheet(css(template))
         except RuntimeError:                       # the window was closed and deleted
             _styled.pop(widget, None)
-    for model in list(_models):
-        try:
-            _swap_item_colors(model, old, new)
-        except RuntimeError:
-            _models.discard(model)
+    if old is not new:
+        for model in list(_models):
+            try:
+                _swap_item_colors(model, old, new)
+            except RuntimeError:
+                _models.discard(model)
     for canvas in list(_canvases):
         try:
             canvas.draw_idle()                     # restyled just before it is drawn

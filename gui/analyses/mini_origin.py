@@ -399,6 +399,7 @@ class MiniOriginDialog(QDialog):
         ]:
             b = QPushButton(symbol)
             b.setMaximumWidth(58)
+            b.setProperty('compact', True)            # narrow: small padding in the theme (gui/theme.py)
             b.clicked.connect(lambda _, t=tekst_wstaw: self.wstaw_symbol_do_opisu(t))
             h_sup.addWidget(b)
         v_axes.addLayout(h_sup)

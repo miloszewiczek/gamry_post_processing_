@@ -4,7 +4,7 @@ from gui.plots.plotting_area import PlottingArea, PlotManagerPanel
 from core.experiments import *
 from PyQt5.QtWidgets import (QApplication, QMainWindow, QSplitter, QTabWidget, QToolBar, QToolButton, QAction,
                              QActionGroup)
-from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QTranslator
+from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QSize, QTranslator
 from sys import argv
 import sys
 import traceback
@@ -120,6 +120,7 @@ class MainWindow(QMainWindow):
             self.menus[title] = menu
 
         self.toolbar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.toolbar.setIconSize(QSize(18, 18))              # line icons (gui/theme.py)
         for item in self.experiment_panel.toolbar_layout():
             if item is None:
                 self.toolbar.addSeparator()
@@ -128,7 +129,9 @@ class MainWindow(QMainWindow):
                 menu = self.menus[item]
                 button = QToolButton(self.toolbar)
                 button.setText(item.replace('&', ''))
-                button.setIcon(next(a.icon() for a in menu.actions() if not a.isSeparator()))
+                name = f"menu:{item.replace('&', '')}"           # its own icon, else the first action's
+                button.setIcon(theme.icon(name) if name in theme.ICONS
+                               else next(a.icon() for a in menu.actions() if not a.isSeparator()))
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
                 button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
                 button.setMenu(menu)

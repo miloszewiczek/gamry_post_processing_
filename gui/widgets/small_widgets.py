@@ -150,6 +150,7 @@ class Selector(BaseDataDialog):
         for button in button_list:
             button.setContentsMargins(0,0,0,0)
             button.setMaximumWidth(30)
+            button.setProperty('compact', True)       # narrow: small padding in the theme (gui/theme.py)
 
         
         # Layout dla przycisków (pionowy)
@@ -670,7 +671,8 @@ class Tracker(QWidget):
 
     def add_delete_button(self, item):
         delete_btn = QPushButton()
-        delete_btn.setIcon(QIcon(":minus-button.png"))
+        from gui import theme
+        delete_btn.setIcon(theme.icon(":minus-button.png"))
         delete_btn.clicked.connect(lambda: self.remove_row(item))
         delete_btn.setStyleSheet("QPushButton { border: none; background: transparent; }")
         

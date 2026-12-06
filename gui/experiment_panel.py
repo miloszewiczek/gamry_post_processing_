@@ -122,7 +122,7 @@ class ExperimentPanel(QWidget):
     def _init_actions(self):
         def action(icon, text, slot, shortcut=None, icon_text=None, tip=None, parent=self):
             """A QAction with a Polish name; icon_text is the short label shown in the toolbar."""
-            act = QAction(QIcon(icon), text, parent)
+            act = QAction(theme.icon(icon), text, parent)       # line icon in the colour of the theme
             if shortcut:
                 act.setShortcut(shortcut)
             if icon_text:

@@ -15,13 +15,13 @@ def theme(qapp):
     theme.set_mode(previous)
 
 
-def test_light_colours_are_the_ones_the_program_always_had(theme):
+def test_light_colours_bars_and_plots_as_before(theme):
     light = theme.COLORS['jasny']
-    assert (light['accent'], light['accent_text']) == ('#2563EB', 'white')
     assert (light['info_bg'], light['info_text'], light['info_border']) == ('#e8f0fe', '#1e3a8a', '#bfd3f6')
     assert (light['warn_bg'], light['warn_text'], light['warn_border']) == ('#fff3b0', '#4a3b00', '#e0c200')
-    assert (light['status_ok'], light['status_partial'], light['status_bad']) == ('green', 'yellow', 'red')
-    assert (light['row_done_bg'], light['row_done_text'], light['row_sample_bg']) == ('#D4EDDA', '#155724', '#E2E3E5')
+    assert light['accent'] == '#2563EB'
+    # plots: matplotlib's own colours, so the saved files are as they always were
+    assert (light['plot_bg'], light['plot_text'], light['plot_axis']) == ('white', 'black', 'black')
     assert set(theme.COLORS['ciemny']) == set(light)          # every colour has a dark version
 
 
@@ -71,8 +71,8 @@ def test_item_colours_of_the_theme_follow_it_others_stay(theme, qapp):
     assert curve.foreground().color().name().lower() == '#2563eb'
     assert curve.background().color().name() == '#123456'
     theme.set_mode('jasny'); theme.apply_theme(qapp)
-    assert sample.foreground().color() == theme.QColor('yellow')
-    assert child.foreground().color() == theme.QColor('green')
+    assert sample.foreground().color() == theme.QColor(theme.COLORS['jasny']['status_partial'])
+    assert child.foreground().color() == theme.QColor(theme.COLORS['jasny']['status_ok'])
 
 
 def test_sample_status_colours_in_the_main_window(theme, qapp, main_window):
@@ -156,3 +156,56 @@ def test_mini_origin_stays_light(theme, qapp, no_modal_dialogs):
     dialog = MiniOriginDialog(load_experiments('HER_#1_#1.DTA'))
     dialog.canvas.draw()
     assert _hex(dialog.canvas.figure.get_facecolor()) == '#ffffff'
+
+
+# ---- the look: Fusion, palette, style sheet, line icons ---------------------------------------------
+def test_look_follows_the_theme(theme, qapp):
+    theme.set_mode('jasny'); theme.apply_theme(qapp)
+    assert theme._state['fusion']
+    assert qapp.palette().window().color().name() == theme.COLORS['jasny']['window'].lower()
+    assert theme.COLORS['jasny']['surface'] in qapp.styleSheet()
+    theme.set_mode('ciemny'); theme.apply_theme(qapp)
+    assert qapp.palette().window().color().name() == theme.COLORS['ciemny']['window'].lower()
+    assert theme.COLORS['ciemny']['surface'] in qapp.styleSheet()
+
+
+def _icon_colours(icon):
+    image = icon.pixmap(24, 24).toImage()
+    return {image.pixelColor(x, y).name() for x in range(24) for y in range(24) if image.pixelColor(x, y).alpha() == 255}
+
+
+def test_line_icons_are_drawn_in_the_colour_of_the_theme(theme, qapp):
+    from pathlib import Path
+    for name in list(theme.ICONS.values()) + list(theme.PLOT_ICONS.values()):
+        assert (theme.ICON_FOLDER / f'{name}.svg').exists(), name
+    assert (theme.ICON_FOLDER / 'tabler' / 'LICENSE.txt').exists()
+    icon = theme.icon(':file-load.png')
+    theme.set_mode('jasny'); theme.apply_theme(qapp)
+    assert theme.COLORS['jasny']['text'].lower() in _icon_colours(icon)
+    theme.set_mode('ciemny'); theme.apply_theme(qapp)
+    assert theme.COLORS['ciemny']['text'].lower() in _icon_colours(icon)     # the same icon, redrawn
+
+
+def test_old_icons_stay_in_the_program(theme):
+    """Fugue and My_icons are not removed: the resources are still there (e.g. for a return)."""
+    from PyQt5.QtGui import QIcon
+    import gui.resources.qrc_resources  # noqa: F401
+    for name in (':file-load.png', ':disk.png', ':tafel_analysis.png', ':origin.ico'):
+        assert not QIcon(name).isNull(), name
+
+
+def test_plot_toolbar_has_line_icons(theme, qapp):
+    from gui.plots.plotting_area import PlottingArea
+    area = PlottingArea()
+    for name, action in area.toolbar._actions.items():
+        assert not action.icon().isNull(), name
+    assert theme.plot_toolbar_icon('home.png') is not None
+
+
+def test_narrow_buttons_keep_their_text(theme, qapp):
+    from gui.widgets.small_widgets import Selector
+    theme.set_mode('jasny'); theme.apply_theme(qapp)
+    selector = Selector({})
+    for button in (selector.btn_add, selector.btn_add_all):
+        assert button.property('compact') is True
+        assert button.sizeHint().width() >= button.fontMetrics().horizontalAdvance(button.text())

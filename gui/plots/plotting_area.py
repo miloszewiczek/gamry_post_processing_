@@ -26,7 +26,19 @@ ColorRole = Qt.UserRole + 1
 EMPTY_PLOT_HINT = 'Zaznacz pomiary na liście i kliknij „Dodaj zaznaczone do wykresu”'
 
 
-class PlotToolbar(NavigationToolbar):
+class ThemedToolbar(NavigationToolbar):
+    """Matplotlib's toolbar with the line icons of the program (gui/theme.py)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from PyQt5.QtCore import QSize
+        self.setIconSize(QSize(20, 20))
+
+    def _icon(self, name):
+        return theme.plot_toolbar_icon(name) or super()._icon(name)
+
+
+class PlotToolbar(ThemedToolbar):
     """Matplotlib toolbar with Polish tooltips. "Configure subplots" is left out: the margins
     of the main plot are set automatically, so the curves and axis labels are never cut off."""
     toolitems = [
@@ -254,7 +266,7 @@ class OCPPlot(FigureCanvas):
         super().__init__(self.fig)
         theme.follow_plot(self)                # dark on the screen in the dark theme (gui/theme.py)
 
-        self.toolbar = NavigationToolbar(self)
+        self.toolbar = ThemedToolbar(self)
         self.save_name = 'OCP'                            # proposed by "Zapisz wykres…"
         # Axes settings
         self.label = label
@@ -525,6 +537,7 @@ class PlottingArea(QWidget):
         my_layout.setContentsMargins(0, 0, 0, 0)
         self.btn = QPushButton('Dodaj zaznaczone do wykresu')
         self.btn.setToolTip('Dodaj zaznaczone pomiary do wykresu')
+        theme.style(self.btn, theme.PRIMARY_BUTTON)       # the main action, in the accent colour
 
         # Yellow bar above the plot: curves left out (other axes) or E and E_iR mixed
         self.notice = QLabel()

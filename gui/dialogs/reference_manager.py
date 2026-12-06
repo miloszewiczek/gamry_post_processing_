@@ -68,7 +68,8 @@ class ReferenceManagerWindow(BaseDataDialog):
         self.references_combobox.currentTextChanged.connect(self.update_reference_info)
 
         add_new_electrode_button = QPushButton('Add')
-        add_new_electrode_button.setIcon(QIcon(":plus-button.png"))
+        from gui import theme
+        add_new_electrode_button.setIcon(theme.icon(":plus-button.png"))
         add_new_electrode_button.clicked.connect(self.create_new_reference_electrode)
 
         row_layout = QHBoxLayout()

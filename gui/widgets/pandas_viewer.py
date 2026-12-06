@@ -74,11 +74,12 @@ class AnalysisViewer(QDialog):
         main_layout = QVBoxLayout()
 
         # self.add_column_btn = QPushButton('Add Row!')
-        self.action_group_by = QAction(QIcon(":group.png"), "&Group by Cycle and Tag")
+        from gui import theme
+        self.action_group_by = QAction(theme.icon(":group.png"), "&Group by Cycle and Tag")
         self.action_group_by.triggered.connect(self.group_by)
         self.group_by_btn = QToolButton()
         self.group_by_btn.setDefaultAction(self.action_group_by)
-        self.action_origin_export = QAction(QIcon(":origin.ico"), "Export to &Origin")
+        self.action_origin_export = QAction(theme.icon(":origin.ico"), "Export to &Origin")
         self.action_origin_export.triggered.connect(self.export_to_origin)
 
         self.to_origin_btn = QToolButton()
