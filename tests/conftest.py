@@ -59,6 +59,10 @@ def separate_settings(tmp_path_factory):
     # standard folders (e.g. the folder of session copies) point to a test location, never the user's
     from PyQt5.QtCore import QStandardPaths
     QStandardPaths.setTestModeEnabled(True)
+    # the program's data (reference electrodes, session copies) go to a temporary folder too
+    from gui.configuration.config import USER_FOLDER_ENV, references
+    os.environ[USER_FOLDER_ENV] = str(tmp_path_factory.mktemp('dane_programu'))
+    references.reload()
     yield
 
 

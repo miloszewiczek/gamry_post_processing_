@@ -57,3 +57,7 @@ Repository clean-up (stage "ulepszenia-2", decided with the user on 2026-12-06)
 - AreaDialogBox (gui/parameters_dialog.py) prints the Qt warnings "QLayout::addChildLayout:
   layout already has a parent" and "Attempting to add QLayout to AreaDialogBox, which already
   has a layout" when it opens: a layout is set twice. Found on 2026-12-06, not changed yet.
+- Reference electrodes: an electrode added in the manager without any calibration is saved
+  as an empty entry and skipped when the file is read (ReferenceManager.construct_from_json),
+  so it is gone after a restart. It was so before the file moved out of the repository too
+  (checked on 2026-12-06). Keep such electrodes, or warn when one is saved without a calibration.

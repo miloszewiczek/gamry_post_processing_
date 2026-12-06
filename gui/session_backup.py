@@ -27,7 +27,7 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from PyQt5.QtCore import QObject, QSettings, QStandardPaths, QTimer, QUrl, pyqtSignal
+from PyQt5.QtCore import QObject, QSettings, QTimer, QUrl, pyqtSignal
 from PyQt5.QtGui import QDesktopServices
 from PyQt5.QtWidgets import (QAction, QDialog, QDialogButtonBox, QLabel, QListWidget,
                              QListWidgetItem, QMessageBox, QPushButton, QVBoxLayout)
@@ -43,8 +43,9 @@ MARKER = 'sesja_trwa.json'
 
 # ---- files ---------------------------------------------------------------------------------------
 def default_folder() -> Path:
-    base = QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)
-    return Path(base) / 'sesje'
+    """sesje/ in the folder of the program's data (the same as the reference electrodes file)."""
+    from gui.configuration.config import user_folder
+    return user_folder() / 'sesje'
 
 
 def write_atomic(path, data: bytes):

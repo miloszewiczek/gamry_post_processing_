@@ -244,7 +244,7 @@ gui/                     okna i widżety programu
   deareis.py             uruchamianie DearEIS
   origin_export.py       eksport do Origin
   plotting_area.py, small_widgets.py, pandas_viewer.py, gui_functions.py, ...   wspólne elementy okien
-  configuration/         ustawienia domyślne i elektrody odniesienia
+  configuration/         ustawienia domyślne i wzór pliku elektrod odniesienia
   resources/             ikony i plik zasobów Qt
 tests/                   testy (pytest)
 input/                   przykładowe pliki .DTA używane przez testy
@@ -256,6 +256,20 @@ ZMIANY.md                opis zmian, instrukcja analiz, co mogło zmienić wynik
 
 Klasy pomiarów są w `core/experiments/`, a pliki stanu programu (*Plik → Zapisz stan programu…*, format pickle) zapisują ścieżki do tych klas.
 Dlatego przenoszenie tego folderu albo zmiana nazw klas w nim sprawi, że starych plików pickle nie da się wczytać.
+
+### Twoje dane programu (poza repozytorium)
+
+Program zapisuje je w folderze danych programu: na macOS
+`~/Library/Application Support/MyChemistryLab/ElectrodeAnalyzer/`, na Windows
+`%APPDATA%\MyChemistryLab\ElectrodeAnalyzer\`.
+
+- `elektrody_odniesienia.json`: elektrody odniesienia i ich kalibracje z menedżera elektrod. Przy pierwszym
+  uruchomieniu program kopiuje tu `gui/configuration/reference_potentials.json` z całą zawartością; ten plik
+  w repozytorium jest tylko wzorem i program go nie zmienia. Poprzednia wersja zostaje jako
+  `elektrody_odniesienia.json.bak` (program wczyta ją sam, jeśli główny plik będzie uszkodzony).
+- `sesje/`: automatyczne kopie sesji (*Plik → Przywróć kopię automatyczną…*).
+
+Testy zapisują te pliki tylko w folderze tymczasowym.
 
 Ikony: [Fugue Icons](https://p.yusukekamiyamane.com/) (Yusuke Kamiyamane), licencja CC BY 3.0, zobacz
 `gui/resources/Fugue_icons/fugue-icons-3.5.6/README.txt`.
