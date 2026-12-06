@@ -1,8 +1,8 @@
 """Window with the list of analyses (moved unchanged from core/managers/analysis_manager.py)."""
 import pandas as pd
-from PyQt5.QtWidgets import QWidget, QTreeView, QPushButton, QLabel, QVBoxLayout
+from PyQt5.QtWidgets import QWidget, QTreeView, QPushButton, QVBoxLayout
 from PyQt5.QtGui import QStandardItemModel, QStandardItem
-from PyQt5.QtCore import Qt, pyqtSignal, QObject
+from PyQt5.QtCore import Qt
 
 from core.experiments.analysis import BaseAnalysis
 from core.managers.analysis_manager import AnalysisManager, analysis_manager
@@ -99,9 +99,7 @@ class AnalysisWindow(QWidget):
 
         match object:
 
-            case str():
-                print(object)
-            case int():
-                print(object)
+            case str() | int():
+                pass                    # a single value: nothing more to show
             case pd.DataFrame():
                 x = AnalysisViewer(object, parent_name = parent_name, df_name = object_name)

@@ -1,9 +1,11 @@
-from PyQt5.QtWidgets import QVBoxLayout, QHBoxLayout, QPushButton, QWidget, QTreeView, QListWidget, QListWidgetItem, QLabel, QShortcut, QMenu, QFileDialog
+from PyQt5.QtWidgets import (
+    QVBoxLayout, QPushButton, QWidget, QListWidget, QListWidgetItem, QLabel, QShortcut, QMenu
+)
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.figure import Figure
 from random import sample
 from PyQt5.QtCore import Qt, pyqtSignal
-from PyQt5.QtGui import QKeySequence, QColor
+from PyQt5.QtGui import QColor
 from .painting import create_line_icon, ColorManager
 import numpy as np
 import pandas as pd
@@ -79,18 +81,6 @@ def plot_labels(experiments) -> list[str]:
     return [f'{label} (ID {exp.id})' if labels.count(label) > 1 else label
             for exp, label in zip(experiments, labels)]
 
-class PlottingCanvasTest(FigureCanvas):
-    def __init__(self):
-        self.fig = Figure(figsize=(5, 4), dpi=100)
-        self.axes = self.fig.add_subplot(111)
-        
-        super().__init__(self.fig)
-
-    def plot_experiments(self, experiments_list=None):
-        self.axes.clear()
-        # Generujemy losowe dane do testu
-        self.axes.plot(sample(range(1, 101), 10), sample(range(1, 101), 10), 'o-')
-        self.draw()
 
 
 class PlottingCanvas(FigureCanvas):
@@ -290,7 +280,6 @@ class OCPPlot(FigureCanvas):
         for cid in self.cids:
             self.fig.canvas.mpl_disconnect(cid)
         del self.cids
-        print(event)
 
     def on_movement(self, event):
         if not event.inaxes:
@@ -396,10 +385,6 @@ class MyListWidget(QListWidget):
         super().__init__()
         self.counter = 0
 
-    def get_current_index(self):
-        counter_str = 'Plot ' + str(self.counter)
-        self.counter += 1
-        return counter_str
 
     def addItem(self, item):
         super().addItem(item)
@@ -558,8 +543,6 @@ class PlottingArea(QWidget):
         self.notice.setText(status.get('message', ''))
         self.notice.setVisible(bool(status.get('message')))
 
-    def get_canvas(self):
-        return self.Canvas
     
 
 class DoubleLayerCanvas(FigureCanvas):

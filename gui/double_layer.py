@@ -5,15 +5,14 @@ import pandas as pd
 import matplotlib.cm as cm
 
 from PyQt5.QtWidgets import (
-    QDialog, QHBoxLayout, QVBoxLayout, QPushButton, QComboBox, 
-    QLabel, QGroupBox, QWidget, QSplitter, QColorDialog, QInputDialog,
-    QSpinBox, QDoubleSpinBox, QFileDialog, QMessageBox, QFormLayout
+    QDialog, QHBoxLayout, QVBoxLayout, QPushButton, QComboBox, QLabel, QGroupBox, QWidget,
+    QSplitter, QColorDialog, QInputDialog, QMessageBox, QFormLayout
 )
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtGui import QColor
 
-from core.experiments import Voltammetry, ECSA
-from gui.small_widgets import TreeSelectorWithCheckboxes, SimpleDoubleSpinBox, Selector, SelectorWithSample
+from core.experiments import ECSA
+from gui.small_widgets import SimpleDoubleSpinBox, SelectorWithSample
 from gui.plotting_area import DoubleLayerCanvas
 from core.functions.functions import calculate_ECSA_from_slope
 from core import ExperimentManager, analysis_manager

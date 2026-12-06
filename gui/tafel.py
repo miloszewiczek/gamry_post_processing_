@@ -1,27 +1,14 @@
-import sys
 from pathlib import Path
-from PyQt5.QtWidgets import (QTreeWidget, QWidget, QLayout, QPushButton, QHBoxLayout, 
-                             QVBoxLayout, QTreeView, QFileDialog, QMessageBox, 
-                             QAbstractItemView, QDialog, QLabel, 
-                             QFormLayout, QDialogButtonBox, QTableView,
-                             QComboBox, QMenu, QTextBrowser, QShortcut, QInputDialog, QDoubleSpinBox, QLineEdit)
-from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence, QBrush
-from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelectionModel, QPersistentModelIndex, pyqtSignal, QModelIndex
+from PyQt5.QtWidgets import QWidget, QPushButton, QVBoxLayout, QMessageBox, QDialog
+from PyQt5.QtCore import Qt
 
-from core import ExperimentLoader, ExperimentManager, Experiment
-from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer
-from gui.gui_functions import load_data, load_files, load_folder
-from gui.parameters_dialog import AreaDialogBox, AreaDialog
-from gui.configuration.config import icon_path
+from core import ExperimentManager, Experiment
 from core.experiments.sample import Sample
-from gui.small_widgets import TreeFilterProxyModel, SelectorWithSample
+from gui.small_widgets import SelectorWithSample
 from core.experiments import LinearVoltammetry
 from gui.plotting_area import TafelCanvas
 from numpy import gradient
-from core.functions.functions import calc_closest_value
-from scipy.stats import linregress
 from core import ExperimentManager, analysis_manager
-from core.experiments.analysis import BaseAnalysis
 import pandas as pd
 
 
@@ -138,8 +125,6 @@ class TafelCoreWidget(QWidget):
         self.experiments = experiments
         self.experiments_dict = self.manager.construct_tree_with_cycles(experiments)
 
-    def get_display_names(self):
-        return self.display_names_to_dataframe
 
     def start_analysis_queue(self):
         """Buduje płaską kolejkę eksperymentów do analizy krok po kroku."""
@@ -168,7 +153,7 @@ class TafelCoreWidget(QWidget):
             if hasattr(self, 'info_bar'):
                 self.info_bar.setText(f'Gotowe: przeanalizowano pomiary: {len(self.experiment_queue)}. '
                                       'Wynik jest na liście „Wyniki analiz” w głównym oknie.')
-            print(self.create_analysis())
+            self.create_analysis()
             QMessageBox.information(self, "Koniec", "Przeanalizowano wszystkie próbki z kolejki!")
             return
 

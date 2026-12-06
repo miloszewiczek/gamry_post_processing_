@@ -1,6 +1,7 @@
-from PyQt5.QtWidgets import (QDialog, QDoubleSpinBox, QPushButton, QHBoxLayout, QVBoxLayout, 
-                             QDialog, QComboBox, QLabel, QLineEdit, QRadioButton, QButtonGroup,
-                            QFormLayout, QGridLayout, QWidget)
+from PyQt5.QtWidgets import (
+    QDialog, QDoubleSpinBox, QPushButton, QHBoxLayout, QVBoxLayout, QDialog, QComboBox, QLabel,
+    QLineEdit, QRadioButton, QButtonGroup, QGridLayout, QWidget
+)
 
 from gui.small_widgets import SimpleDoubleSpinBox, BaseDataDialog
 from PyQt5.QtCore import QSettings
@@ -153,9 +154,6 @@ class AreaDialog(BaseDataDialog):
         }
 
 
-    def get_fields(self):
-        return self.fields
-
     def get_data(self):
         """Returns the following dict:\n
         geometrical_area\n
@@ -263,9 +261,7 @@ class AreaDialog(BaseDataDialog):
 
     def create_variable_selector(self):
 
-        print(self.experiments[0])
         sequence_path = getattr(self.experiments[0], 'gsequence', None)
-        print(sequence_path)
 
         from .xml_reader import VariableSelector
         VariableSelector({"Final reference potential": self.final_potential,

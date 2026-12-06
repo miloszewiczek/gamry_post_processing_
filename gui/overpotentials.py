@@ -1,12 +1,8 @@
-from contextlib import contextmanager
-from PyQt5.QtWidgets import QDialog, QHBoxLayout, QVBoxLayout, QPushButton, QComboBox, QLabel, QGroupBox, QLineEdit, QShortcut, QVBoxLayout, QMessageBox
-from PyQt5.QtGui import QIcon, QKeySequence
-from PyQt5.QtCore import Qt
-from core.experiments import Voltammetry, LinearVoltammetry
-from gui.small_widgets import TreeSelectorWithCheckboxes, SimpleDoubleSpinBox, Selector, SelectorWithSample
-from gui.plotting_area import DoubleLayerCanvas
-from core.functions.functions import calc_closest_value, convert_to_overpotential_scale
-import matplotlib.cm as cm
+from PyQt5.QtWidgets import (
+    QDialog, QHBoxLayout, QVBoxLayout, QPushButton, QComboBox, QLabel, QLineEdit, QVBoxLayout
+)
+from gui.small_widgets import SimpleDoubleSpinBox, SelectorWithSample
+from core.functions.functions import calc_closest_value
 from core.experiments.sample import Sample
 from core.experiments import Experiment 
 import pandas as pd
@@ -134,28 +130,6 @@ class OverpotentialsWindow(QDialog):
         for sample, experiments in sample_dict.items():
             self.manager.are_processed(experiments)
 
-    def calculate_overpotentials3(self):
-
-        sample_experiments_dict = self.selector.get_experiments_to_analysis()
-        point_to_calc = [float(widget.text()) for widget in self.densities]
-
-        for sample, experiments in sample_experiments_dict.items():
-
-            data = {exp.file_name: exp.get_xy_data(0) for exp in experiments}
-            
-            test = []
-            
-            # x is potential, y is current density
-            for (x, y) in data.values():
-
-                #we want to calculate overpotential, so we search for x values!!!
-                val = calc_closest_value(point_to_calc, y, x, 'first')
-                test.append(val)
-            df = pd.DataFrame(test, columns = point_to_calc, index = list(data.keys()))
-            overpotentials_vs_reference = df - self.reference_potential_line_edit.value()
-            print(overpotentials_vs_reference.mean(0))
-
-            x = OverpotentialAnalysis(sample.sample_name, experiments= experiments, data = overpotentials_vs_reference)
 
     def calculate_overpotentials(self):
         sample_experiments_list = self.selector.get_flat_list()

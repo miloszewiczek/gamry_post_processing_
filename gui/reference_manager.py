@@ -1,4 +1,7 @@
-from PyQt5.QtWidgets import QDialog, QHBoxLayout, QPushButton, QComboBox, QVBoxLayout, QLabel, QInputDialog, QGridLayout, QFormLayout, QGroupBox, QTextEdit
+from PyQt5.QtWidgets import (
+    QHBoxLayout, QPushButton, QComboBox, QVBoxLayout, QLabel, QInputDialog, QFormLayout, QGroupBox,
+    QTextEdit
+)
 from PyQt5.QtGui import QIcon
 from core.managers.experiment_loader import ExperimentLoader
 from gui.configuration.config import references, icon_path
@@ -183,8 +186,6 @@ class ReferenceManagerWindow(BaseDataDialog):
 
     def update_combobox(self, event = None):
 
-        print(event == '<all>')
-        print(type(event))
         if event == '<all>':
             current_electrodes = references.get_electrode(all = True, group = False)
         else:

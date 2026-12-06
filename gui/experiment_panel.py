@@ -1,24 +1,24 @@
 from core import AnalysisManager
-from numpy.random import multinomial
 import os
 import sys
 import re
 import pandas as pd
 from pathlib import Path
-from PyQt5.QtWidgets import (QTreeWidget, QWidget, QLayout, QPushButton, QHBoxLayout, 
-                             QVBoxLayout, QTreeView, QFileDialog, QMessageBox, 
-                             QAbstractItemView, QDialog, QLabel, 
-                             QFormLayout, QDialogButtonBox, QTableView, QAction,
-                             QComboBox, QMenu, QTextBrowser, QShortcut, QInputDialog, QDoubleSpinBox, QLineEdit, QHeaderView)
-from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence, QBrush
-from PyQt5.QtCore import Qt, QAbstractTableModel, QItemSelection, QItemSelectionModel, QPersistentModelIndex, pyqtSignal, QModelIndex
+from PyQt5.QtWidgets import (
+    QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QTreeView, QFileDialog, QMessageBox,
+    QAbstractItemView, QDialog, QLabel, QFormLayout, QDialogButtonBox, QAction, QMenu, QShortcut,
+    QInputDialog, QLineEdit, QHeaderView
+)
+from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence
+from PyQt5.QtCore import Qt, QItemSelectionModel, pyqtSignal, QModelIndex
 
 from core import ExperimentLoader, ExperimentManager, Experiment
-from gui.gui_functions import open_file_in_system_editor, open_folder_in_explorer, get_files_from_folder
-from gui.gui_functions import load_data, load_files, load_folder, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
+from gui.gui_functions import open_file_in_system_editor
+from gui.gui_functions import (
+    load_files, get_save_filename, get_file, CustomMultiFolderDialog, show_origin_unavailable
+)
 from gui.gui_functions import origin_available, delete_shortcuts
-from gui.parameters_dialog import AreaDialogBox, AreaDialog
-from gui.configuration.config import icon_path
+from gui.parameters_dialog import AreaDialog
 from core.experiments.sample import Sample
 from gui.small_widgets import TreeFilterProxyModel
 from gui.pandas_viewer import DataPreviewDialog
@@ -54,8 +54,6 @@ class ExperimentInfoDialog(QDialog):
         data = DataPreviewDialog(self.experiment)
         data.exec()
     
-    def open_with(self):
-        open_file_in_system_editor(self.experiment.file_path)
 
 
 class ExperimentPanel(QWidget):
@@ -712,8 +710,7 @@ class ExperimentPanel(QWidget):
         sample_experiment_tree = self.manager.construct_tree(filtered)
 
         x = DoubleLayerDialog(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('elo')
+        x.exec()
 
     def overpotentials(self):
         from gui.overpotentials import OverpotentialsWindow
@@ -721,8 +718,7 @@ class ExperimentPanel(QWidget):
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
         x = OverpotentialsWindow(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('naura')
+        x.exec()
 
     def tafel_analysis(self):
         from gui.tafel import TafelAnalysisWindow
@@ -730,8 +726,7 @@ class ExperimentPanel(QWidget):
         filtered = self.manager.filter(selected_experiments, object_type = 'LinearVoltammetry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
         x = TafelAnalysisWindow(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('elo')
+        x.exec()
 
     def chronopoint_analysis(self):
         from gui.chronopoints import ChronopointsAnalysisWindow
@@ -739,8 +734,7 @@ class ExperimentPanel(QWidget):
         filtered = self.manager.filter(selected_experiments, object_type = 'Chronoamperometry')
         sample_experiment_tree = self.manager.construct_tree(filtered)
         x = ChronopointsAnalysisWindow(sample_experiment_tree, manager = self.manager)
-        if x.exec() == QDialog.Accepted:
-            print('elo')
+        x.exec()
 
     def open_mini_origin(self):
         from gui.mini_origin import MiniOriginDialog
