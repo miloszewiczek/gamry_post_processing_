@@ -10,6 +10,8 @@ are not part of the theme, and nothing here changes a calculation or an export.
     theme.color('status_ok')          one colour (QColor) of the current theme
     theme.track_item_colors(model)    item colours set from the theme follow a change of the theme
     theme.on_change(callback)         callback(dark: bool) after every change
+    theme.follow_plot(canvas)         a plot on the screen in the colours of the theme
+    with theme.light_plot(figure):    ... saved in the colours of today, whatever the theme
 
 On macOS the native controls (buttons, lists, file dialogs) are switched as well, through the
 Cocoa API called with ctypes (no extra package). Elsewhere the theme sets only the colours here.
@@ -18,6 +20,7 @@ import ctypes
 import ctypes.util
 import sys
 import weakref
+from contextlib import contextmanager
 
 from PyQt5.QtCore import QObject, QSettings, Qt, pyqtSignal
 from PyQt5.QtGui import QBrush, QColor
@@ -36,6 +39,8 @@ COLORS = {
         status_ok='green', status_partial='yellow', status_bad='red',         # samples: processed or not
         batch_bg='green',                                                     # a sample after "process all"
         row_done_bg='#D4EDDA', row_done_text='#155724', row_sample_bg='#E2E3E5',   # analysed in a window
+        # plots: the colours matplotlib draws with (see follow_plot); the files always get these
+        plot_bg='white', plot_text='black', plot_axis='black', plot_legend_edge='0.8', plot_blue='blue',
     ),
     'ciemny': dict(
         accent='#3B82F6', accent_text='white',
@@ -45,6 +50,7 @@ COLORS = {
         status_ok='#4ADE80', status_partial='#FBBF24', status_bad='#F87171',
         batch_bg='#14532D',
         row_done_bg='#1F3A2A', row_done_text='#86EFAC', row_sample_bg='#3A3D42',
+        plot_bg='#26282C', plot_text='#E6E8EB', plot_axis='#AEB4BD', plot_legend_edge='#4B5058', plot_blue='#60A5FA',
     ),
 }
 # style sheets of the common parts (the {names} are colours above)
@@ -67,6 +73,7 @@ class _Notifier(QObject):
 _state = {'dark': False, 'notifier': None, 'listening': False}
 _styled = weakref.WeakKeyDictionary()       # widget -> style sheet template
 _models = weakref.WeakSet()                 # models whose item colours follow the theme
+_canvases = weakref.WeakSet()               # plots that follow the theme
 
 
 # ---- the chosen mode ----------------------------------------------------------------------------
@@ -149,6 +156,121 @@ def _swap_item_colors(model, old: dict, new: dict):
     visit(QModelIndex())
 
 
+# ---- plots ------------------------------------------------------------------------------------------
+# In the dark theme a plot on the screen swaps the colours matplotlib draws by default for dark ones,
+# just before it is drawn: the white backgrounds, the black texts, axes and ticks, the legend frame
+# and the pure blue curves of the analysis windows. The other colours (the curves, the markers,
+# the ranges) stay. The original colours are remembered; light_plot() puts them back for a file.
+PLOT_RULES = (            # (kind of artist, property, theme colours it may have)
+    ('Text', 'color', ('plot_text',)),
+    ('Line2D', 'color', ('plot_axis', 'plot_blue')),
+    ('Line2D', 'markeredgecolor', ('plot_axis', 'plot_blue')),
+    ('Line2D', 'markerfacecolor', ('plot_axis', 'plot_blue')),
+    ('Patch', 'facecolor', ('plot_bg',)),
+    ('Patch', 'edgecolor', ('plot_axis', 'plot_legend_edge')),
+)
+
+
+def follow_plot(canvas):
+    """The plot of this canvas is drawn in the colours of the theme (Mini Origin does not use it)."""
+    draw = canvas.draw
+
+    def themed_draw(*args, **kwargs):
+        _style_figure(canvas.figure)
+        return draw(*args, **kwargs)
+    canvas.draw = themed_draw
+    _canvases.add(canvas)
+    return canvas
+
+
+@contextmanager
+def light_plot(figure):
+    """Inside: the figure has the colours of the light theme (as always), e.g. to save it."""
+    figure._theme_hold = True
+    try:
+        _restore_plot(figure)
+        yield figure
+    finally:
+        figure._theme_hold = False
+
+
+def _rule_table():
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+    from matplotlib.text import Text
+    kinds = {'Text': Text, 'Line2D': Line2D, 'Patch': Patch}
+    table = []
+    for kind, prop, names in PLOT_RULES:
+        swaps = {_rgb(COLORS['jasny'][name]): COLORS['ciemny'][name] for name in names}
+        table.append((kinds[kind], prop, swaps))
+    return table
+
+
+def _rgb(value):
+    from matplotlib.colors import to_rgba
+    try:
+        rgba = to_rgba(value)
+    except (ValueError, TypeError):
+        return None
+    if rgba[3] == 0:                       # 'none' / transparent: nothing to swap
+        return None
+    return tuple(round(c, 4) for c in rgba[:3])
+
+
+def _same_color(a, b) -> bool:
+    from matplotlib.colors import to_rgba
+    try:
+        return all(abs(x - y) < 1e-4 for x, y in zip(to_rgba(a), to_rgba(b)))
+    except (ValueError, TypeError):
+        return a == b
+
+
+def _plot_artists(figure):
+    artists = figure.findobj()
+    for artist in list(artists):
+        patch = getattr(artist, 'get_bbox_patch', lambda: None)()     # the box around a text
+        if patch is not None:
+            artists.append(patch)
+    return artists
+
+
+def _style_figure(figure):
+    if getattr(figure, '_theme_hold', False):
+        return
+    memo = figure.__dict__.get('_theme_memo') or {}
+    if not is_dark():
+        if memo:
+            _restore_plot(figure)
+            figure._theme_memo = {}
+        return
+    from matplotlib.colors import to_rgba
+    table = _rule_table()
+    kept = {}
+    for artist in _plot_artists(figure):
+        for kind, prop, swaps in table:
+            if not isinstance(artist, kind):
+                continue
+            if prop.startswith('marker') and getattr(artist, f'_{prop}', None) in ('auto', None):
+                continue                   # the markers follow the line colour by themselves
+            key = (id(artist), prop)
+            current = getattr(artist, f'get_{prop}')()
+            entry = memo.get(key)
+            if entry is not None and entry[0] is artist and _same_color(current, entry[3]):
+                kept[key] = entry          # already in the dark colour
+                continue
+            dark = swaps.get(_rgb(current))
+            if dark is None:
+                continue
+            getattr(artist, f'set_{prop}')(to_rgba(dark, to_rgba(current)[3]))
+            kept[key] = (artist, prop, current, getattr(artist, f'get_{prop}')())
+    figure._theme_memo = kept
+
+
+def _restore_plot(figure):
+    for artist, prop, original, applied in (figure.__dict__.get('_theme_memo') or {}).values():
+        getattr(artist, f'set_{prop}')(original)
+
+
 # ---- applying the theme ---------------------------------------------------------------------------
 def apply_theme(app=None):
     """Use the chosen mode now (also after Widok → Motyw), without a restart."""
@@ -182,6 +304,11 @@ def _update():
             _swap_item_colors(model, old, new)
         except RuntimeError:
             _models.discard(model)
+    for canvas in list(_canvases):
+        try:
+            canvas.draw_idle()                     # restyled just before it is drawn
+        except RuntimeError:
+            _canvases.discard(canvas)
     notifier().changed.emit(dark)
 
 

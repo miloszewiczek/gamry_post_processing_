@@ -91,3 +91,68 @@ def test_view_menu_has_the_theme_choice(theme, qapp, main_window):
     assert theme.mode() == 'ciemny' and theme.is_dark() and actions['ciemny'].isChecked()
     actions['jasny'].trigger()
     assert theme.mode() == 'jasny' and not theme.is_dark()
+
+
+# ---- plots: dark on the screen, the files always as in the light theme ---------------------------
+def _hex(color):
+    from matplotlib.colors import to_hex
+    return to_hex(color)
+
+
+def _main_plot(qapp):
+    from conftest import load_experiments
+    from gui.plots.plotting_area import PlottingArea
+    area = PlottingArea()
+    area.Canvas.plot_experiments([(e, f'C{i}') for i, e in enumerate(load_experiments('HER_#1_#[12].DTA'))])
+    area.Canvas.draw()
+    area.Canvas._keep_parent = area          # the panel owns the canvas: keep it alive in the test
+    return area.Canvas
+
+
+def test_plot_follows_the_theme_curves_keep_their_colours(theme, qapp):
+    theme.set_mode('jasny'); theme.apply_theme(qapp)
+    canvas = _main_plot(qapp)
+    ax = canvas.figure.axes[0]
+    curves = [_hex(line.get_color()) for line in ax.get_lines()]
+    assert _hex(canvas.figure.get_facecolor()) == '#ffffff'
+    theme.set_mode('ciemny'); theme.apply_theme(qapp)
+    canvas.draw()
+    dark = theme.COLORS['ciemny']
+    assert _hex(canvas.figure.get_facecolor()) == dark['plot_bg'].lower()
+    assert _hex(ax.get_facecolor()) == dark['plot_bg'].lower()
+    assert _hex(ax.xaxis.label.get_color()) == dark['plot_text'].lower()
+    assert all(_hex(t.get_color()) == dark['plot_text'].lower() for t in ax.get_xticklabels())
+    assert [_hex(line.get_color()) for line in ax.get_lines()] == curves      # data colours stay
+    theme.set_mode('jasny'); theme.apply_theme(qapp)
+    canvas.draw()
+    assert _hex(canvas.figure.get_facecolor()) == '#ffffff'
+    assert _hex(ax.xaxis.label.get_color()) == '#000000'
+
+
+def test_saved_plot_is_the_same_in_the_dark_theme(theme, qapp, tmp_path):
+    import numpy as np
+    from matplotlib.image import imread
+    from gui.plots.save_plot import write_figure
+    theme.set_mode('jasny'); theme.apply_theme(qapp)
+    canvas = _main_plot(qapp)
+    canvas.figure.set_size_inches(6, 4, forward=False)
+    write_figure(canvas, str(tmp_path / 'jasny.png'), dpi=80, file_format='png')
+    write_figure(canvas, str(tmp_path / 'jasny_cm.png'), size_cm=(10, 7), dpi=80, file_format='png', trim=True)
+    theme.set_mode('ciemny'); theme.apply_theme(qapp)
+    canvas.draw()
+    assert _hex(canvas.figure.get_facecolor()) != '#ffffff'                  # dark on the screen
+    for name, kwargs in (('ciemny.png', {}), ('ciemny_cm.png', {'size_cm': (10, 7), 'trim': True})):
+        write_figure(canvas, str(tmp_path / name), dpi=80, file_format='png', **kwargs)
+    assert np.array_equal(imread(str(tmp_path / 'jasny.png')), imread(str(tmp_path / 'ciemny.png')))
+    assert np.array_equal(imread(str(tmp_path / 'jasny_cm.png')), imread(str(tmp_path / 'ciemny_cm.png')))
+    canvas.draw()                                                             # the screen is dark again
+    assert _hex(canvas.figure.get_facecolor()) == theme.COLORS['ciemny']['plot_bg'].lower()
+
+
+def test_mini_origin_stays_light(theme, qapp, no_modal_dialogs):
+    from conftest import load_experiments
+    from gui.analyses.mini_origin import MiniOriginDialog
+    theme.set_mode('ciemny'); theme.apply_theme(qapp)
+    dialog = MiniOriginDialog(load_experiments('HER_#1_#1.DTA'))
+    dialog.canvas.draw()
+    assert _hex(dialog.canvas.figure.get_facecolor()) == '#ffffff'

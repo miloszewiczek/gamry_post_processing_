@@ -216,6 +216,7 @@ def write_figure(canvas, path: str, size_cm=None, dpi: int = 300, file_format: s
     figure = canvas.figure
     bbox = 'tight' if trim else None
     export = getattr(canvas, 'export_figure', None)
+    from gui import theme                  # the file always in the light colours, whatever the theme
     if export is not None:
         width, height = ((size_cm[0] / 2.54, size_cm[1] / 2.54) if size_cm is not None
                          else tuple(figure.get_size_inches()))
@@ -224,12 +225,13 @@ def write_figure(canvas, path: str, size_cm=None, dpi: int = 300, file_format: s
     screen_size = figure.get_size_inches().copy()
     relayout = getattr(canvas, 'layout_for_size', None)
     try:
-        if size_cm is not None:
-            figure.set_size_inches(size_cm[0] / 2.54, size_cm[1] / 2.54, forward=False)
-        if relayout is not None:
-            width, height = figure.get_size_inches()
-            relayout(width, height)
-        figure.savefig(path, dpi=dpi, format=file_format, bbox_inches=bbox, facecolor='white')
+        with theme.light_plot(figure):
+            if size_cm is not None:
+                figure.set_size_inches(size_cm[0] / 2.54, size_cm[1] / 2.54, forward=False)
+            if relayout is not None:
+                width, height = figure.get_size_inches()
+                relayout(width, height)
+            figure.savefig(path, dpi=dpi, format=file_format, bbox_inches=bbox, facecolor='white')
     finally:
         figure.set_size_inches(*screen_size, forward=False)
         if relayout is not None:
