@@ -526,8 +526,8 @@ class PlottingArea(QWidget):
         # Yellow bar above the plot: curves left out (other axes) or E and E_iR mixed
         self.notice = QLabel()
         self.notice.setWordWrap(True)
-        self.notice.setStyleSheet('background: #fff3b0; color: #4a3b00; border: 1px solid #e0c200;'
-                                  'border-radius: 3px; padding: 4px;')
+        from gui import theme
+        theme.style(self.notice, theme.WARNING_BAR)
         self.notice.hide()
         self.Canvas.plotStatus.connect(self.show_status)
 

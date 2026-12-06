@@ -2,7 +2,8 @@ from core import ExperimentLoader, ExperimentManager, analysis_manager
 from gui.experiment_panel import ExperimentPanel
 from gui.plots.plotting_area import PlottingArea, PlotManagerPanel
 from core.experiments import *
-from PyQt5.QtWidgets import QApplication, QMainWindow, QSplitter, QTabWidget, QToolBar, QToolButton, QAction
+from PyQt5.QtWidgets import (QApplication, QMainWindow, QSplitter, QTabWidget, QToolBar, QToolButton, QAction,
+                             QActionGroup)
 from PyQt5.QtCore import Qt, QCoreApplication, QLibraryInfo, QTranslator
 from sys import argv
 import sys
@@ -10,6 +11,7 @@ import traceback
 from gui.configuration.config import defaults
 from gui.analyses.analysis_window import AnalysisWindow
 from gui.dialogs.measurement_details import MeasurementDetails
+from gui import theme
 
 # Ustawiamy metadane aplikacji raz na samym początku
 
@@ -151,6 +153,22 @@ class MainWindow(QMainWindow):
         self.menus['&Widok'] = self.menuBar().addMenu('&Widok')
         self.menus['&Widok'].addAction(self.action_toggle_bottom)
 
+        # Widok → Motyw: light, dark or as the system; switched at once, remembered for the next start
+        theme_menu = self.menus['&Widok'].addMenu('&Motyw')
+        self.theme_actions = QActionGroup(self)
+        self.theme_actions.setExclusive(True)
+        for key, text in theme.MODES.items():
+            action = QAction(text, self, checkable=True)
+            action.setData(key)
+            action.setChecked(key == theme.mode())
+            self.theme_actions.addAction(action)
+            theme_menu.addAction(action)
+        self.theme_actions.triggered.connect(self.set_theme)
+
+    def set_theme(self, action):
+        theme.set_mode(action.data())
+        theme.apply_theme(QApplication.instance())
+
     def _fit_to_screen(self):
         """Start at a size that fits the screen (e.g. MacBook Air), with room for the Dock."""
         screen = QApplication.primaryScreen()
@@ -238,6 +256,7 @@ if __name__ == '__main__':
 
     app = QApplication(argv)
     install_translations(app)
+    theme.apply_theme(app)              # Widok → Motyw (light, dark or as the system)
     mainwindow = MainWindow(argv)
     mainwindow.show()
     # after a crash: "Przywrócić poprzednią sesję?"; then copies every few minutes and after analyses

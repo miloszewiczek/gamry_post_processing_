@@ -64,7 +64,8 @@ class MeasurementDetails(QWidget):
                 for k in ('Ctrl+Shift+P', 'Ctrl+Shift+C')]
         self.hint = QLabel(f'Zmiana: Parametry → Parametry pomiaru… ({keys[0]}) lub Ustaw ECSA… ({keys[1]})')
         self.hint.setWordWrap(True)
-        self.hint.setStyleSheet('color: gray')
+        from gui import theme
+        theme.style(self.hint, theme.HINT)
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.title)

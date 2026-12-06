@@ -6,8 +6,10 @@ buttons at the bottom (the main action highlighted, "Zamknij" on the right).
 from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QSplitter, QVBoxLayout
 
+from gui import theme
+
 MAX_WIDTH, MAX_HEIGHT = 1400, 860          # fits a MacBook Air with the menu bar and the Dock
-PRIMARY_STYLE = 'background-color: #2563EB; color: white; font-weight: bold; padding: 5px;'
+PRIMARY_STYLE = theme.PRIMARY_BUTTON      # colours from the theme (gui/theme.py)
 
 
 def fit_to_screen(widget, width: int, height: int, margin: int = 40):
@@ -26,13 +28,11 @@ class InfoBar(QLabel):
     def __init__(self, text: str = '', parent=None):
         super().__init__(text, parent)
         self.setWordWrap(True)
-        self.setStyleSheet('background: #e8f0fe; color: #1e3a8a; border: 1px solid #bfd3f6;'
-                           'border-radius: 3px; padding: 4px;')
+        theme.style(self, theme.INFO_BAR)
 
 
 def make_primary(button: QPushButton) -> QPushButton:
-    button.setStyleSheet(PRIMARY_STYLE)
-    return button
+    return theme.style(button, PRIMARY_STYLE)
 
 
 class ButtonRow(QHBoxLayout):
@@ -61,8 +61,7 @@ class ButtonRow(QHBoxLayout):
 
 def plain(button: QPushButton) -> QPushButton:
     """Default look (the windows used several background colours; only the main action has one now)."""
-    button.setStyleSheet('')
-    return button
+    return theme.style(button, '')
 
 
 def analysis_layout(dialog, selector, content, top=(), buttons: ButtonRow = None, selector_width: int = 260):
