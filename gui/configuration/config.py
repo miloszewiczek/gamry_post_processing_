@@ -196,4 +196,3 @@ class _References:
 # Tworzysz gotowe instancje raz, w jednym miejscu
 defaults = JsonManager("settings.json")
 references = _References()
-icon_path = 'Fugue_icons/fugue-icons-3.5.6/icons/'

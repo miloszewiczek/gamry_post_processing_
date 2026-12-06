@@ -4,7 +4,7 @@ from PyQt5.QtWidgets import (
 )
 from PyQt5.QtGui import QIcon
 from core.managers.experiment_loader import ExperimentLoader
-from gui.configuration.config import references, icon_path
+from gui.configuration.config import references
 from gui.plotting_area import OCPPlot, PlottingCanvas
 from gui.widgets.gui_functions import load_files, shorten_path
 from pandas import DataFrame
@@ -68,7 +68,7 @@ class ReferenceManagerWindow(BaseDataDialog):
         self.references_combobox.currentTextChanged.connect(self.update_reference_info)
 
         add_new_electrode_button = QPushButton('Add')
-        add_new_electrode_button.setIcon(QIcon(icon_path + 'plus'))
+        add_new_electrode_button.setIcon(QIcon(":plus-button.png"))
         add_new_electrode_button.clicked.connect(self.create_new_reference_electrode)
 
         row_layout = QHBoxLayout()
