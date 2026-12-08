@@ -165,8 +165,8 @@ class TafelCoreWidget(QWidget):
         tafel_slopes.columns.names = ['Parameter']
         fitting_data = self.make_column_multiindex(fitting_data) 
 
-        print(regression_lines)
-        raw_xy = self.make_column_multiindex(raw_xy) 
+        # print(regression_lines)
+        # raw_xy = self.make_column_multiindex(raw_xy) 
         regression_lines = self.make_column_multiindex(regression_lines) 
 
         data = {'Tafel Slopes': tafel_slopes,
