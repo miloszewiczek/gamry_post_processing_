@@ -111,7 +111,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                              column_widths=[50, 50, 50],
                              add_delete=True)
 
-        self.potential_spinbox = SimpleDoubleSpinBox(0, None)
+        self.potential_spinbox = SimpleDoubleSpinBox(0, None, minimum = -20, maximum = 20)
         self.curve_combobox = QComboBox()
         self.calculate_btn = QPushButton("Calculate CDL")
         self.add_analysis_btn = QPushButton('Add to Table')
