@@ -76,3 +76,14 @@ Theme (stage "motyw", 2026-12-06)
   appearance; CustomMultiFolderDialog (Wczytaj folder…) is a Qt dialog and uses the theme.
 - Old icons (Fugue, My_icons) stay in gui/resources; every icon the program shows now
   comes from gui/resources/icons (theme.icon). Remove the old ones only with the user's consent.
+
+GitHub main (6 commits by Miłosz Kożusznik, 2026-11-15 to 2026-12-01; branch "Claudzik", 2026-12-09)
+- Ported by hand into the new structure (not merged): negative potentials (CDL and the other
+  fields), the file-name filter of "Wczytaj folder…", the sample colour after "Przelicz", the ZView
+  export (core/functions/zview.py, gui/integrations/zview.py) and the Tafel sheet "Regression lines".
+- Not ported: C225FT.h5 (50 MB data file), .gitignore *.pkl / *.csv, the "Experiment" and
+  "Utilities" menus, ExperimentLoader.create_experiment(update=False) (not needed), the yellow
+  status colour (the theme has its own).
+- Before a pull request of "Claudzik" into main on GitHub: merge origin/main into "Claudzik" and
+  resolve the conflicts with the ported versions (gui_PtQt/ is gone, core/functions/utilities.py
+  was removed); decide this with the user and with Miłosz.

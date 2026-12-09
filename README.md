@@ -1,7 +1,7 @@
 # Gamry Processer
 
 Program z interfejsem graficznym (PyQt5) do obróbki pomiarów z potencjostatu Gamry (pliki `.DTA`).
-Wczytuje pomiary, przelicza je i eksportuje wyniki do Excela, HDF5 i Origin.
+Wczytuje pomiary, przelicza je i eksportuje wyniki do Excela, HDF5, Origin i ZView.
 
 Obsługiwane pomiary: woltamperometria cykliczna (CV, w tym CV do ECSA), woltamperometria liniowa (LSV, np. HER/OER),
 chronoamperometria, OCP i EIS.
@@ -120,12 +120,13 @@ same jak w jasnym motywie. Mini Origin zostaje jasny, bo pokazuje wykres tak, ja
 
 1. **Wczytanie plików:**
    - pliki: *Plik → Wczytaj pliki…* (Ctrl+O);
-   - cały folder: *Plik → Wczytaj folder…* (Ctrl+Shift+O).
+   - cały folder: *Plik → Wczytaj folder…* (Ctrl+Shift+O). Pole „Tylko pliki, których nazwa zawiera:” wczytuje
+     tylko pliki .DTA z danym tekstem w nazwie, np. `HER` (wielkość liter bez znaczenia; puste pole: wszystkie pliki).
 
    Pomiary grupują się w drzewie według próbek. Pliki puste lub nieczytelne są pomijane, a program pokazuje ich listę.
 2. **Parametry:** zaznacz próbki lub pomiary i otwórz *Parametry → Parametry pomiaru…* (Ctrl+Shift+P). Ustaw tam:
    - powierzchnię geometryczną elektrody [cm²]; można ją też obliczyć ze średnicy, przycisk *From diameter…*;
-   - potencjał elektrody odniesienia i pH (przeliczenie na RHE);
+   - potencjał elektrody odniesienia i pH (przeliczenie na RHE); potencjał i przesunięcie (offset) mogą być ujemne;
    - opór nieskompensowany Ru (korekcja iR); można go wziąć z pomiaru EIS, przycisk *From EIS*.
 
    ECSA ustawia się przez *Parametry → Ustaw ECSA…* (Ctrl+Shift+C).
@@ -162,6 +163,7 @@ same jak w jasnym motywie. Mini Origin zostaje jasny, bo pokazuje wykres tak, ja
    | Analizy do Excela | *Eksport → Analizy do Excela (LabPlot)…* (Alt+7) |
    | HDF5 | *Eksport → Do HDF5…* |
    | Origin | *Eksport → Do Origin…* |
+   | ZView (.z60) | *Eksport → Pliki EIS do ZView (.z60)…*: zaznaczone pomiary EIS albo, bez zaznaczenia, pliki EIS z wybranych folderów; zaczyna w folderze pomiarów |
    | Wykres (każde okno z wykresem) | dyskietka na pasku wykresu lub *Zapisz wykres…*: PNG, PDF, SVG, TIFF, EPS lub JPG; rozmiar z ekranu albo w cm; opcja „Przytnij białe marginesy” (w Mini Origin domyślnie włączona i rozmiar z panelu) |
    | Stan programu, do późniejszego wczytania | *Plik → Zapisz stan programu…* / *Otwórz zapisany stan…* |
 
@@ -224,7 +226,7 @@ Uruchamianie w folderze projektu:
 .venv/bin/python -m pytest -rs                   # z listą pominiętych testów i powodem
 ```
 
-Prawidłowy wynik kończy się linią typu `217 passed`.
+Prawidłowy wynik kończy się linią typu `232 passed`.
 
 Testy korzystają z 37 plików pomiarowych w [input/](input/), które są w repozytorium. Pozostałe pliki
 w `input/` są tylko lokalne (pomija je `.gitignore`), więc nowe pomiary nie trafią przypadkiem do repozytorium.
@@ -240,6 +242,7 @@ core/                    obliczenia
   experiments/           typy pomiarów: CV, LSV, ECSA, chronoamperometria, OCP, EIS, próbka, analizy
   managers/              wczytywanie plików, lista pomiarów, lista analiz
   functions/             wspólne obliczenia: dopasowania (functions.py), średnie krzywe (mean_curves.py),
+                         pliki ZView .z60 z pomiarów EIS (zview.py),
                          symbole jednostek (unicode_mapping.py)
 gui/                     okna i widżety programu
   experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
@@ -273,6 +276,7 @@ gui/                     okna i widżety programu
   integrations/          inne programy:
     deareis.py           uruchamianie DearEIS
     origin_export.py     eksport do Origin (tylko Windows)
+    zview.py             eksport pomiarów EIS do ZView (pytania o folder i nadpisanie)
   configuration/         ustawienia domyślne i wzór pliku elektrod odniesienia
   resources/             ikony i plik zasobów Qt; icons/tabler/ i icons/custom/ to ikony liniowe (SVG) programu
 tests/                   testy (pytest)

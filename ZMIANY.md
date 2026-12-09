@@ -1,6 +1,7 @@
 # Zmiany w programie Gamry Processer
 
-Ten plik opisuje prace na gałęziach `restructure`, `nowe-gui`, `ulepszenia-2` i `motyw`, połączone potem z `main`.
+Ten plik opisuje prace na gałęziach `restructure`, `nowe-gui`, `ulepszenia-2` i `motyw`, połączone potem z `main`,
+oraz dalsze prace na gałęzi `Claudzik` (także na GitHubie; tamtejszy `main` nie był zmieniany).
 
 Punktem odniesienia jest **pierwotna wersja** programu, czyli `origin/main`, commit `a4f6fd8`.
 Na końcu jest lista zmian, które **mogły zmienić wyniki** względem tej wersji.
@@ -29,7 +30,7 @@ Krótko:
 - Usunięte nieużywane skrypty i resztki odtwarzacza muzyki. Można je odzyskać z historii gita.
 - Usunięty kod, którego nie dało się uruchomić.
 - Lista pakietów w `requirements.txt`, README po polsku.
-- Testy (pytest), uruchamiane jednym poleceniem; teraz 217 testów.
+- Testy (pytest), uruchamiane jednym poleceniem; teraz 232 testy.
 - Pliki wyników i pliki doktoratu zostają na dysku, ale nie trafiają do repozytorium.
 
 ### Okno główne
@@ -152,6 +153,29 @@ Dotyczy okien: CDL i ECSA, Nadpotencjały, Tafel, Chronopunkty, Średnia krzywa 
   część pomiarów, żaden) mają wersje dla ciemnego motywu.
 - Okna zapisu i wyboru plików oraz okno wyboru koloru są oknami macOS i zmieniają się razem z motywem.
 
+### Gałąź „Claudzik”: zmiany z GitHuba i poprawki
+
+Na GitHubie w `main` pojawiło się 6 commitów Miłosza Kożusznika (15 XI – 1 XII 2026). Nie zostały połączone
+wprost, bo dotyczą starej struktury folderów (`gui_PtQt/`), a część miała błędy. To, co działa i jest potrzebne,
+zostało przeniesione ręcznie do nowej struktury:
+
+- **Wartości ujemne:**
+  - CDL: pole „Potencjał [V]” przyjmuje wartości ujemne; dawniej ujemny środek zakresu CV zmieniał się w 0
+    i analiza nie dawała wyniku;
+  - Parametry pomiaru: potencjał elektrody odniesienia, przesunięcie (offset, np. z kalibracji) i potencjał względem
+    RHE; Nadpotencjały: potencjał reakcji „Własny”. Dawniej wartość ujemna zmieniała się w 0 bez ostrzeżenia.
+- **Wczytaj folder…: filtr nazw** (z GitHuba, „QuasiRegex”): pole „Tylko pliki, których nazwa zawiera:”. Tekst jest
+  szukany w nazwie pliku (na GitHubie w całej ścieżce), wielkość liter bez znaczenia; pliki .GSequence zawsze się wczytują.
+- **Przelicz: kolor próbki od razu** (z GitHuba): bez przebudowy drzewa, więc rozwinięte gałęzie i zaznaczenie zostają.
+- **Eksport → Pliki EIS do ZView (.z60)…** (z GitHuba): pliki takie same co do bajtu jak z wersji z GitHuba.
+  Poprawki: program pyta o folder i przed nadpisaniem (Tak / Nie: pomiń / Anuluj); plik, którego nie da się odczytać,
+  jest pomijany (na GitHubie dostawał dane poprzedniego pliku); na koniec okienko z listą zapisanych i pominiętych.
+- **Tafel: arkusz „Regression lines”** (z GitHuba, napisane od nowa, bo tam zapis analizy kończył się błędem): dwa
+  punkty dopasowanej prostej każdego pomiaru (początek i koniec zakresu), z nazwami kolumn jak w „Raw Data”.
+
+Nie przeniesiono: pliku danych `C225FT.h5` (50 MB), zmian w `.gitignore` (`*.pkl`, `*.csv`), osobnych menu
+„Experiment” i „Utilities” (wszystko jest w polskich menu) ani zmian kolorów (zrobione w motywie).
+
 ---
 
 ## 2. Jak wykonać każdą analizę
@@ -174,7 +198,7 @@ Zawsze zaczyna się tak samo:
 
 Potrzebne są pliki CV wykonane przy różnych szybkościach skanowania. Okno można też otworzyć prawym przyciskiem na plikach CV → *ECSA*.
 
-1. Wybierz **numer krzywej** (cykl) i **potencjał**. Domyślnie jest ostatni cykl wspólny dla wszystkich plików i środek zakresu potencjału. Szara linia na wykresie CV pokazuje wybrany potencjał.
+1. Wybierz **numer krzywej** (cykl) i **potencjał** (także ujemny). Domyślnie jest ostatni cykl wspólny dla wszystkich plików i środek zakresu potencjału. Szara linia na wykresie CV pokazuje wybrany potencjał.
 2. Kliknij **„Oblicz CDL”**.
    - Po prawej pojawia się prosta ΔI = Ia − Ic w funkcji szybkości skanowania.
    - Wynik jest w ramce i w tabeli pod wykresami: nachylenie, C_dl = nachylenie / 2 i r².
@@ -206,7 +230,8 @@ Potrzebne są pliki LSV, najlepiej z ustawioną powierzchnią.
    - Dolny wykres: pochodna dE/dlog₁₀|j|. Płaski fragment pochodnej to zakres Tafela.
 2. **Zaznacz myszą zakres** na górnym wykresie. Czerwona prosta i tytuł pokazują nachylenie w mV/dec.
 3. **Enter** zatwierdza i przechodzi do następnego pomiaru, a **Esc** przerywa.
-4. Po ostatnim pomiarze program pyta o nazwę analizy.
+4. Po ostatnim pomiarze program pyta o nazwę analizy. Analiza ma arkusze „Tafel Slopes” (nachylenia), „Raw Data”
+   (zaznaczone punkty) i „Regression lines” (dwa punkty dopasowanej prostej, do dorysowania np. w LabPlot).
 
 ### Chronopunkty (Alt+4)
 
@@ -253,7 +278,7 @@ Otwiera zaznaczone pomiary EIS w zewnętrznym programie DearEIS. Instalacja jest
 
 Po pobraniu tej wersji:
 
-1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `217 passed`.
+1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `232 passed`.
 2. **Własne dane:** wczytaj jeden folder i ustaw powierzchnię, elektrodę odniesienia i Ru.
    - Na wykresie powinno być „E vs RHE” i prąd w mA/cm².
    - Bez ustawionych parametrów powinno być „E vs odn.” i „I”.
@@ -285,6 +310,12 @@ Etap „motyw” też **nie zmienił wyników ani eksportów**. Po każdym kroku
 z `input/` z wynikami sprzed etapu: są identyczne. Wykresy z okna głównego, CDL, Tafela, chronopunktów, Mini Origin
 i OCP zapisane w jasnym i w ciemnym motywie (jak na ekranie i 12 × 8 cm z przycięciem) są identyczne co do piksela
 z zapisanymi przed etapem.
+
+Gałąź „Claudzik” **nie zmieniła wyników**. Po każdym kroku porównano wyniki wszystkich analiz dla plików z `input/`
+i zapisane wykresy (w obu motywach) z wersją sprzed zmian: są identyczne. Jedyna zmiana eksportu to **nowy arkusz**
+„Regression lines” w analizie Tafela; istniejące arkusze i kolumny są takie same. Pola potencjałów przyjmują teraz
+wartości ujemne, które dawniej zmieniały się w 0: wynik jest inny tylko wtedy, gdy taka wartość była potrzebna
+(w obecnych plikach elektrod odniesienia nie ma wartości ujemnych).
 
 | Co | Dawniej | Teraz | Kiedy wynik jest inny |
 |---|---|---|---|
