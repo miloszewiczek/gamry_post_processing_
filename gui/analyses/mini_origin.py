@@ -6,11 +6,12 @@ import pandas as pd
 from PyQt5.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QFileDialog,
-    QListWidget, QListWidgetItem, QGroupBox, QFormLayout, QMessageBox,
-    QColorDialog, QSplitter, QScrollArea, QFrame, QGridLayout
+    QTreeWidget, QTreeWidgetItem, QHeaderView, QAbstractItemView, QGroupBox, QFormLayout, QMessageBox,
+    QColorDialog, QSplitter, QScrollArea, QFrame, QGridLayout, QTabWidget, QCheckBox, QRadioButton, QButtonGroup,
+    QToolButton, QMenu
 )
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor
+from PyQt5.QtCore import Qt, QSize
+from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
@@ -18,7 +19,20 @@ from matplotlib.ticker import MultipleLocator
 
 
 from gui.plots.plot_style import PALETTE
+from gui.export_headers import (SEPARATOR, file_label, old_format, quantity, sample_label, scaled_quantity,
+                                 split_unit, unique_pairs, write_csv, write_table)
 PALETA_DOMYSLNA = list(PALETTE)      # the same colours in every plot
+
+# superscripts and units for the axis titles: (in the menu, what is inserted)
+SYMBOLE_OSI = [
+    ("x²", "²"),
+    ("x⁻²", "⁻²"),
+    ("x⁻¹", "⁻¹"),
+    ("m²", "m²"),
+    ("cm²", "cm²"),
+    ("cm⁻²", "cm⁻²"),
+    ("mV s⁻¹", "mV s⁻¹"),
+]
 
 
 def formatuj_tekst_osi(tekst):
@@ -104,6 +118,30 @@ def wyciagnij_xy_z_eksperymentu(exp):
     return np.array([]), np.array([]), xlabel, ylabel
 
 
+# superscript characters and their plain form; Arial (and other fonts) have only ¹ ² ³ of them
+_INDEKSY_GORNE = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
+_SAME_W_CZCIONCE = set("¹²³")
+
+
+def tekst_do_wykresu(tekst):
+    """
+    An axis title or plot title as drawn: formatuj_tekst_osi, and superscripts the font does not have
+    (e.g. the minus of "cm⁻²", "s⁻¹") as $\\mathregular{^{-2}}$ in the font of the plot; without it
+    the plot showed an empty box in their place. The text in the fields is not changed.
+    """
+    t = formatuj_tekst_osi(tekst)
+    if "$" in str(tekst or ""):                         # the user's own mathtext: left as it was
+        return t
+    czesci = t.split("$")
+    for i in range(0, len(czesci), 2):                  # only outside the $…$ made of ^{…} and _{…}
+        czesci[i] = re.sub(
+            r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+",
+            lambda m: m.group(0) if set(m.group(0)) <= _SAME_W_CZCIONCE
+            else "$\\mathregular{^{" + m.group(0).translate(_INDEKSY_GORNE) + "}}$",
+            czesci[i])
+    return "$".join(czesci)
+
+
 def etykieta_osi(kolumna, exp=None):
     """Default axis title of a column, from gui/plots/plot_units (in the form the label fields take)."""
     from gui.plots.plot_units import quantity_of, editable_label
@@ -129,7 +167,7 @@ class MiniOriginDialog(QDialog):
 
     def __init__(self, selected_experiments=None, manager=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Mini Origin – Stylizacja Wykresu, Jednostki (m²/cm⁻²), Skala Osi & Eksport LabPlot")
+        self.setWindowTitle("Mini Origin")
         from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 860)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
@@ -167,6 +205,10 @@ class MiniOriginDialog(QDialog):
 
             grupa_probki = getattr(exp, "user_tag", "") or "Próbka"
             nazwa = getattr(exp, "user_tag", "") or getattr(exp, "file_name", f"Krzywa_{idx+1}")
+            # label in the exported file: "Próbka – plik bez .DTA" (the tag instead of the sample)
+            plik = getattr(exp, "file_path", "") or getattr(exp, "file_name", f"Krzywa_{idx+1}")
+            etykieta = SEPARATOR.join([sample_label(getattr(exp, "folder", "") or "Próbka", getattr(exp, "user_tag", "")),
+                                       file_label(plik)])
             if self.manager is not None:
                 try:
                     sample = self.manager.find_sample(exp)
@@ -174,6 +216,8 @@ class MiniOriginDialog(QDialog):
                         base_sample = os.path.basename(sample.sample_name)
                         grupa_probki = getattr(sample, "user_tag", "") or base_sample
                         nazwa = f"{base_sample} - {getattr(exp, 'file_name', '')}"
+                        etykieta = SEPARATOR.join([sample_label(base_sample, getattr(sample, "user_tag", "")),
+                                                   file_label(plik)])
                 except Exception:
                     pass
 
@@ -190,7 +234,12 @@ class MiniOriginDialog(QDialog):
                 "y_std": None,
                 "y_sem": None,
                 "y_min": None,
-                "y_max": None
+                "y_max": None,
+                # for the headers of the exported file (not used in the plot)
+                "kol_x": xl,
+                "kol_y": yl,
+                "etykieta": etykieta,
+                "nazwa_domyslna": str(nazwa),
             })
 
     def _zbuduj_interfejs(self):
@@ -208,89 +257,243 @@ class MiniOriginDialog(QDialog):
         left_layout = QVBoxLayout(left_widget)
         left_scroll.setWidget(left_widget)
 
-        # 1. Lista krzywych
-        grp_krzywe = QGroupBox("1. Wybrane krzywe (zaznacz/odznacz widoczność)")
+        # 1. Krzywe: table (visible, colour, name in the legend, line); a mean has its curves under it
+        grp_krzywe = QGroupBox("Krzywe")
         v_krzywe = QVBoxLayout(grp_krzywe)
 
-        self.lista_widget = QListWidget()
-        self.lista_widget.setMinimumHeight(105)
-        self.lista_widget.currentRowChanged.connect(self.wybrano_krzywa)
-        self.lista_widget.itemChanged.connect(self.zmieniono_widocznosc_krzywej)
-        v_krzywe.addWidget(self.lista_widget)
+        self.drzewo_krzywych = QTreeWidget()
+        self.drzewo_krzywych.setColumnCount(4)
+        self.drzewo_krzywych.setHeaderLabels(["", "Kolor", "Nazwa w legendzie", "Linia"])
+        naglowek = self.drzewo_krzywych.headerItem()
+        naglowek.setToolTip(0, "Widoczna na wykresie")
+        naglowek.setToolTip(1, "Kliknij kwadrat, aby zmienić kolor krzywej (i obszaru błędu średniej)")
+        naglowek.setToolTip(2, "Dwuklik: zmiana nazwy w legendzie")
+        naglowek.setToolTip(3, "Styl i grubość linii: zmień pod tabelą")
+        self.drzewo_krzywych.setTreePosition(2)              # the curves of a mean indented in the name column
+        self.drzewo_krzywych.setRootIsDecorated(True)
+        self.drzewo_krzywych.setUniformRowHeights(True)
+        self.drzewo_krzywych.setEditTriggers(QAbstractItemView.NoEditTriggers)   # only the name, by double click
+        self.drzewo_krzywych.setIconSize(QSize(36, 14))
+        h = self.drzewo_krzywych.header()
+        h.setStretchLastSection(False)
+        h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(2, QHeaderView.Stretch)
+        h.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.drzewo_krzywych.setMinimumHeight(150)
+        self.drzewo_krzywych.currentItemChanged.connect(lambda item, _poprzedni: self.wybrano_krzywa(self._indeks_wiersza(item)))
+        self.drzewo_krzywych.itemChanged.connect(self.zmieniono_wiersz_krzywej)
+        self.drzewo_krzywych.itemClicked.connect(self.kliknieto_wiersz_krzywej)
+        self.drzewo_krzywych.itemDoubleClicked.connect(self.dwuklik_wiersza_krzywej)
+        self.drzewo_krzywych.itemCollapsed.connect(lambda item: self._zwiniete.add(id(self._seria_wiersza(item))))
+        self.drzewo_krzywych.itemExpanded.connect(lambda item: self._zwiniete.discard(id(self._seria_wiersza(item))))
+        self._zwiniete = set()                                 # means whose curves are hidden in the table
+        v_krzywe.addWidget(self.drzewo_krzywych)
+
+        h_mean_btns = QHBoxLayout()
+        btn_add_mean = QPushButton("Średnia z widocznych")
+        btn_add_mean.setToolTip("Średnia i obszar błędu z krzywych widocznych na wykresie (co najmniej 2);\n"
+                                "te krzywe zostają ukryte i trafiają pod średnią w tabeli")
+        btn_add_mean.clicked.connect(self.utworz_srednia_z_zaznaczonych)
+        btn_auto_group_mean = QPushButton("Średnia każdej próbki")
+        btn_auto_group_mean.setToolTip("Osobna średnia z krzywych każdej próbki (wg folderu albo tagu)")
+        btn_auto_group_mean.clicked.connect(self.utworz_srednie_wg_probek)
+        h_mean_btns.addWidget(btn_add_mean)
+        h_mean_btns.addWidget(btn_auto_group_mean)
+        v_krzywe.addLayout(h_mean_btns)
 
         h_sel_btns = QHBoxLayout()
-        btn_sel_all = QPushButton("Zaznacz wszystkie")
+        btn_sel_all = QPushButton("Pokaż wszystkie")
         btn_sel_all.clicked.connect(lambda: self.ustaw_widocznosc_wszystkich(True))
-        btn_unsel_all = QPushButton("Odznacz wszystkie")
+        btn_unsel_all = QPushButton("Ukryj wszystkie")
         btn_unsel_all.clicked.connect(lambda: self.ustaw_widocznosc_wszystkich(False))
-        btn_del_cur = QPushButton("Usuń wybraną")
+        btn_del_cur = QPushButton("Usuń zaznaczoną")
+        btn_del_cur.setToolTip("Usuń z okna krzywą zaznaczoną w tabeli (pomiar w programie zostaje)")
         btn_del_cur.clicked.connect(self.usun_wybrana_krzywa)
         h_sel_btns.addWidget(btn_sel_all)
         h_sel_btns.addWidget(btn_unsel_all)
         h_sel_btns.addWidget(btn_del_cur)
         v_krzywe.addLayout(h_sel_btns)
 
-        f_krzywa = QFormLayout()
-        self.inp_nazwa = QLineEdit()
-        self.inp_nazwa.textEdited.connect(self.zapisz_ustawienia_krzywej)
-        f_krzywa.addRow("Nazwa w legendzie:", self.inp_nazwa)
-
+        # the line of the curve selected in the table
+        h_linia = QHBoxLayout()
+        h_linia.addWidget(QLabel("Zaznaczona:"))
         self.cmb_line_style = QComboBox()
         self.cmb_line_style.addItems(["Ciągła (-)", "Przerywana (--)", "Kropkowana (:)", "Kreska-kropka (-.)"])
+        self.cmb_line_style.setToolTip("Styl linii zaznaczonej krzywej")
         self.cmb_line_style.currentIndexChanged.connect(self.zapisz_ustawienia_krzywej)
-        f_krzywa.addRow("Styl linii:", self.cmb_line_style)
+        h_linia.addWidget(self.cmb_line_style, 1)
 
         self.spn_line_width = QDoubleSpinBox()
         self.spn_line_width.setRange(0.5, 6.0)
         self.spn_line_width.setSingleStep(0.25)
         self.spn_line_width.setValue(1.8)
+        self.spn_line_width.setToolTip("Grubość linii zaznaczonej krzywej")
         self.spn_line_width.valueChanged.connect(self.zapisz_ustawienia_krzywej)
-        f_krzywa.addRow("Grubość linii:", self.spn_line_width)
+        h_linia.addWidget(self.spn_line_width)
 
-        btn_kolor = QPushButton("Zmień kolor zaznaczonej krzywej / tła...")
+        btn_kolor = QPushButton("Kolor…")
+        btn_kolor.setToolTip("Kolor zaznaczonej krzywej (i obszaru błędu średniej); także klik na kwadracie w tabeli")
         btn_kolor.clicked.connect(self.zmien_kolor)
-        f_krzywa.addRow(btn_kolor)
-
-        v_krzywe.addLayout(f_krzywa)
+        h_linia.addWidget(btn_kolor)
+        v_krzywe.addLayout(h_linia)
         left_layout.addWidget(grp_krzywe)
 
-        # 2. Średnia z wyników i cieniowany obszar tła (fill_between)
-        grp_mean = QGroupBox("2. Średnia i cieniowany obszar błędu (lżejsze tło)")
-        v_mean = QVBoxLayout(grp_mean)
+        # Settings in tabs under the table: Osie, Legenda, Obszar błędu, Wygląd
+        self.karty = QTabWidget()
+        self.karty.setDocumentMode(True)
 
-        btn_add_mean = QPushButton("Dodaj średnią + obszar tła z zaznaczonych krzywych")
-        btn_add_mean.clicked.connect(self.utworz_srednia_z_zaznaczonych)
-        v_mean.addWidget(btn_add_mean)
+        # --- Osie: titles, range and step, unit of Y, title of the plot
+        karta_osie = QWidget()
+        v_axes = QVBoxLayout(karta_osie)
+        f_axes = QFormLayout()
 
-        btn_auto_group_mean = QPushButton("Uśrednij osobno każdą próbkę (wg folderu / tagu)")
-        btn_auto_group_mean.clicked.connect(self.utworz_srednie_wg_probek)
-        v_mean.addWidget(btn_auto_group_mean)
+        # each axis title with its own button of symbols: the symbol goes into that field
+        self.inp_xlabel = QLineEdit(getattr(self, "domyslny_xlabel", "E_iR vs RHE [V]"))
+        self.inp_xlabel.textChanged.connect(self.odswiez_wykres)
+        self.inp_xlabel. selectionChanged.connect(lambda: setattr(self, "_ostatnie_pole_osi", self.inp_xlabel))
+        self.inp_xlabel.textEdited.connect(lambda _: setattr(self, "_ostatnie_pole_osi", self.inp_xlabel))
+        self.btn_symbole_x = self._przycisk_symboli(self.inp_xlabel)
+        f_axes.addRow("Oś X:", self._pole_z_symbolami(self.inp_xlabel, self.btn_symbole_x))
 
-        f_mean = QFormLayout()
+        self.inp_ylabel = QLineEdit(getattr(self, "domyslny_ylabel", "J_GEO [A/cm²]"))
+        self.inp_ylabel.textChanged.connect(self.odswiez_wykres)
+        self.inp_ylabel.selectionChanged.connect(lambda: setattr(self, "_ostatnie_pole_osi", self.inp_ylabel))
+        self.inp_ylabel.textEdited.connect(lambda _: setattr(self, "_ostatnie_pole_osi", self.inp_ylabel))
+        self. _ostatnie_pole_osi = self.inp_ylabel
+        self.btn_symbole_y = self._przycisk_symboli(self.inp_ylabel)
+        f_axes.addRow("Oś Y:", self._pole_z_symbolami(self.inp_ylabel, self.btn_symbole_y))
+        v_axes.addLayout(f_axes)
+        lbl_hint = QLabel("<small>Indeks górny: przycisk obok pola albo zapis m^2, cm^-2; dolny: j_{GEO}.</small>")
+        v_axes.addWidget(lbl_hint)
+
+        # range of X and Y and the step of the ticks (empty = Auto)
+        grid_scale = QGridLayout()
+        grid_scale.addWidget(QLabel("<b>Od</b>"), 0, 1)
+        grid_scale.addWidget(QLabel("<b>Do</b>"), 0, 2)
+        grid_scale.addWidget(QLabel("<b>Co ile</b>"), 0, 3)
+
+        self.inp_xmin = QLineEdit()
+        self.inp_xmin.setPlaceholderText("Auto")
+        self.inp_xmax = QLineEdit()
+        self.inp_xmax.setPlaceholderText("Auto")
+        self.inp_xstep = QLineEdit()
+        self.inp_xstep.setPlaceholderText("Auto")
+
+        self.inp_ymin = QLineEdit()
+        self.inp_ymin.setPlaceholderText("Auto")
+        self.inp_ymax = QLineEdit()
+        self.inp_ymax.setPlaceholderText("Auto")
+        self.inp_ystep = QLineEdit()
+        self.inp_ystep.setPlaceholderText("Auto")
+
+        for w in [self.inp_xmin, self.inp_xmax, self.inp_xstep, self.inp_ymin, self.inp_ymax, self.inp_ystep]:
+            w.textChanged.connect(self.odswiez_wykres)
+        self.inp_xstep.setToolTip("Odstęp podziałki osi X, np. 0.5 (puste: automatycznie)")
+        self.inp_ystep.setToolTip("Odstęp podziałki osi Y, np. 0.2 (puste: automatycznie)")
+
+        grid_scale.addWidget(QLabel("X:"), 1, 0)
+        grid_scale.addWidget(self.inp_xmin, 1, 1)
+        grid_scale.addWidget(self.inp_xmax, 1, 2)
+        grid_scale.addWidget(self.inp_xstep, 1, 3)
+
+        grid_scale.addWidget(QLabel("Y:"), 2, 0)
+        grid_scale.addWidget(self.inp_ymin, 2, 1)
+        grid_scale.addWidget(self.inp_ymax, 2, 2)
+        grid_scale.addWidget(self.inp_ystep, 2, 3)
+        v_axes.addLayout(grid_scale)
+
+        h_scale_btns = QHBoxLayout()
+        btn_fill_bounds = QPushButton("Weź zakres z wykresu")
+        btn_fill_bounds.setToolTip("Wpisz w pola zakres widoczny teraz na wykresie (np. po powiększeniu lupą)")
+        btn_fill_bounds.clicked.connect(self.pobierz_obecny_zakres_osi)
+        btn_reset_bounds = QPushButton("Auto")
+        btn_reset_bounds.setToolTip("Wyczyść pola zakresu i podziałki: wykres dobierze je sam")
+        btn_reset_bounds.clicked.connect(self.resetuj_zakres_osi)
+        h_scale_btns.addWidget(btn_fill_bounds)
+        h_scale_btns.addWidget(btn_reset_bounds)
+        h_scale_btns.addStretch()
+        v_axes.addLayout(h_scale_btns)
+
+        # unit of Y: the former scale 1× / 1000× (A → mA), also in the X/Y export
+        f_unit = QFormLayout()
+        jednostka = self._jednostka_y()
+        if jednostka.startswith("A"):
+            teksty = (jednostka, "m" + jednostka)
+            podpowiedz = f"Wartości Y w {jednostka} (jak w pomiarze) albo ×1000 w m{jednostka}"
+        else:
+            teksty = ("1×", "1000×")
+            podpowiedz = "Wartości Y jak w pomiarze albo pomnożone przez 1000"
+        h_unit = QHBoxLayout()
+        self.grp_y_mult = QButtonGroup(self)
+        for idx, tekst in enumerate(teksty):
+            radio = QRadioButton(tekst)
+            radio.setToolTip(podpowiedz + ".\nTak samo na wykresie, w obszarze błędu i w eksporcie X i Y.")
+            self.grp_y_mult.addButton(radio, idx)
+            h_unit.addWidget(radio)
+        h_unit.addStretch()
+        self.grp_y_mult.button(0).setChecked(True)
+        self.grp_y_mult.buttonToggled.connect(
+            lambda radio, wlaczony: wlaczony and self.zmieniono_mnoznik_y(self.grp_y_mult.id(radio)))
+        f_unit.addRow("Jednostka Y:", h_unit)
+
+        self.inp_title = QLineEdit("")
+        self.inp_title.setPlaceholderText("bez tytułu")
+        self.inp_title.textChanged.connect(self.odswiez_wykres)
+        f_unit.addRow("Tytuł wykresu:", self.inp_title)
+        v_axes.addLayout(f_unit)
+        v_axes.addStretch()
+        self.karty.addTab(karta_osie, "Osie")
+
+        # --- Legenda: on / off and where
+        karta_legenda = QWidget()
+        f_leg = QFormLayout(karta_legenda)
+        self.chk_legenda = QCheckBox("Pokaż legendę")
+        self.chk_legenda.setChecked(True)
+        self.chk_legenda.toggled.connect(self.odswiez_wykres)
+        f_leg.addRow(self.chk_legenda)
+        self.cmb_legend_loc = QComboBox()
+        self.cmb_legend_loc.addItems([
+            "Automatycznie (najlepsze miejsce)",
+            "Lewy górny róg",
+            "Prawy górny róg",
+            "Lewy dolny róg",
+            "Prawy dolny róg",
+        ])
+        self.cmb_legend_loc.currentIndexChanged.connect(self.odswiez_wykres)
+        self.chk_legenda.toggled.connect(self.cmb_legend_loc.setEnabled)
+        f_leg.addRow("Położenie:", self.cmb_legend_loc)
+        f_leg.addRow(QLabel("<small>Nazwy: w tabeli krzywych (dwuklik). Rozmiar czcionki: karta Wygląd.</small>"))
+        self.karty.addTab(karta_legenda, "Legenda")
+
+        # --- Obszar błędu średniej (fill_between)
+        karta_obszar = QWidget()
+        f_mean = QFormLayout(karta_obszar)
         self.cmb_obszar_typ = QComboBox()
         self.cmb_obszar_typ.addItems([
-            "Włączony: Odchylenie standardowe (±SD)",
-            "Włączony: Zakres Min–Max (obwiednia)",
-            "Włączony: Błąd standardowy (±SE)",
-            "Wyłączony (Tylko linia średniej bez tła)"
+            "±SD (odchylenie standardowe)",
+            "Min–max (obwiednia)",
+            "±SE (błąd standardowy)",
+            "Brak (sama linia średniej)"
         ])
         self.cmb_obszar_typ.currentIndexChanged.connect(self.odswiez_wykres)
-        f_mean.addRow("Rodzaj tła:", self.cmb_obszar_typ)
+        f_mean.addRow("Rodzaj:", self.cmb_obszar_typ)
 
         self.spn_alpha = QDoubleSpinBox()
         self.spn_alpha.setRange(0.05, 0.85)
         self.spn_alpha.setSingleStep(0.05)
         self.spn_alpha.setValue(0.25)
+        self.spn_alpha.setToolTip("0.05: prawie przezroczysty, 0.85: prawie pełny kolor")
         self.spn_alpha.valueChanged.connect(self.odswiez_wykres)
-        f_mean.addRow("Przezroczystość tła (Alpha):", self.spn_alpha)
+        f_mean.addRow("Krycie obszaru:", self.spn_alpha)
+        f_mean.addRow(QLabel("<small>Dotyczy średnich (przyciski pod tabelą krzywych).</small>"))
+        self.karty.addTab(karta_obszar, "Obszar błędu")
 
-        v_mean.addLayout(f_mean)
-        left_layout.addWidget(grp_mean)
-
-        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plots/plot_style.py)
+        # --- Wygląd: fonts (pt), grid and the size in Word: the common panel (gui/plots/plot_style.py)
         from gui.plots.plot_style import PlotStylePanel
-        self.style_panel = PlotStylePanel("3. Czcionki i wygląd (wspólne z innymi oknami), rozmiar w Wordzie",
-                                          with_size=True)
+        self.style_panel = PlotStylePanel("", with_size=True)
+        self.style_panel.setFlat(True)
+        self.style_panel.setToolTip("Wspólne z innymi oknami; szerokość i wysokość to rozmiar wykresu w Wordzie")
         self.style_panel.changed.connect(self.odswiez_wykres)
         # the former names of the controls, kept for code that uses them
         self.cmb_font_family = self.style_panel.family
@@ -302,127 +505,14 @@ class MiniOriginDialog(QDialog):
         self.spn_width_cm = self.style_panel.width_cm
         self.spn_height_cm = self.style_panel.height_cm
         self.cmb_grid = self.style_panel.grid
-        left_layout.addWidget(self.style_panel)
+        self.karty.addTab(self.style_panel, "Wygląd")
 
-        # 4. Zakres osi X i Y oraz krok podziałki
-        grp_scale = QGroupBox("4. Zakres osi X i Y oraz krok podziałki (puste = Auto)")
-        v_scale = QVBoxLayout(grp_scale)
-
-        grid_scale = QGridLayout()
-        grid_scale.addWidget(QLabel("<b>Oś</b>"), 0, 0)
-        grid_scale.addWidget(QLabel("<b>Od (Min)</b>"), 0, 1)
-        grid_scale.addWidget(QLabel("<b>Do (Max)</b>"), 0, 2)
-        grid_scale.addWidget(QLabel("<b>Krok (co ile)</b>"), 0, 3)
-
-        self.inp_xmin = QLineEdit()
-        self.inp_xmin.setPlaceholderText("Auto")
-        self.inp_xmax = QLineEdit()
-        self.inp_xmax.setPlaceholderText("Auto")
-        self.inp_xstep = QLineEdit()
-        self.inp_xstep.setPlaceholderText("np. 0.5")
-
-        self.inp_ymin = QLineEdit()
-        self.inp_ymin.setPlaceholderText("Auto")
-        self.inp_ymax = QLineEdit()
-        self.inp_ymax.setPlaceholderText("Auto")
-        self.inp_ystep = QLineEdit()
-        self.inp_ystep.setPlaceholderText("np. 0.2")
-
-        for w in [self.inp_xmin, self.inp_xmax, self.inp_xstep, self.inp_ymin, self.inp_ymax, self.inp_ystep]:
-            w.textChanged.connect(self.odswiez_wykres)
-
-        grid_scale.addWidget(QLabel("<b>Oś X:</b>"), 1, 0)
-        grid_scale.addWidget(self.inp_xmin, 1, 1)
-        grid_scale.addWidget(self.inp_xmax, 1, 2)
-        grid_scale.addWidget(self.inp_xstep, 1, 3)
-
-        grid_scale.addWidget(QLabel("<b>Oś Y:</b>"), 2, 0)
-        grid_scale.addWidget(self.inp_ymin, 2, 1)
-        grid_scale.addWidget(self.inp_ymax, 2, 2)
-        grid_scale.addWidget(self.inp_ystep, 2, 3)
-
-        v_scale.addLayout(grid_scale)
-
-        h_scale_btns = QHBoxLayout()
-        btn_fill_bounds = QPushButton("Pobierz obecny zakres")
-        btn_fill_bounds.clicked.connect(self.pobierz_obecny_zakres_osi)
-        btn_reset_bounds = QPushButton("Resetuj skalę do Auto")
-        btn_reset_bounds.clicked.connect(self.resetuj_zakres_osi)
-        h_scale_btns.addWidget(btn_fill_bounds)
-        h_scale_btns.addWidget(btn_reset_bounds)
-        v_scale.addLayout(h_scale_btns)
-
-        left_layout.addWidget(grp_scale)
-
-        # 5. Opisy osi, indeksy górne (m², cm⁻²) i wygląd
-        grp_axes = QGroupBox("5. Podpisy osi, indeksy górne (m², cm⁻²) i jednostki")
-        v_axes = QVBoxLayout(grp_axes)
-        f_axes = QFormLayout()
-
-        self.cmb_y_mult = QComboBox()
-        self.cmb_y_mult.addItems(["1x (Oryginalna jednostka)", "1000x (Przelicz A/cm² -> mA/cm²)"])
-        self.cmb_y_mult.currentIndexChanged.connect(self.zmieniono_mnoznik_y)
-        f_axes.addRow("Skala osi Y:", self.cmb_y_mult)
-
-        self.inp_title = QLineEdit("")
-        self.inp_title.textChanged.connect(self.odswiez_wykres)
-        f_axes.addRow("Tytuł wykresu:", self.inp_title)
-
-        self.inp_xlabel = QLineEdit(getattr(self, "domyslny_xlabel", "E_iR vs RHE [V]"))
-        self.inp_xlabel.textChanged.connect(self.odswiez_wykres)
-        self.inp_xlabel. selectionChanged.connect(lambda: setattr(self, "_ostatnie_pole_osi", self.inp_xlabel))
-        self.inp_xlabel.textEdited.connect(lambda _: setattr(self, "_ostatnie_pole_osi", self.inp_xlabel))
-        f_axes.addRow("Oś X:", self.inp_xlabel)
-
-        self.inp_ylabel = QLineEdit(getattr(self, "domyslny_ylabel", "J_GEO [A/cm²]"))
-        self.inp_ylabel.textChanged.connect(self.odswiez_wykres)
-        self.inp_ylabel.selectionChanged.connect(lambda: setattr(self, "_ostatnie_pole_osi", self.inp_ylabel))
-        self.inp_ylabel.textEdited.connect(lambda _: setattr(self, "_ostatnie_pole_osi", self.inp_ylabel))
-        self. _ostatnie_pole_osi = self.inp_ylabel
-        f_axes.addRow("Oś Y:", self.inp_ylabel)
-
-        v_axes.addLayout(f_axes)
-
-        # Pasek szybkiego wstawiania indeksów górnych i jednostek
-        lbl_hint = QLabel("<small>Kliknij w pole Oś X lub Oś Y, aby wstawić indeks górny (lub wpisz np. m^2, cm^-2):</small>")
-        v_axes.addWidget(lbl_hint)
-
-        h_sup = QHBoxLayout()
-        for symbol, tekst_wstaw in [
-            ("x²", "²"),
-            ("x⁻²", "⁻²"),
-            ("x⁻¹", "⁻¹"),
-            ("m²", "m²"),
-            ("cm²", "cm²"),
-            ("cm⁻²", "cm⁻²"),
-            ("mV s⁻¹", "mV s⁻¹"),
-        ]:
-            b = QPushButton(symbol)
-            b.setMaximumWidth(58)
-            b.setProperty('compact', True)            # narrow: small padding in the theme (gui/theme.py)
-            b.clicked.connect(lambda _, t=tekst_wstaw: self.wstaw_symbol_do_opisu(t))
-            h_sup.addWidget(b)
-        v_axes.addLayout(h_sup)
-
-        f_grid_leg = QFormLayout()
-
-        self.cmb_legend_loc = QComboBox()
-        self.cmb_legend_loc.addItems([
-            "Włączona – Automatycznie (best)",
-            "Włączona – Lewy górny róg",
-            "Włączona – Prawy górny róg",
-            "Włączona – Lewy dolny róg",
-            "Włączona – Prawy dolny róg",
-            "Wyłączona (Ukryj legendę)"
-        ])
-        self.cmb_legend_loc.currentIndexChanged.connect(self.odswiez_wykres)
-        f_grid_leg.addRow("Legenda:", self.cmb_legend_loc)
-        v_axes.addLayout(f_grid_leg)
-
-        left_layout.addWidget(grp_axes)
+        left_layout.addWidget(self.karty)
 
         # 6. Przyciski zapisu
-        btn_save_excel = QPushButton("Zapisz kolumny X i Y do Excela / CSV (pod LabPlot)")
+        btn_save_excel = QPushButton("Eksportuj X i Y…")
+        btn_save_excel.setToolTip("Kolumny X i Y widocznych krzywych (z obszarem błędu średnich) do Excela albo CSV,\n"
+                                  "np. dla LabPlot; wartości Y w wybranej jednostce Y")
         btn_save_excel.clicked.connect(self.eksportuj_xy_do_pliku)
 
         btn_save_img = QPushButton("Zapisz wykres…")
@@ -471,9 +561,37 @@ class MiniOriginDialog(QDialog):
 
         self._odswiez_liste_widget()
         if self.serie:
-            self.lista_widget.setCurrentRow(0)
+            self._zaznacz_serie(0)
+
+    def _przycisk_symboli(self, pole):
+        """A button with the list of symbols; the chosen one is inserted into pole at the cursor."""
+        przycisk = QToolButton()
+        przycisk.setText("x²")
+        przycisk.setToolTip("Wstaw indeks górny lub jednostkę w miejscu kursora")
+        przycisk.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(przycisk)
+        for symbol, tekst_wstaw in SYMBOLE_OSI:
+            menu.addAction(symbol, lambda t=tekst_wstaw: self.wstaw_symbol(pole, t))
+        przycisk.setMenu(menu)
+        return przycisk
+
+    @staticmethod
+    def _pole_z_symbolami(pole, przycisk):
+        wiersz = QHBoxLayout()
+        wiersz.setContentsMargins(0, 0, 0, 0)
+        wiersz.addWidget(pole, 1)
+        wiersz.addWidget(przycisk)
+        return wiersz
+
+    def wstaw_symbol(self, pole, tekst_do_wstawienia):
+        """Insert a symbol into the given axis title, at the cursor."""
+        self._ostatnie_pole_osi = pole
+        pole.insert(tekst_do_wstawienia)
+        pole.setFocus()
+        self.odswiez_wykres()
 
     def wstaw_symbol_do_opisu(self, tekst_do_wstawienia):
+        """The former way: into the axis title clicked last (Y when none)."""
         pole = self._ostatnie_pole_osi if self._ostatnie_pole_osi is not None else self.inp_ylabel
         pole.insert(tekst_do_wstawienia)
         pole.setFocus()
@@ -548,7 +666,10 @@ class MiniOriginDialog(QDialog):
             "y_std": y_std,
             "y_sem": y_sem,
             "y_min": y_min,
-            "y_max": y_max
+            "y_max": y_max,
+            # quantities of the averaged curves, for the headers of the exported file
+            "kol_x": poprawne[0].get("kol_x"),
+            "kol_y": poprawne[0].get("kol_y"),
         }
 
     def utworz_srednia_z_zaznaczonych(self):
@@ -571,9 +692,10 @@ class MiniOriginDialog(QDialog):
         for s in widoczne:
             s["widoczna"] = False
 
+        nowa_seria["zrodla"] = list(widoczne)          # shown under the mean in the table
         self.serie.append(nowa_seria)
         self._odswiez_liste_widget()
-        self.lista_widget.setCurrentRow(len(self.serie) - 1)
+        self._zaznacz_serie(len(self.serie) - 1)
         self.odswiez_wykres()
 
     def utworz_srednie_wg_probek(self):
@@ -597,12 +719,13 @@ class MiniOriginDialog(QDialog):
             if nowa is not None:
                 for s in lista_s:
                     s["widoczna"] = False
+                nowa["zrodla"] = list(lista_s)          # shown under the mean in the table
                 self.serie.append(nowa)
                 dodano += 1
 
         if dodano > 0:
             self._odswiez_liste_widget()
-            self.lista_widget.setCurrentRow(len(self.serie) - 1)
+            self._zaznacz_serie(len(self.serie) - 1)
             self.odswiez_wykres()
 
     # -------------------------------------------------------------------------
@@ -615,40 +738,164 @@ class MiniOriginDialog(QDialog):
         self.odswiez_wykres()
 
     def usun_wybrana_krzywa(self):
-        row = self.lista_widget.currentRow()
+        row = self._indeks_wiersza(self.drzewo_krzywych.currentItem())
         if 0 <= row < len(self.serie):
             del self.serie[row]
             self._odswiez_liste_widget()
             if self.serie:
-                self.lista_widget.setCurrentRow(min(row, len(self.serie) - 1))
+                self._zaznacz_serie(min(row, len(self.serie) - 1))
             self.odswiez_wykres()
+
+    # ---- the table of curves --------------------------------------------------------------------
+    STYLE_QT = {"-": Qt.SolidLine, "--": Qt.DashLine, ":": Qt.DotLine, "-.": Qt.DashDotLine}
+
+    @staticmethod
+    def _ikona_koloru(kolor):
+        pixmap = QPixmap(14, 14)
+        pixmap.fill(QColor(kolor))
+        painter = QPainter(pixmap)
+        painter.setPen(QColor("#64748B"))
+        painter.drawRect(0, 0, 13, 13)
+        painter.end()
+        return QIcon(pixmap)
+
+    def _ikona_linii(self, s):
+        """The line as on the plot: colour, style and width (thicker lines drawn thicker)."""
+        pixmap = QPixmap(36, 14)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        pen = QPen(QColor(s["kolor"]))
+        pen.setWidthF(max(1.0, min(5.0, float(s["grubosc"]))))
+        pen.setStyle(self.STYLE_QT.get(s["styl_linii"], Qt.SolidLine))
+        pen.setCapStyle(Qt.FlatCap)
+        painter.setPen(pen)
+        painter.drawLine(2, 7, 34, 7)
+        painter.end()
+        return QIcon(pixmap)
+
+    def _zrodla(self, s):
+        """The curves of a mean that are still in the window."""
+        return [z for z in s.get("zrodla", []) if any(z is t for t in self.serie)]
+
+    def _indeks_serii(self, seria):
+        return next((i for i, s in enumerate(self.serie) if s is seria), -1)
+
+    def _indeks_wiersza(self, item):
+        if item is None:
+            return -1
+        indeks = item.data(0, Qt.UserRole)
+        return indeks if isinstance(indeks, int) else -1
+
+    def _seria_wiersza(self, item):
+        row = self._indeks_wiersza(item)
+        return self.serie[row] if 0 <= row < len(self.serie) else None
+
+    def _wiersz(self, row):
+        """A table row of the curve self.serie[row]."""
+        item = QTreeWidgetItem()
+        item.setData(0, Qt.UserRole, row)
+        item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
+        self._wypelnij_wiersz(item)
+        return item
+
+    def _wypelnij_wiersz(self, item):
+        """Tick, colour, name and line of a row from its curve."""
+        s = self._seria_wiersza(item)
+        item.setCheckState(0, Qt.Checked if s.get("widoczna", True) else Qt.Unchecked)
+        item.setIcon(1, self._ikona_koloru(s["kolor"]))
+        item.setText(2, s["nazwa"])
+        item.setIcon(3, self._ikona_linii(s))
+        item.setText(3, f"{float(s['grubosc']):g}")
+        if s.get("ma_obszar", False):
+            font = item.font(2)
+            font.setBold(True)
+            item.setFont(2, font)
+            n = len(self._zrodla(s))
+            item.setToolTip(2, "Średnia z obszarem błędu" + (f"; pod nią {n} krzywe, z których powstała" if n else ""))
+        # hidden: grey name
+        item.setForeground(2, QColor("#94A3B8") if not s.get("widoczna", True) else self.drzewo_krzywych.palette().text())
+
+    def _wszystkie_wiersze(self):
+        drzewo = self.drzewo_krzywych
+        wiersze = []
+        for i in range(drzewo.topLevelItemCount()):
+            item = drzewo.topLevelItem(i)
+            wiersze.append(item)
+            wiersze.extend(item.child(j) for j in range(item.childCount()))
+        return wiersze
+
+    def _odswiez_wiersze_serii(self, row):
+        """The rows of one curve (two, when it is under two means) after a change, without building
+        the table anew: the row that sent the signal stays."""
+        self.drzewo_krzywych.blockSignals(True)
+        for item in self._wszystkie_wiersze():
+            if self._indeks_wiersza(item) == row:
+                self._wypelnij_wiersz(item)
+        self.drzewo_krzywych.blockSignals(False)
 
     def _odswiez_liste_widget(self):
-        self.lista_widget.blockSignals(True)
-        self.lista_widget.clear()
-        for s in self.serie:
-            etykieta = f"[ŚREDNIA + TŁO] {s['nazwa']}" if s.get("ma_obszar", False) else s["nazwa"]
-            item = QListWidgetItem(etykieta)
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if s.get("widoczna", True) else Qt.Unchecked)
-            item.setForeground(QColor(s["kolor"]))
-            self.lista_widget.addItem(item)
-        self.lista_widget.blockSignals(False)
+        """The table anew from self.serie: every curve once; the curves of a mean under it."""
+        drzewo = self.drzewo_krzywych
+        biezaca = self._seria_wiersza(drzewo.currentItem())
+        drzewo.blockSignals(True)
+        drzewo.clear()
+        pod_srednia = {id(z) for s in self.serie for z in self._zrodla(s)}
+        for row, s in enumerate(self.serie):
+            if id(s) in pod_srednia:
+                continue
+            item = self._wiersz(row)
+            drzewo.addTopLevelItem(item)
+            for z in self._zrodla(s):
+                item.addChild(self._wiersz(self._indeks_serii(z)))
+            item.setExpanded(id(s) not in self._zwiniete)
+        if biezaca is not None:
+            self._zaznacz_serie(self._indeks_serii(biezaca), sygnaly=False)
+        drzewo.blockSignals(False)
+
+    def _zaznacz_serie(self, row, sygnaly=True):
+        """Select the row of self.serie[row] (the first one, if the curve is under two means). With the
+        signals of the table blocked the fields of the line are filled here."""
+        cel = next((item for item in self._wszystkie_wiersze() if self._indeks_wiersza(item) == row), None)
+        if cel is None:
+            return
+        self.drzewo_krzywych.setCurrentItem(cel)
+        if not sygnaly:
+            self.wybrano_krzywa(row)
+
+    def zmieniono_wiersz_krzywej(self, item, column):
+        """The tick (visible) or the name typed in the table."""
+        row = self._indeks_wiersza(item)
+        if self._blokuj_odswiezanie or not 0 <= row < len(self.serie):
+            return
+        s = self.serie[row]
+        if column == 0:
+            s["widoczna"] = (item.checkState(0) == Qt.Checked)
+        elif column == 2:
+            s["nazwa"] = item.text(2).strip() or s["nazwa"]
+        else:
+            return
+        self._odswiez_wiersze_serii(row)
+        self.odswiez_wykres()
 
     def zmieniono_widocznosc_krzywej(self, item):
-        if self._blokuj_odswiezanie:
-            return
-        row = self.lista_widget.row(item)
-        if 0 <= row < len(self.serie):
-            self.serie[row]["widoczna"] = (item.checkState() == Qt.Checked)
-            self.odswiez_wykres()
+        """The former name: the tick of a row."""
+        self.zmieniono_wiersz_krzywej(item, 0)
+
+    def kliknieto_wiersz_krzywej(self, item, column):
+        if column == 1:                                     # the colour square
+            self.drzewo_krzywych.setCurrentItem(item)
+            self.zmien_kolor()
+
+    def dwuklik_wiersza_krzywej(self, item, column):
+        if column == 2:
+            self.drzewo_krzywych.editItem(item, 2)
 
     def wybrano_krzywa(self, row):
         if row < 0 or row >= len(self.serie):
             return
         s = self.serie[row]
         self._blokuj_odswiezanie = True
-        self.inp_nazwa.setText(s["nazwa"])
         self.spn_line_width.setValue(float(s["grubosc"]))
         mapa_odwrotna = {"-": 0, "--": 1, ":": 2, "-.": 3}
         self.cmb_line_style.setCurrentIndex(mapa_odwrotna.get(s["styl_linii"], 0))
@@ -657,34 +904,37 @@ class MiniOriginDialog(QDialog):
     def zapisz_ustawienia_krzywej(self):
         if self._blokuj_odswiezanie:
             return
-        row = self.lista_widget.currentRow()
+        row = self._indeks_wiersza(self.drzewo_krzywych.currentItem())
         if row < 0 or row >= len(self.serie):
             return
         mapa_styli = {0: "-", 1: "--", 2: ":", 3: "-."}
-        nowa_nazwa = self.inp_nazwa.text().strip() or f"Krzywa_{row+1}"
-        self.serie[row]["nazwa"] = nowa_nazwa
         self.serie[row]["styl_linii"] = mapa_styli.get(self.cmb_line_style.currentIndex(), "-")
         self.serie[row]["grubosc"] = self.spn_line_width.value()
-
-        self.lista_widget.blockSignals(True)
-        item = self.lista_widget.item(row)
-        if item is not None:
-            etykieta = f"[ŚREDNIA + TŁO] {nowa_nazwa}" if self.serie[row].get("ma_obszar", False) else nowa_nazwa
-            item.setText(etykieta)
-        self.lista_widget.blockSignals(False)
-
+        self._odswiez_wiersze_serii(row)
         self.odswiez_wykres()
 
     def zmien_kolor(self):
-        row = self.lista_widget.currentRow()
+        row = self._indeks_wiersza(self.drzewo_krzywych.currentItem())
         if row < 0 or row >= len(self.serie):
             return
         kolor = QColorDialog.getColor(QColor(self.serie[row]["kolor"]), self, "Wybierz kolor krzywej i tła")
         if kolor.isValid():
             self.serie[row]["kolor"] = kolor.name()
-            self._odswiez_liste_widget()
-            self.lista_widget.setCurrentRow(row)
+            self._odswiez_wiersze_serii(row)
             self.odswiez_wykres()
+
+    def _jednostka_y(self):
+        """The unit of the plotted Y (of the first curve): 'A/cm²', 'A', … or ''."""
+        kolumna = next((s.get("kol_y") for s in self.serie if s.get("kol_y")), "")
+        return split_unit(quantity(kolumna))[1] if kolumna else ""
+
+    def mnoznik_y(self) -> float:
+        """The factor of the Y values: 1 or 1000 (the switch "Jednostka Y", formerly "Skala osi Y" 1× / 1000×)."""
+        return 1000.0 if self.grp_y_mult.checkedId() == 1 else 1.0
+
+    def ustaw_mnoznik_y(self, idx):
+        """0: as measured (1×), 1: ×1000 (A → mA)."""
+        self.grp_y_mult.button(idx).setChecked(True)
 
     def zmieniono_mnoznik_y(self, idx):
         obecny_y = self.inp_ylabel.text()
@@ -726,7 +976,7 @@ class MiniOriginDialog(QDialog):
         from gui.plots.plot_style import apply_grid
         style = self.style_panel.style()
 
-        mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
+        mnoznik_y = self.mnoznik_y()
         alpha_tla = self.spn_alpha.value()
 
         widoczne_serie = [s for s in self.serie if s.get("widoczna", True)]
@@ -780,10 +1030,10 @@ class MiniOriginDialog(QDialog):
                     ax.yaxis.set_major_locator(MultipleLocator(ystep))
 
         if self.inp_title.text().strip():
-            ax.set_title(formatuj_tekst_osi(self.inp_title.text()), pad=8, **style.title_font())
+            ax.set_title(tekst_do_wykresu(self.inp_title.text()), pad=8, **style.title_font())
 
-        ax.set_xlabel(formatuj_tekst_osi(self.inp_xlabel.text()), **style.label_font())
-        ax.set_ylabel(formatuj_tekst_osi(self.inp_ylabel.text()), **style.label_font())
+        ax.set_xlabel(tekst_do_wykresu(self.inp_xlabel.text()), **style.label_font())
+        ax.set_ylabel(tekst_do_wykresu(self.inp_ylabel.text()), **style.label_font())
 
         ax.tick_params(labelsize=style.tick_pt, labelfontfamily=style.family)
         for tick in ax.get_xticklabels() + ax.get_yticklabels():
@@ -792,7 +1042,7 @@ class MiniOriginDialog(QDialog):
 
         apply_grid(ax, style)
 
-        leg_idx = self.cmb_legend_loc.currentIndex()
+        leg_idx = self.cmb_legend_loc.currentIndex() if self.chk_legenda.isChecked() else 5     # 5: none
         if leg_idx < 5 and widoczne_serie:
             mapa_loc = {
                 0: "best",
@@ -840,9 +1090,19 @@ class MiniOriginDialog(QDialog):
         if not sciezka:
             return
 
-        mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
+        mnoznik_y = self.mnoznik_y()
         max_len = max(len(s["x"]) for s in widoczne_serie)
         kolumny = {}
+
+        if not old_format():
+            tabela, naglowki = self._tabela_xy(widoczne_serie, mnoznik_y, max_len)
+            if sciezka.lower().endswith(".csv"):
+                write_csv(sciezka, tabela, naglowki)
+            else:
+                with pd.ExcelWriter(sciezka, engine="xlsxwriter") as writer:
+                    write_table(writer, tabela, naglowki, "Dane_XY_LabPlot")
+            self._komunikat_zapisano_xy(sciezka)
+            return
 
         for idx, s in enumerate(widoczne_serie):
             nazwa = s["nazwa"]
@@ -869,16 +1129,56 @@ class MiniOriginDialog(QDialog):
                     kolumny[f"Y_Gorny_Obszar_{nazwa}"] = gora_pad
 
         df_out = pd.DataFrame(kolumny)
+        self._zapisz_tabele_xy(df_out, sciezka)
+
+    def _zapisz_tabele_xy(self, df_out, sciezka):
         if sciezka.lower().endswith(".csv"):
             df_out.to_csv(sciezka, sep="\t", index=False)
         else:
             with pd.ExcelWriter(sciezka, engine="xlsxwriter") as writer:
                 df_out.to_excel(writer, sheet_name="Dane_XY_LabPlot", index=False)
+        self._komunikat_zapisano_xy(sciezka)
 
+    def _komunikat_zapisano_xy(self, sciezka):
         QMessageBox.information(
             self, "Zapisano dane XY",
             f"Zapisano kolumny X i Y (wraz z granicami obszaru błędu) pod LabPlot:\n{sciezka}"
         )
+
+    # kind of the band (cmb_obszar_typ) → names of its lower and upper edge
+    KRAWEDZIE_OBSZARU = {0: ('− SD', '+ SD'), 1: ('min', 'max'), 2: ('− SEM', '+ SEM')}
+
+    def _tabela_xy(self, serie, mnoznik_y, max_len) -> tuple[pd.DataFrame, list]:
+        """The visible curves as X and Y columns, and the header of each: (curve, quantity), e.g.
+        ("Probka_A – HER_#1_#1", "E vs RHE [V]"), the band of a mean as "J_GEO − SD [A/cm²]" etc."""
+        typ = self.cmb_obszar_typ.currentIndex()
+        naglowki, dane = [], []
+
+        def dodaj(krzywa, wielkosc, wartosci):
+            kolumna = np.full(max_len, np.nan)
+            kolumna[:len(wartosci)] = wartosci
+            naglowki.append((krzywa, wielkosc))
+            dane.append(kolumna)
+
+        for s in serie:
+            # a name changed in the list is kept; the default one becomes "Próbka – plik"
+            etykieta = s.get("etykieta") if s.get("etykieta") and s["nazwa"] == s.get("nazwa_domyslna") else s["nazwa"]
+            wielkosc_x = quantity(s.get("kol_x") or "X")
+            wielkosc_y = scaled_quantity(s.get("kol_y") or "Y", mnoznik_y)
+            nazwa_y, jednostka_y = split_unit(wielkosc_y)
+            z_jednostka = (lambda tekst: f"{tekst} [{jednostka_y}]") if jednostka_y else (lambda tekst: tekst)
+
+            dodaj(etykieta, wielkosc_x, s["x"])
+            dodaj(etykieta, wielkosc_y, s["y"] * mnoznik_y)
+            if s.get("ma_obszar", False) and s.get("y_std") is not None:
+                dodaj(etykieta, z_jednostka(f'SD of {nazwa_y}'), s["y_std"] * mnoznik_y)
+                y_dol, y_gora = self._pobierz_granice_obszaru(s, mnoznik_y)
+                if y_dol is not None and y_gora is not None and typ in self.KRAWEDZIE_OBSZARU:
+                    dolna, gorna = self.KRAWEDZIE_OBSZARU[typ]
+                    dodaj(etykieta, z_jednostka(f'{nazwa_y} {dolna}'), y_dol)
+                    dodaj(etykieta, z_jednostka(f'{nazwa_y} {gorna}'), y_gora)
+
+        return pd.DataFrame(dict(enumerate(dane))), unique_pairs(naglowki)
 
     def figura_do_pliku(self, w_in, h_in):
         """A new figure of w_in × h_in inches with the plot drawn anew, for the saved file (1:1)."""

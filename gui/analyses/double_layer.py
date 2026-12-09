@@ -495,7 +495,8 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
             return
 
         try:
-            raw_list, fit_list = self.track.get_data()
+            # nothing added with "Dodaj": the list gives None, use the current calculation
+            raw_list, fit_list = self.track.get_data() or ([], [])
             if fit_list and raw_list:
                 df_fit = self.join_data(fit_list, axis=0)
                 df_raw = self.join_data(raw_list, axis=1)
@@ -507,8 +508,13 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                 df_fit = getattr(self, 'fitting_data', pd.DataFrame())
                 df_raw = getattr(self, 'raw_data', pd.DataFrame())
 
+            from gui.export_headers import (Labels, SEPARATOR, file_label, old_format, quantity, sample_label,
+                                            write_readable, write_table)
+            stary_format = old_format()
+
             # Zbieranie krzywych CV (X i Y) dla wybranego cyklu
             cv_columns = {}
+            cv_pairs = []           # (measurement, quantity) of every column, for the readable headers
             max_len = 0
             selected_curve = self.get_current_indexes() or [0]
             temp_series = []
@@ -523,35 +529,58 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                         if isinstance(plot_df, pd.DataFrame) and plot_df.shape[1] >= 2:
                             x_vals = plot_df.iloc[:, 0].values
                             y_vals = plot_df.iloc[:, 1].values
-                            label = f"{s_name}_{getattr(exp, 'file_name', 'CV')}"
-                            temp_series.append((label, x_vals, y_vals))
+                            if stary_format:
+                                label = f"{s_name}_{getattr(exp, 'file_name', 'CV')}"
+                                names = (f"X_Potential_{label}", f"Y_Current_{label}")
+                            else:
+                                # "Probka_A – CV_ECSA_#1_#1 – Curve 0 – E vs RHE [V]" (the tag instead of the sample)
+                                parts = [sample_label(s_name, getattr(sample, 'user_tag', '')),
+                                         file_label(getattr(exp, 'file_path', getattr(exp, 'file_name', 'CV')))]
+                                parts += [f'Curve {c}' for c in selected_curve]
+                                names = tuple((SEPARATOR.join(parts), quantity(c)) for c in plot_df.columns[:2])
+                            temp_series.append((names, x_vals, y_vals))
                             max_len = max(max_len, len(x_vals))
 
-            for label, x_vals, y_vals in temp_series:
+            for (x_name, y_name), x_vals, y_vals in temp_series:
                 x_pad = np.full(max_len, np.nan)
                 y_pad = np.full(max_len, np.nan)
                 x_pad[:len(x_vals)] = x_vals
                 y_pad[:len(y_vals)] = y_vals
-                cv_columns[f"X_Potential_{label}"] = x_pad
-                cv_columns[f"Y_Current_{label}"] = y_pad
+                if stary_format:
+                    cv_columns[x_name] = x_pad
+                    cv_columns[y_name] = y_pad
+                else:
+                    cv_columns[len(cv_columns)] = x_pad
+                    cv_columns[len(cv_columns)] = y_pad
+                    cv_pairs += [x_name, y_name]
 
             df_cv_xy = pd.DataFrame(cv_columns)
 
             with pd.ExcelWriter(file_path, engine='xlsxwriter') as writer:
-                if not df_fit.empty:
+                if not stary_format:
+                    # readable headers "Próbka – …" and "wielkość [jednostka]" (gui/export_headers.py)
+                    etykiety = Labels.of(self.manager)
+                    if not df_fit.empty:
+                        write_readable(writer, df_fit, "CDL_Wyniki_Nachylenie", etykiety)
+                    if not df_raw.empty:
+                        write_readable(writer, df_raw.reset_index(drop=True), "CDL_Prosta_XY_LabPlot", etykiety)
+                elif not df_fit.empty:
                     df_fit_clean = df_fit.reset_index()
                     if isinstance(df_fit_clean.columns, pd.MultiIndex):
                         df_fit_clean.columns = ["_".join(str(c) for c in col if str(c)) for col in df_fit_clean.columns.values]
                     df_fit_clean.to_excel(writer, sheet_name="CDL_Wyniki_Nachylenie", index=False)
 
-                if not df_raw.empty:
+                if stary_format and not df_raw.empty:
                     df_raw_clean = df_raw.copy()
                     if isinstance(df_raw_clean.columns, pd.MultiIndex):
                         df_raw_clean.columns = ["_".join(str(c) for c in col if str(c)) for col in df_raw_clean.columns.values]
                     df_raw_clean.reset_index(drop=True).to_excel(writer, sheet_name="CDL_Prosta_XY_LabPlot", index=False)
 
                 if not df_cv_xy.empty:
-                    df_cv_xy.to_excel(writer, sheet_name="CV_Krzywe_XY_LabPlot", index=False)
+                    if stary_format:
+                        df_cv_xy.to_excel(writer, sheet_name="CV_Krzywe_XY_LabPlot", index=False)
+                    else:
+                        write_table(writer, df_cv_xy, cv_pairs, "CV_Krzywe_XY_LabPlot")
 
             QMessageBox.information(
                 self, "Zapisano pomyślnie",

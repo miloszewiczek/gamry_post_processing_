@@ -19,10 +19,12 @@
 GUI fixes (do together with the GUI work)
 - Dialogs still inside core/ (core should have no windows): the analysis name prompt
   (QInputDialog in core/experiments/analysis.py, BaseAnalysis, and in
-  core/managers/analysis_manager.py, ask_for_analysis_name) and the file dialog of
-  AnalysisManager.save_iteratively (the "Zapisz analizy..." button, formerly "Save!", of the analysis list). Move them to gui/
-  and pass the name / file path into core; this changes how analyses are created, so do it
-  with the GUI work, with tests.
+  core/managers/analysis_manager.py, ask_for_analysis_name). Move them to gui/
+  and pass the name into core; this changes how analyses are created, so do it
+  with the GUI work, with tests. The "Zapisz analizy..." button now saves through
+  gui/excel_export.py (2026-12-09); AnalysisManager.save_iteratively (with its file dialog) and
+  ExperimentManager.batch_process_selected_experiments (input() when no name is given) stay
+  in core unused by the GUI: remove them only with the user's consent.
 - Column names in exports (Excel, HDF5, Origin, analysis tables): the column
   'E vs RHE [V]' (and 'E_iR vs RHE [V]') is used also when no reference potential is
   set; then it holds the potential vs the reference electrode, not vs RHE. The main plot
@@ -37,7 +39,9 @@ GUI stages put off (decided with the user on 2026-12-05; do them after the analy
 - Stage 5, the "Parametry pomiaru" dialog: clear Polish labels, units, which measurements
   the values go to, and showing the current values.
 - Stage 6, one Export menu where every export asks for the location (remembering the last
-  folder) and asks before overwriting; the formats of the exported files stay the same.
+  folder) and asks before overwriting. Done for every Excel export on the branch
+  "eksport-naglowki" (2026-12-09); the last folder is remembered only by ask_save_path
+  (plots, CDL window, Mini Origin), not by the other Excel exports, HDF5 and ZView.
 - Also: the analysis list ("Wyniki analiz") and the result tables (AnalysisViewer) in
   Polish; the "Osie i krzywe" dialog of the plot toolbar comes from matplotlib (English).
 - Main window: the "Marginesy wykresu" dialog of the analysis plot toolbar (matplotlib
@@ -89,3 +93,22 @@ GitHub main (8 commits by Miłosz Kożusznik, 2026-11-15 to 2026-12-08, up to e9
 - Before a pull request of "Claudzik" into main on GitHub: merge origin/main into "Claudzik" and
   resolve the conflicts with the ported versions (gui_PtQt/ is gone, core/functions/utilities.py
   was removed); decide this with the user and with Miłosz.
+
+Excel headers (branch "eksport-naglowki", from "Claudzik", 2026-12-09; local only)
+- Three header styles (gui/export_headers.py, chosen in the Eksport menu, QSettings
+  'eksport/naglowki'): two rows (default: the measurement merged over its columns, the quantity
+  [unit] under it), one row ("Probka_A – HER_#1_#1 – E vs RHE [V]", for LabPlot), the old format.
+  Only the written files change; the numbers were compared with the exports before the change.
+- CDL: the curve number is not in the analysis data, so two calculations of one measurement for
+  different curves get the same headers (the second with " (2)"). Adding it changes the analysis
+  tables and the pickles: decide with the user.
+- HDF5 and Origin exports keep the old column names (not part of this branch).
+
+Mini Origin layout (branch "mini-origin", from "eksport-naglowki", 2026-12-09; sketch accepted by the user)
+- Two columns: on the left the table of curves (a mean with its curves under it) and the settings in
+  tabs, on the right the plot. Stages, each with its own commit: 1) table of curves, 2) tabs of
+  settings, 3) symbols and the row of buttons. The plot files and the X/Y export must stay identical.
+- "Dodaj krzywe…" (add measurements without closing the window): put off by the user on 2026-12-09.
+- Done (2026-12-09, with the user's consent): the superscript minus (U+207B, as in "cm⁻²", "s⁻¹") is
+  missing from Arial, so the plot showed an empty box. tekst_do_wykresu draws superscripts the font does
+  not have as $\mathregular{^{-2}}$; ¹ ² ³ stay characters, the fields keep the typed text.

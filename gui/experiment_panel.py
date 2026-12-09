@@ -7,7 +7,7 @@ from pathlib import Path
 from PyQt5.QtWidgets import (
     QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QTreeView, QFileDialog, QMessageBox,
     QAbstractItemView, QDialog, QLabel, QFormLayout, QDialogButtonBox, QAction, QMenu, QShortcut,
-    QInputDialog, QLineEdit, QHeaderView
+    QInputDialog, QLineEdit, QHeaderView, QActionGroup
 )
 from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence
 from PyQt5.QtCore import Qt, QItemSelectionModel, pyqtSignal, QModelIndex
@@ -181,7 +181,7 @@ class ExperimentPanel(QWidget):
 
         # --- Eksport
         self.action_save_all = action(":disk.png", 'Wszystkie &próbki do Excela', self.save_all, "Ctrl+Shift+S",
-                                      tip='Zapisz każdą próbkę do pliku Excel w jej folderze')
+                                      tip='Zapisz każdą próbkę do osobnego pliku Excel w wybranym folderze')
         self.action_save_excel_summary = action(":lab_plot.png", "&Analizy do Excela (LabPlot)…",
                                                 self.save_summary_to_excel, "Alt+7",
                                                 tip='Zapisz wyniki analiz i krzywe do jednego pliku Excel (np. dla LabPlot)')
@@ -195,6 +195,29 @@ class ExperimentPanel(QWidget):
         # Shown only where Origin export can work (Windows with originpro), hidden on macOS and Linux
         self.action_export_samples_to_origin.setVisible(origin_available())
 
+        # headers of the Excel files: one of three (gui/export_headers.py), remembered
+        from gui import export_headers
+        self.headers_group = QActionGroup(self)
+        self.headers_group.setExclusive(True)
+        styles = [
+            ('action_headers_two_rows', export_headers.TWO_ROWS, 'Nagłówki w Excelu: dwa wiersze',
+             'Domyślne: nad kolumnami pomiaru „Próbka – plik”, pod nim „wielkość [jednostka]”.'),
+            ('action_headers_one_row', export_headers.ONE_ROW, 'Nagłówki w Excelu: jeden wiersz (LabPlot)',
+             'Jeden wiersz „Próbka – plik – wielkość [jednostka]”: od razu nazwy kolumn w LabPlot.'),
+            ('action_old_headers', export_headers.OLD, 'Nagłówki w Excelu: stary format',
+             'Jak dawniej: ścieżka pliku i kilka wierszy nagłówka, pusty wiersz i numery wierszy.'),
+        ]
+        current = export_headers.header_style()
+        for name, style, text, tip in styles:
+            act = QAction(text, self)
+            act.setCheckable(True)
+            act.setChecked(style == current)
+            act.setToolTip(tip)
+            act.setStatusTip(tip)
+            act.toggled.connect(lambda on, style=style: on and export_headers.set_header_style(style))
+            self.headers_group.addAction(act)
+            setattr(self, name, act)
+
     def menu_layout(self) -> list[tuple[str, list]]:
         """Menus of the main window, in order; None in a list is a separator. Every action is in one menu."""
         return [
@@ -207,7 +230,8 @@ class ExperimentPanel(QWidget):
                           self.action_chronopoints, self.action_mean, None,
                           self.action_mini_origin, self.action_deareis]),
             ('E&ksport', [self.action_save_all, self.action_save_excel_summary, self.action_export_to_hd5,
-                          self.action_export_to_zview, self.action_export_samples_to_origin]),
+                          self.action_export_to_zview, self.action_export_samples_to_origin, None,
+                          self.action_headers_two_rows, self.action_headers_one_row, self.action_old_headers]),
         ]
 
     def toolbar_layout(self) -> list:
@@ -286,16 +310,24 @@ class ExperimentPanel(QWidget):
                 uzyte_nazwy.add(nazwa.upper())
                 return nazwa
 
+            from gui.export_headers import Labels, old_format, write_readable
+            etykiety = Labels.of(self.manager)
+
             def zapisz_df_na_arkusz(writer, df, nazwa_arkusza):
                 if df is None or not isinstance(df, pd.DataFrame) or df.empty:
                     return
-                df_out = df.copy()
-                if isinstance(df_out.index, pd.MultiIndex) or df_out.index.name is not None:
-                    df_out = df_out.reset_index()
-                if isinstance(df_out.columns, pd.MultiIndex):
-                    df_out.columns = ["_".join(str(c) for c in col if str(c) != "") for col in df_out.columns.values]
                 ark = bezpieczna_nazwa_arkusza(nazwa_arkusza)
-                df_out.to_excel(writer, sheet_name=ark, index=False)
+                if old_format():
+                    # the old headers: path, cycle and column name joined with "_"
+                    df_out = df.copy()
+                    if isinstance(df_out.index, pd.MultiIndex) or df_out.index.name is not None:
+                        df_out = df_out.reset_index()
+                    if isinstance(df_out.columns, pd.MultiIndex):
+                        df_out.columns = ["_".join(str(c) for c in col if str(c) != "") for col in df_out.columns.values]
+                    df_out.to_excel(writer, sheet_name=ark, index=False)
+                else:
+                    # "Próbka – plik" over the columns and "wielkość [jednostka]" under it, or one row
+                    write_readable(writer, df, ark, etykiety)
                 zapisane_arkusze.append(ark)
 
             with pd.ExcelWriter(file_path, engine="xlsxwriter") as writer:
@@ -405,12 +437,11 @@ class ExperimentPanel(QWidget):
         QMessageBox.information(self, 'Zapisano', f'Zapisano {len(exp_dict)} tabel do pliku:\n{file_path}')
 
     def save_all(self):
+        """Every sample to its own Excel file, in a folder chosen now (asks before overwriting)."""
+        from gui.excel_export import save_samples
         sample_items = self.select_all_samples()
         _, sample_objects, _ = self._get_business_objects_from_selection(sample_items)
-        for sample in sample_objects:
-            self.manager.batch_process_selected_experiments(experiment_collecible = sample.experiments, 
-                                                            save_name = sample.sample_name,
-                                                            save_dir = sample.sample_path)
+        return save_samples(self, sample_objects)
 
     def set_tag(self):
         _, items, indexes = self._get_business_objects_from_selection()
@@ -699,9 +730,9 @@ class ExperimentPanel(QWidget):
                         break
 
     def quick_save_logic(self, experiments: list[Experiment]):
-        name, done = QInputDialog.getText(self, 'Zapisz do Excela', 'Nazwa pliku:')
-        if done and name:
-            self.manager.batch_process_selected_experiments(experiments, name, 'tag')
+        """The given measurements to one Excel file chosen now (sheets by tag)."""
+        from gui.excel_export import save_experiments
+        return save_experiments(self, experiments)
 
     def double_layer(self, experiments=None):
         """Open the CDL window with the given experiments (default: the selected ones); only ECSA CVs are used."""
