@@ -766,7 +766,24 @@ class ExperimentPanel(QWidget):
     def _bulk_process(self, experiments: list[Experiment]):
         for exp in experiments:
             exp.process_data()
+        self.update_status_colours()
         self.tree_view.update()
+
+    def update_status_colours(self):
+        """Colours of the samples (all / some / no measurements processed) and of the processed
+        measurements, in place: the tree keeps what is expanded and selected."""
+        for row in range(self.model.rowCount()):
+            parent_item = self.model.item(row)
+            sample = parent_item.data(Qt.UserRole) if parent_item else None
+            if sample is None or not hasattr(sample, 'experiments'):
+                continue
+            process_status = [exp.isProcessed for exp in sample]
+            color = 'status_ok' if all(process_status) else 'status_partial' if any(process_status) else 'status_bad'
+            parent_item.setForeground(theme.color(color))
+            for child_row in range(parent_item.rowCount()):
+                child = parent_item.child(child_row, 0)
+                if child is not None and hasattr(child.data(Qt.UserRole), 'processed_data'):
+                    child.setForeground(theme.color('status_ok'))
 
     def _open_area_dialog(self, experiments: list[Experiment]):
         if isinstance(experiments, bool):

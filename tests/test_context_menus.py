@@ -1,4 +1,5 @@
 """Entries of the right-click menus of the experiment tree."""
+from PyQt5.QtCore import Qt
 from PyQt5.QtWidgets import QMenu
 
 from conftest import input_files
@@ -60,3 +61,22 @@ def test_cdl_menu_entry_still_uses_the_selection(main_window, monkeypatch):
 
     panel.action_double_layer.trigger()                     # menu Analysis / Alt+1
     assert sum(len(v) for v in opened[0].values()) == 2
+
+
+def test_processing_updates_the_sample_colour_and_keeps_the_tree_open(main_window):
+    """After "Przelicz" the sample turns green at once (as in the GitHub version), without
+    rebuilding the tree: what is expanded stays expanded."""
+    from gui import theme
+    from conftest import input_files
+    panel = main_window.experiment_panel
+    panel.load_data(input_files('HER_#1_#[12].DTA'))
+    sample_item = panel.model.item(0)
+    sample = sample_item.data(Qt.UserRole)
+    assert sample_item.foreground().color() != theme.color('status_ok')
+    index = panel.proxy_model.mapFromSource(sample_item.index())
+    panel.tree_view.expand(index)
+    panel._bulk_process(list(sample.experiments))
+    assert sample_item.foreground().color() == theme.color('status_ok')
+    assert all(sample_item.child(r, 0).foreground().color() == theme.color('status_ok')
+               for r in range(sample_item.rowCount()))
+    assert panel.tree_view.isExpanded(index)
