@@ -114,6 +114,8 @@ QTreeView::item, QListView::item {{ padding: 2px 2px; }}
 QTreeView::item:selected, QListView::item:selected, QTableView::item:selected {{
     background: {selection_bg}; color: {selection_text}; }}
 QTreeView::branch:selected {{ background: {selection_bg}; }}
+QTreeView::branch:has-children:closed {{ image: url({branch_closed}); }}
+QTreeView::branch:has-children:open {{ image: url({branch_open}); }}
 QHeaderView::section {{ background: {surface}; color: {muted}; border: none; border-bottom: 1px solid {border};
     border-right: 1px solid {border}; padding: 4px 6px; font-weight: 600; }}
 QHeaderView::section:last {{ border-right: none; }}
@@ -484,7 +486,11 @@ def _apply_look(app):
     app.setPalette(palette())
     c = colors()
     tick = 'M5 12l5 5l10 -10'
+    # the arrows of tree branches drawn by the style sheet: with only a background for the selected
+    # branch, Qt drew no arrow in a selected row
     app.setStyleSheet(APP_STYLE.format(chevron=_mark_file('chevron', 'M6 9l6 6l6 -6', c['text']),
+                                       branch_open=_mark_file('chevron', 'M6 9l6 6l6 -6', c['muted']),
+                                       branch_closed=_mark_file('chevron_right', 'M9 6l6 6l-6 6', c['muted']),
                                        check=_mark_file('check', tick, c['accent_text']),
                                        check_off=_mark_file('check', tick, c['muted']), **c))
 

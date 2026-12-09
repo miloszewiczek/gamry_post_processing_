@@ -103,4 +103,9 @@ Excel headers (branch "eksport-naglowki", from "Claudzik", 2026-12-09; local onl
   different curves get the same headers (the second with " (2)"). Adding it changes the analysis
   tables and the pickles: decide with the user.
 - HDF5 and Origin exports keep the old column names (not part of this branch).
-- Next: a sketch of a new Mini Origin layout, for the user's approval before any coding.
+
+Mini Origin layout (branch "mini-origin", from "eksport-naglowki", 2026-12-09; sketch accepted by the user)
+- Two columns: on the left the table of curves (a mean with its curves under it) and the settings in
+  tabs, on the right the plot. Stages, each with its own commit: 1) table of curves, 2) tabs of
+  settings, 3) symbols and the row of buttons. The plot files and the X/Y export must stay identical.
+- "Dodaj krzywe…" (add measurements without closing the window): put off by the user on 2026-12-09.

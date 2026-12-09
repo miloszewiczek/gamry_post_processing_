@@ -1,0 +1,149 @@
+"""Mini Origin, the table of curves: visible, colour, name in the legend, line; a mean has its curves under it."""
+import pytest
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QColor
+from PyQt5.QtWidgets import QColorDialog
+
+from conftest import load_experiments
+
+
+@pytest.fixture
+def mini(qapp, messages):
+    """Three HER curves: two of Probka_A, one of Probka_B."""
+    from core import ExperimentManager
+    from gui.analyses.mini_origin import MiniOriginDialog
+    manager = ExperimentManager()
+    experiments = load_experiments('HER_#1_#[123].DTA')
+    for e, sample in zip(experiments, ('Probka_A', 'Probka_A', 'Probka_B')):
+        manager.add_experiment(e, sample)
+    window = MiniOriginDialog(experiments, manager=manager)
+    yield window
+    window.close()
+
+
+def top_rows(window):
+    tree = window.drzewo_krzywych
+    return [tree.topLevelItem(i) for i in range(tree.topLevelItemCount())]
+
+
+def children(item):
+    return [item.child(j) for j in range(item.childCount())]
+
+
+def legend(window):
+    window.odswiez_wykres()
+    return [t.get_text() for t in window.ax.get_legend().get_texts()] if window.ax.get_legend() else []
+
+
+def test_every_curve_is_a_row(mini):
+    rows = top_rows(mini)
+    assert [r.text(2) for r in rows] == [s['nazwa'] for s in mini.serie]
+    assert all(r.checkState(0) == Qt.Checked for r in rows)
+    assert [r.text(3) for r in rows] == ['1.8'] * 3                       # the width next to the line
+    assert mini.drzewo_krzywych.currentItem() is rows[0]                   # the first curve selected
+
+
+def test_a_mean_has_its_curves_under_it(mini):
+    mini.serie[2]['widoczna'] = False
+    mini._odswiez_liste_widget()
+    mini.utworz_srednia_z_zaznaczonych()
+    rows = top_rows(mini)
+    assert [r.text(2) for r in rows] == [mini.serie[2]['nazwa'], mini.serie[3]['nazwa']]
+    mean = rows[1]
+    assert mean.font(2).bold() and mean.isExpanded()
+    assert [c.text(2) for c in children(mean)] == [mini.serie[0]['nazwa'], mini.serie[1]['nazwa']]
+    assert all(c.checkState(0) == Qt.Unchecked for c in children(mean))     # hidden, as before
+    assert mini.drzewo_krzywych.currentItem() is mean                      # the new mean selected
+
+    children(mean)[0].setCheckState(0, Qt.Checked)                         # show one curve of the mean again
+    assert mini.serie[0]['widoczna'] and mini.serie[0]['nazwa'] in legend(mini)
+    assert children(top_rows(mini)[1])[0].checkState(0) == Qt.Checked      # still under the mean
+
+
+def test_removing_a_mean_brings_its_curves_back(mini):
+    mini.utworz_srednia_z_zaznaczonych()                                   # all three
+    assert len(top_rows(mini)) == 1
+    mini.usun_wybrana_krzywa()                                             # the selected mean
+    assert [r.text(2) for r in top_rows(mini)] == [s['nazwa'] for s in mini.serie] and len(mini.serie) == 3
+    assert all(r.checkState(0) == Qt.Unchecked for r in top_rows(mini))
+
+
+def test_mean_of_each_sample(mini):
+    mini.utworz_srednie_wg_probek()
+    rows = top_rows(mini)
+    assert [len(children(r)) for r in rows] == [2, 1]
+    assert [r.text(2) for r in rows] == ['Probka_A (Średnia n=2)', 'Probka_B (Średnia n=1)']
+
+
+def test_name_typed_in_the_table_is_the_legend(mini):
+    top_rows(mini)[1].setText(2, 'Katoda po teście')
+    assert mini.serie[1]['nazwa'] == 'Katoda po teście'
+    assert 'Katoda po teście' in legend(mini)
+    top_rows(mini)[1].setText(2, '   ')                                    # an empty name is not taken
+    assert mini.serie[1]['nazwa'] == 'Katoda po teście'
+
+
+def test_line_and_colour_of_the_selected_curve(mini, monkeypatch):
+    mini.drzewo_krzywych.setCurrentItem(top_rows(mini)[2])
+    mini.cmb_line_style.setCurrentIndex(1)
+    mini.spn_line_width.setValue(3.0)
+    assert (mini.serie[2]['styl_linii'], mini.serie[2]['grubosc']) == ('--', 3.0)
+    assert top_rows(mini)[2].text(3) == '3'
+    line = [l for l in mini.ax.get_lines() if l.get_label() == mini.serie[2]['nazwa']][0]
+    assert line.get_linestyle() == '--' and line.get_linewidth() == 3.0
+
+    monkeypatch.setattr(QColorDialog, 'getColor', staticmethod(lambda *a, **k: QColor('#123456')))
+    row = top_rows(mini)[0]
+    mini.kliknieto_wiersz_krzywej(row, 1)                                  # the colour square
+    assert mini.serie[0]['kolor'] == '#123456'
+    assert mini.drzewo_krzywych.currentItem().text(2) == mini.serie[0]['nazwa']
+
+
+def test_show_and_hide_all(mini):
+    mini.ustaw_widocznosc_wszystkich(False)
+    assert all(r.checkState(0) == Qt.Unchecked for r in top_rows(mini)) and legend(mini) == []
+    mini.ustaw_widocznosc_wszystkich(True)
+    assert len(legend(mini)) == 3
+
+
+def test_a_collapsed_mean_stays_collapsed(mini):
+    mini.utworz_srednia_z_zaznaczonych()
+    top_rows(mini)[0].setExpanded(False)
+    mini.ustaw_widocznosc_wszystkich(True)                                 # the table is built anew
+    assert not top_rows(mini)[0].isExpanded()
+
+
+def test_tree_arrows_are_drawn_in_selected_rows_too():
+    from gui import theme
+    assert 'QTreeView::branch:has-children:closed {{ image: url({branch_closed}); }}' in theme.APP_STYLE
+    assert 'QTreeView::branch:has-children:open {{ image: url({branch_open}); }}' in theme.APP_STYLE
+
+
+def test_mouse_click_on_the_tick_and_typing_the_name(mini):
+    from PyQt5.QtCore import QPoint
+    from PyQt5.QtTest import QTest
+    from PyQt5.QtWidgets import QApplication
+    mini.utworz_srednia_z_zaznaczonych()
+    mini.resize(1200, 800)
+    mini.show()
+    QApplication.processEvents()
+    tree = mini.drzewo_krzywych
+    child = children(top_rows(mini)[0])[0]
+    rect = tree.visualItemRect(child)
+    for _ in range(2):                                      # tick it, then untick it
+        before = mini.serie[0]['widoczna']
+        x = tree.header().sectionPosition(0) + tree.header().sectionSize(0) // 2
+        QTest.mouseClick(tree.viewport(), Qt.LeftButton, Qt.NoModifier, QPoint(x, rect.center().y()))
+        QApplication.processEvents()
+        assert mini.serie[0]['widoczna'] is (not before)
+        child = children(top_rows(mini)[0])[0]              # the same row object: not built anew
+        assert child.checkState(0) == (Qt.Checked if not before else Qt.Unchecked)
+
+    tree.editItem(child, 2)
+    QApplication.processEvents()
+    editor = QApplication.focusWidget()
+    editor.selectAll()
+    QTest.keyClicks(editor, 'Pomiar 1')
+    QTest.keyClick(editor, Qt.Key_Return)
+    QApplication.processEvents()
+    assert mini.serie[0]['nazwa'] == 'Pomiar 1' and children(top_rows(mini)[0])[0].text(2) == 'Pomiar 1'

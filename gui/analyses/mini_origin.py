@@ -6,11 +6,11 @@ import pandas as pd
 from PyQt5.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QFileDialog,
-    QListWidget, QListWidgetItem, QGroupBox, QFormLayout, QMessageBox,
+    QTreeWidget, QTreeWidgetItem, QHeaderView, QAbstractItemView, QGroupBox, QFormLayout, QMessageBox,
     QColorDialog, QSplitter, QScrollArea, QFrame, QGridLayout
 )
-from PyQt5.QtCore import Qt
-from PyQt5.QtGui import QColor
+from PyQt5.QtCore import Qt, QSize
+from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
 from matplotlib.backends.backend_qt5agg import NavigationToolbar2QT as NavigationToolbar
 from matplotlib.figure import Figure
@@ -221,63 +221,91 @@ class MiniOriginDialog(QDialog):
         left_layout = QVBoxLayout(left_widget)
         left_scroll.setWidget(left_widget)
 
-        # 1. Lista krzywych
-        grp_krzywe = QGroupBox("1. Wybrane krzywe (zaznacz/odznacz widoczność)")
+        # 1. Krzywe: table (visible, colour, name in the legend, line); a mean has its curves under it
+        grp_krzywe = QGroupBox("1. Krzywe")
         v_krzywe = QVBoxLayout(grp_krzywe)
 
-        self.lista_widget = QListWidget()
-        self.lista_widget.setMinimumHeight(105)
-        self.lista_widget.currentRowChanged.connect(self.wybrano_krzywa)
-        self.lista_widget.itemChanged.connect(self.zmieniono_widocznosc_krzywej)
-        v_krzywe.addWidget(self.lista_widget)
+        self.drzewo_krzywych = QTreeWidget()
+        self.drzewo_krzywych.setColumnCount(4)
+        self.drzewo_krzywych.setHeaderLabels(["", "Kolor", "Nazwa w legendzie", "Linia"])
+        naglowek = self.drzewo_krzywych.headerItem()
+        naglowek.setToolTip(0, "Widoczna na wykresie")
+        naglowek.setToolTip(1, "Kliknij kwadrat, aby zmienić kolor krzywej (i obszaru błędu średniej)")
+        naglowek.setToolTip(2, "Dwuklik: zmiana nazwy w legendzie")
+        naglowek.setToolTip(3, "Styl i grubość linii: zmień pod tabelą")
+        self.drzewo_krzywych.setTreePosition(2)              # the curves of a mean indented in the name column
+        self.drzewo_krzywych.setRootIsDecorated(True)
+        self.drzewo_krzywych.setUniformRowHeights(True)
+        self.drzewo_krzywych.setEditTriggers(QAbstractItemView.NoEditTriggers)   # only the name, by double click
+        self.drzewo_krzywych.setIconSize(QSize(36, 14))
+        h = self.drzewo_krzywych.header()
+        h.setStretchLastSection(False)
+        h.setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        h.setSectionResizeMode(2, QHeaderView.Stretch)
+        h.setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.drzewo_krzywych.setMinimumHeight(150)
+        self.drzewo_krzywych.currentItemChanged.connect(lambda item, _poprzedni: self.wybrano_krzywa(self._indeks_wiersza(item)))
+        self.drzewo_krzywych.itemChanged.connect(self.zmieniono_wiersz_krzywej)
+        self.drzewo_krzywych.itemClicked.connect(self.kliknieto_wiersz_krzywej)
+        self.drzewo_krzywych.itemDoubleClicked.connect(self.dwuklik_wiersza_krzywej)
+        self.drzewo_krzywych.itemCollapsed.connect(lambda item: self._zwiniete.add(id(self._seria_wiersza(item))))
+        self.drzewo_krzywych.itemExpanded.connect(lambda item: self._zwiniete.discard(id(self._seria_wiersza(item))))
+        self._zwiniete = set()                                 # means whose curves are hidden in the table
+        v_krzywe.addWidget(self.drzewo_krzywych)
+
+        h_mean_btns = QHBoxLayout()
+        btn_add_mean = QPushButton("Średnia z widocznych")
+        btn_add_mean.setToolTip("Średnia i obszar błędu z krzywych widocznych na wykresie (co najmniej 2);\n"
+                                "te krzywe zostają ukryte i trafiają pod średnią w tabeli")
+        btn_add_mean.clicked.connect(self.utworz_srednia_z_zaznaczonych)
+        btn_auto_group_mean = QPushButton("Średnia każdej próbki")
+        btn_auto_group_mean.setToolTip("Osobna średnia z krzywych każdej próbki (wg folderu albo tagu)")
+        btn_auto_group_mean.clicked.connect(self.utworz_srednie_wg_probek)
+        h_mean_btns.addWidget(btn_add_mean)
+        h_mean_btns.addWidget(btn_auto_group_mean)
+        v_krzywe.addLayout(h_mean_btns)
 
         h_sel_btns = QHBoxLayout()
-        btn_sel_all = QPushButton("Zaznacz wszystkie")
+        btn_sel_all = QPushButton("Pokaż wszystkie")
         btn_sel_all.clicked.connect(lambda: self.ustaw_widocznosc_wszystkich(True))
-        btn_unsel_all = QPushButton("Odznacz wszystkie")
+        btn_unsel_all = QPushButton("Ukryj wszystkie")
         btn_unsel_all.clicked.connect(lambda: self.ustaw_widocznosc_wszystkich(False))
-        btn_del_cur = QPushButton("Usuń wybraną")
+        btn_del_cur = QPushButton("Usuń zaznaczoną")
+        btn_del_cur.setToolTip("Usuń z okna krzywą zaznaczoną w tabeli (pomiar w programie zostaje)")
         btn_del_cur.clicked.connect(self.usun_wybrana_krzywa)
         h_sel_btns.addWidget(btn_sel_all)
         h_sel_btns.addWidget(btn_unsel_all)
         h_sel_btns.addWidget(btn_del_cur)
         v_krzywe.addLayout(h_sel_btns)
 
-        f_krzywa = QFormLayout()
-        self.inp_nazwa = QLineEdit()
-        self.inp_nazwa.textEdited.connect(self.zapisz_ustawienia_krzywej)
-        f_krzywa.addRow("Nazwa w legendzie:", self.inp_nazwa)
-
+        # the line of the curve selected in the table
+        h_linia = QHBoxLayout()
+        h_linia.addWidget(QLabel("Zaznaczona:"))
         self.cmb_line_style = QComboBox()
         self.cmb_line_style.addItems(["Ciągła (-)", "Przerywana (--)", "Kropkowana (:)", "Kreska-kropka (-.)"])
+        self.cmb_line_style.setToolTip("Styl linii zaznaczonej krzywej")
         self.cmb_line_style.currentIndexChanged.connect(self.zapisz_ustawienia_krzywej)
-        f_krzywa.addRow("Styl linii:", self.cmb_line_style)
+        h_linia.addWidget(self.cmb_line_style, 1)
 
         self.spn_line_width = QDoubleSpinBox()
         self.spn_line_width.setRange(0.5, 6.0)
         self.spn_line_width.setSingleStep(0.25)
         self.spn_line_width.setValue(1.8)
+        self.spn_line_width.setToolTip("Grubość linii zaznaczonej krzywej")
         self.spn_line_width.valueChanged.connect(self.zapisz_ustawienia_krzywej)
-        f_krzywa.addRow("Grubość linii:", self.spn_line_width)
+        h_linia.addWidget(self.spn_line_width)
 
-        btn_kolor = QPushButton("Zmień kolor zaznaczonej krzywej / tła...")
+        btn_kolor = QPushButton("Kolor…")
+        btn_kolor.setToolTip("Kolor zaznaczonej krzywej (i obszaru błędu średniej); także klik na kwadracie w tabeli")
         btn_kolor.clicked.connect(self.zmien_kolor)
-        f_krzywa.addRow(btn_kolor)
-
-        v_krzywe.addLayout(f_krzywa)
+        h_linia.addWidget(btn_kolor)
+        v_krzywe.addLayout(h_linia)
         left_layout.addWidget(grp_krzywe)
 
-        # 2. Średnia z wyników i cieniowany obszar tła (fill_between)
-        grp_mean = QGroupBox("2. Średnia i cieniowany obszar błędu (lżejsze tło)")
+        # 2. Obszar błędu średniej (fill_between)
+        grp_mean = QGroupBox("2. Obszar błędu średniej")
         v_mean = QVBoxLayout(grp_mean)
-
-        btn_add_mean = QPushButton("Dodaj średnią + obszar tła z zaznaczonych krzywych")
-        btn_add_mean.clicked.connect(self.utworz_srednia_z_zaznaczonych)
-        v_mean.addWidget(btn_add_mean)
-
-        btn_auto_group_mean = QPushButton("Uśrednij osobno każdą próbkę (wg folderu / tagu)")
-        btn_auto_group_mean.clicked.connect(self.utworz_srednie_wg_probek)
-        v_mean.addWidget(btn_auto_group_mean)
 
         f_mean = QFormLayout()
         self.cmb_obszar_typ = QComboBox()
@@ -484,7 +512,7 @@ class MiniOriginDialog(QDialog):
 
         self._odswiez_liste_widget()
         if self.serie:
-            self.lista_widget.setCurrentRow(0)
+            self._zaznacz_serie(0)
 
     def wstaw_symbol_do_opisu(self, tekst_do_wstawienia):
         pole = self._ostatnie_pole_osi if self._ostatnie_pole_osi is not None else self.inp_ylabel
@@ -587,9 +615,10 @@ class MiniOriginDialog(QDialog):
         for s in widoczne:
             s["widoczna"] = False
 
+        nowa_seria["zrodla"] = list(widoczne)          # shown under the mean in the table
         self.serie.append(nowa_seria)
         self._odswiez_liste_widget()
-        self.lista_widget.setCurrentRow(len(self.serie) - 1)
+        self._zaznacz_serie(len(self.serie) - 1)
         self.odswiez_wykres()
 
     def utworz_srednie_wg_probek(self):
@@ -613,12 +642,13 @@ class MiniOriginDialog(QDialog):
             if nowa is not None:
                 for s in lista_s:
                     s["widoczna"] = False
+                nowa["zrodla"] = list(lista_s)          # shown under the mean in the table
                 self.serie.append(nowa)
                 dodano += 1
 
         if dodano > 0:
             self._odswiez_liste_widget()
-            self.lista_widget.setCurrentRow(len(self.serie) - 1)
+            self._zaznacz_serie(len(self.serie) - 1)
             self.odswiez_wykres()
 
     # -------------------------------------------------------------------------
@@ -631,40 +661,164 @@ class MiniOriginDialog(QDialog):
         self.odswiez_wykres()
 
     def usun_wybrana_krzywa(self):
-        row = self.lista_widget.currentRow()
+        row = self._indeks_wiersza(self.drzewo_krzywych.currentItem())
         if 0 <= row < len(self.serie):
             del self.serie[row]
             self._odswiez_liste_widget()
             if self.serie:
-                self.lista_widget.setCurrentRow(min(row, len(self.serie) - 1))
+                self._zaznacz_serie(min(row, len(self.serie) - 1))
             self.odswiez_wykres()
+
+    # ---- the table of curves --------------------------------------------------------------------
+    STYLE_QT = {"-": Qt.SolidLine, "--": Qt.DashLine, ":": Qt.DotLine, "-.": Qt.DashDotLine}
+
+    @staticmethod
+    def _ikona_koloru(kolor):
+        pixmap = QPixmap(14, 14)
+        pixmap.fill(QColor(kolor))
+        painter = QPainter(pixmap)
+        painter.setPen(QColor("#64748B"))
+        painter.drawRect(0, 0, 13, 13)
+        painter.end()
+        return QIcon(pixmap)
+
+    def _ikona_linii(self, s):
+        """The line as on the plot: colour, style and width (thicker lines drawn thicker)."""
+        pixmap = QPixmap(36, 14)
+        pixmap.fill(Qt.transparent)
+        painter = QPainter(pixmap)
+        painter.setRenderHint(QPainter.Antialiasing)
+        pen = QPen(QColor(s["kolor"]))
+        pen.setWidthF(max(1.0, min(5.0, float(s["grubosc"]))))
+        pen.setStyle(self.STYLE_QT.get(s["styl_linii"], Qt.SolidLine))
+        pen.setCapStyle(Qt.FlatCap)
+        painter.setPen(pen)
+        painter.drawLine(2, 7, 34, 7)
+        painter.end()
+        return QIcon(pixmap)
+
+    def _zrodla(self, s):
+        """The curves of a mean that are still in the window."""
+        return [z for z in s.get("zrodla", []) if any(z is t for t in self.serie)]
+
+    def _indeks_serii(self, seria):
+        return next((i for i, s in enumerate(self.serie) if s is seria), -1)
+
+    def _indeks_wiersza(self, item):
+        if item is None:
+            return -1
+        indeks = item.data(0, Qt.UserRole)
+        return indeks if isinstance(indeks, int) else -1
+
+    def _seria_wiersza(self, item):
+        row = self._indeks_wiersza(item)
+        return self.serie[row] if 0 <= row < len(self.serie) else None
+
+    def _wiersz(self, row):
+        """A table row of the curve self.serie[row]."""
+        item = QTreeWidgetItem()
+        item.setData(0, Qt.UserRole, row)
+        item.setFlags(Qt.ItemIsEnabled | Qt.ItemIsSelectable | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
+        self._wypelnij_wiersz(item)
+        return item
+
+    def _wypelnij_wiersz(self, item):
+        """Tick, colour, name and line of a row from its curve."""
+        s = self._seria_wiersza(item)
+        item.setCheckState(0, Qt.Checked if s.get("widoczna", True) else Qt.Unchecked)
+        item.setIcon(1, self._ikona_koloru(s["kolor"]))
+        item.setText(2, s["nazwa"])
+        item.setIcon(3, self._ikona_linii(s))
+        item.setText(3, f"{float(s['grubosc']):g}")
+        if s.get("ma_obszar", False):
+            font = item.font(2)
+            font.setBold(True)
+            item.setFont(2, font)
+            n = len(self._zrodla(s))
+            item.setToolTip(2, "Średnia z obszarem błędu" + (f"; pod nią {n} krzywe, z których powstała" if n else ""))
+        # hidden: grey name
+        item.setForeground(2, QColor("#94A3B8") if not s.get("widoczna", True) else self.drzewo_krzywych.palette().text())
+
+    def _wszystkie_wiersze(self):
+        drzewo = self.drzewo_krzywych
+        wiersze = []
+        for i in range(drzewo.topLevelItemCount()):
+            item = drzewo.topLevelItem(i)
+            wiersze.append(item)
+            wiersze.extend(item.child(j) for j in range(item.childCount()))
+        return wiersze
+
+    def _odswiez_wiersze_serii(self, row):
+        """The rows of one curve (two, when it is under two means) after a change, without building
+        the table anew: the row that sent the signal stays."""
+        self.drzewo_krzywych.blockSignals(True)
+        for item in self._wszystkie_wiersze():
+            if self._indeks_wiersza(item) == row:
+                self._wypelnij_wiersz(item)
+        self.drzewo_krzywych.blockSignals(False)
 
     def _odswiez_liste_widget(self):
-        self.lista_widget.blockSignals(True)
-        self.lista_widget.clear()
-        for s in self.serie:
-            etykieta = f"[ŚREDNIA + TŁO] {s['nazwa']}" if s.get("ma_obszar", False) else s["nazwa"]
-            item = QListWidgetItem(etykieta)
-            item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-            item.setCheckState(Qt.Checked if s.get("widoczna", True) else Qt.Unchecked)
-            item.setForeground(QColor(s["kolor"]))
-            self.lista_widget.addItem(item)
-        self.lista_widget.blockSignals(False)
+        """The table anew from self.serie: every curve once; the curves of a mean under it."""
+        drzewo = self.drzewo_krzywych
+        biezaca = self._seria_wiersza(drzewo.currentItem())
+        drzewo.blockSignals(True)
+        drzewo.clear()
+        pod_srednia = {id(z) for s in self.serie for z in self._zrodla(s)}
+        for row, s in enumerate(self.serie):
+            if id(s) in pod_srednia:
+                continue
+            item = self._wiersz(row)
+            drzewo.addTopLevelItem(item)
+            for z in self._zrodla(s):
+                item.addChild(self._wiersz(self._indeks_serii(z)))
+            item.setExpanded(id(s) not in self._zwiniete)
+        if biezaca is not None:
+            self._zaznacz_serie(self._indeks_serii(biezaca), sygnaly=False)
+        drzewo.blockSignals(False)
+
+    def _zaznacz_serie(self, row, sygnaly=True):
+        """Select the row of self.serie[row] (the first one, if the curve is under two means). With the
+        signals of the table blocked the fields of the line are filled here."""
+        cel = next((item for item in self._wszystkie_wiersze() if self._indeks_wiersza(item) == row), None)
+        if cel is None:
+            return
+        self.drzewo_krzywych.setCurrentItem(cel)
+        if not sygnaly:
+            self.wybrano_krzywa(row)
+
+    def zmieniono_wiersz_krzywej(self, item, column):
+        """The tick (visible) or the name typed in the table."""
+        row = self._indeks_wiersza(item)
+        if self._blokuj_odswiezanie or not 0 <= row < len(self.serie):
+            return
+        s = self.serie[row]
+        if column == 0:
+            s["widoczna"] = (item.checkState(0) == Qt.Checked)
+        elif column == 2:
+            s["nazwa"] = item.text(2).strip() or s["nazwa"]
+        else:
+            return
+        self._odswiez_wiersze_serii(row)
+        self.odswiez_wykres()
 
     def zmieniono_widocznosc_krzywej(self, item):
-        if self._blokuj_odswiezanie:
-            return
-        row = self.lista_widget.row(item)
-        if 0 <= row < len(self.serie):
-            self.serie[row]["widoczna"] = (item.checkState() == Qt.Checked)
-            self.odswiez_wykres()
+        """The former name: the tick of a row."""
+        self.zmieniono_wiersz_krzywej(item, 0)
+
+    def kliknieto_wiersz_krzywej(self, item, column):
+        if column == 1:                                     # the colour square
+            self.drzewo_krzywych.setCurrentItem(item)
+            self.zmien_kolor()
+
+    def dwuklik_wiersza_krzywej(self, item, column):
+        if column == 2:
+            self.drzewo_krzywych.editItem(item, 2)
 
     def wybrano_krzywa(self, row):
         if row < 0 or row >= len(self.serie):
             return
         s = self.serie[row]
         self._blokuj_odswiezanie = True
-        self.inp_nazwa.setText(s["nazwa"])
         self.spn_line_width.setValue(float(s["grubosc"]))
         mapa_odwrotna = {"-": 0, "--": 1, ":": 2, "-.": 3}
         self.cmb_line_style.setCurrentIndex(mapa_odwrotna.get(s["styl_linii"], 0))
@@ -673,33 +827,23 @@ class MiniOriginDialog(QDialog):
     def zapisz_ustawienia_krzywej(self):
         if self._blokuj_odswiezanie:
             return
-        row = self.lista_widget.currentRow()
+        row = self._indeks_wiersza(self.drzewo_krzywych.currentItem())
         if row < 0 or row >= len(self.serie):
             return
         mapa_styli = {0: "-", 1: "--", 2: ":", 3: "-."}
-        nowa_nazwa = self.inp_nazwa.text().strip() or f"Krzywa_{row+1}"
-        self.serie[row]["nazwa"] = nowa_nazwa
         self.serie[row]["styl_linii"] = mapa_styli.get(self.cmb_line_style.currentIndex(), "-")
         self.serie[row]["grubosc"] = self.spn_line_width.value()
-
-        self.lista_widget.blockSignals(True)
-        item = self.lista_widget.item(row)
-        if item is not None:
-            etykieta = f"[ŚREDNIA + TŁO] {nowa_nazwa}" if self.serie[row].get("ma_obszar", False) else nowa_nazwa
-            item.setText(etykieta)
-        self.lista_widget.blockSignals(False)
-
+        self._odswiez_wiersze_serii(row)
         self.odswiez_wykres()
 
     def zmien_kolor(self):
-        row = self.lista_widget.currentRow()
+        row = self._indeks_wiersza(self.drzewo_krzywych.currentItem())
         if row < 0 or row >= len(self.serie):
             return
         kolor = QColorDialog.getColor(QColor(self.serie[row]["kolor"]), self, "Wybierz kolor krzywej i tła")
         if kolor.isValid():
             self.serie[row]["kolor"] = kolor.name()
-            self._odswiez_liste_widget()
-            self.lista_widget.setCurrentRow(row)
+            self._odswiez_wiersze_serii(row)
             self.odswiez_wykres()
 
     def zmieniono_mnoznik_y(self, idx):
