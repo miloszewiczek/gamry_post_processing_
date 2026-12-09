@@ -181,7 +181,7 @@ class ExperimentPanel(QWidget):
 
         # --- Eksport
         self.action_save_all = action(":disk.png", 'Wszystkie &próbki do Excela', self.save_all, "Ctrl+Shift+S",
-                                      tip='Zapisz każdą próbkę do pliku Excel w jej folderze')
+                                      tip='Zapisz każdą próbkę do osobnego pliku Excel w wybranym folderze')
         self.action_save_excel_summary = action(":lab_plot.png", "&Analizy do Excela (LabPlot)…",
                                                 self.save_summary_to_excel, "Alt+7",
                                                 tip='Zapisz wyniki analiz i krzywe do jednego pliku Excel (np. dla LabPlot)')
@@ -421,12 +421,11 @@ class ExperimentPanel(QWidget):
         QMessageBox.information(self, 'Zapisano', f'Zapisano {len(exp_dict)} tabel do pliku:\n{file_path}')
 
     def save_all(self):
+        """Every sample to its own Excel file, in a folder chosen now (asks before overwriting)."""
+        from gui.excel_export import save_samples
         sample_items = self.select_all_samples()
         _, sample_objects, _ = self._get_business_objects_from_selection(sample_items)
-        for sample in sample_objects:
-            self.manager.batch_process_selected_experiments(experiment_collecible = sample.experiments, 
-                                                            save_name = sample.sample_name,
-                                                            save_dir = sample.sample_path)
+        return save_samples(self, sample_objects)
 
     def set_tag(self):
         _, items, indexes = self._get_business_objects_from_selection()
@@ -715,9 +714,9 @@ class ExperimentPanel(QWidget):
                         break
 
     def quick_save_logic(self, experiments: list[Experiment]):
-        name, done = QInputDialog.getText(self, 'Zapisz do Excela', 'Nazwa pliku:')
-        if done and name:
-            self.manager.batch_process_selected_experiments(experiments, name, 'tag')
+        """The given measurements to one Excel file chosen now (sheets by tag)."""
+        from gui.excel_export import save_experiments
+        return save_experiments(self, experiments)
 
     def double_layer(self, experiments=None):
         """Open the CDL window with the given experiments (default: the selected ones); only ECSA CVs are used."""
