@@ -126,3 +126,60 @@ def test_names_of_files_and_sheets():
     assert list(sample_file_names([a, b, c]).values()) == ['Probka.xlsx', 'probka_2.xlsx', 'Inna.xlsx']
     assert sheet_name(('Ni/Fe', 'Cycle 1')) == 'Ni_Fe_Cycle 1'
     assert sheet_name(('x' * 40,)) == 'x' * 31
+
+
+# ---- "Zapisz analizy…" ---------------------------------------------------------------------------
+class FakeAnalysis:
+    def __init__(self, name, data):
+        self.name, self.data = name, data
+
+    def get_data(self):
+        return self.data
+
+
+def overpotentials():
+    import pandas as pd
+    index = pd.MultiIndex.from_tuples([('', 'Probka_A', 1, 'HER_#1_#1.DTA'), ('NiFe', 'Probka_B', 1, 'HER_#1_#3.DTA')],
+                                      names=['Tag', 'Sample', 'Cycle', 'Experiment'])
+    return pd.DataFrame({'-0.01GEO': [0.31, 0.29]}, index=index)
+
+
+def test_analyses_are_saved_to_the_chosen_file(main_window, analyses, tmp_path, monkeypatch, messages, new_format):
+    analyses._analyses.append(FakeAnalysis('Nadpotencjały 1', {'Overpotentials': overpotentials(), 'Opis': 'tekst'}))
+    target = tmp_path / 'analizy.xlsx'
+    monkeypatch.setattr(QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(target), '')))
+    window = main_window.analysis_window
+    assert window.manager is main_window.manager
+    window.save_analyses()
+    book = openpyxl.load_workbook(target, read_only=True)
+    assert book.sheetnames == ['Nadpotencjały 1_Overpotentials']                 # text parts are not tables
+    rows = list(book[book.sheetnames[0]].iter_rows(values_only=True))
+    assert rows == [('Measurement', 'Cycle', 'η at J_GEO = -0.01 A/cm² [V]'),
+                    ('Probka_A – HER_#1_#1', 1, 0.31), ('NiFe – HER_#1_#3', 1, 0.29)]
+    assert not (tmp_path / 'analizy.xlsx.xlsx').exists()                          # no doubled extension
+    assert messages[-1][0] == 'information'
+
+
+def test_analyses_ask_before_overwriting_a_name_without_extension(main_window, analyses, tmp_path, monkeypatch, messages):
+    analyses._analyses.append(FakeAnalysis('A', {'Overpotentials': overpotentials()}))
+    (tmp_path / 'analizy.xlsx').write_text('mój plik')
+    monkeypatch.setattr(QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: (str(tmp_path / 'analizy'), '')))
+    monkeypatch.setattr(QMessageBox, 'question', staticmethod(lambda *a, **k: QMessageBox.No))
+    assert main_window.analysis_window.save_analyses() is None
+    assert (tmp_path / 'analizy.xlsx').read_text() == 'mój plik'
+
+
+def test_no_analyses_no_file_dialog(main_window, analyses, monkeypatch, messages):
+    monkeypatch.setattr(QFileDialog, 'getSaveFileName', staticmethod(lambda *a, **k: pytest.fail('asked for a file')))
+    assert main_window.analysis_window.save_analyses() is None
+    assert messages[-1][1] == 'Zapisz analizy'
+
+
+def test_long_and_repeated_sheet_names_are_accepted_by_excel():
+    from gui.excel_export import unique_sheet_name
+    used = set()
+    assert unique_sheet_name('A1_Overpotentials', used) == 'A1_Overpotentials'
+    long_name = 'Bardzo długa nazwa analizy Tafela_Regression lines'
+    first, second = unique_sheet_name(long_name, used), unique_sheet_name(long_name, used)
+    assert len(first) == len(second) == 31 and first != second and second.endswith('_2')
+    assert unique_sheet_name('a/b:c', used) == 'a_b_c'

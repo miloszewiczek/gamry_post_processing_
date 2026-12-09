@@ -53,10 +53,11 @@ class AnalysisTreeModel(QStandardItemModel):
 
 class AnalysisWindow(QWidget):
 
-    def __init__(self):
+    def __init__(self, manager=None):
         super().__init__()
 
         self.analysis_manager = analysis_manager
+        self.manager = manager          # the experiment manager: samples and tags for the Excel headers
         self.tree_view = QTreeView()
         self.model = AnalysisTreeModel(self.analysis_manager)
         self.tree_view.setModel(self.model)
@@ -71,10 +72,15 @@ class AnalysisWindow(QWidget):
 
         save_btn = QPushButton('Zapisz analizy…')
         save_btn.setToolTip('Zapisz wyniki analiz do pliku Excel')
-        save_btn.clicked.connect(self.analysis_manager.save_iteratively)
+        save_btn.clicked.connect(self.save_analyses)
 
         main_layout.addWidget(save_btn)
         self.setLayout(main_layout)
+
+    def save_analyses(self):
+        """All analyses to one Excel file (gui/excel_export.py): asks where, and before overwriting."""
+        from gui.excel_export import save_analyses
+        return save_analyses(self, self.analysis_manager.get_all(), self.manager)
 
     def _on_double_clicked(self, index):
 

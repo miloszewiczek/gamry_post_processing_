@@ -41,7 +41,7 @@ class MainWindow(QMainWindow):
         self.setMinimumHeight(700)
         self.setMinimumWidth(700)
 
-        self.analysis_window = AnalysisWindow()
+        self.analysis_window = AnalysisWindow(self.manager)
         self.experiment_panel = ExperimentPanel(self.loader, self.manager, self.analysis_manager)
         self.toolbar = MainToolbar("Pasek narzędzi", self)
         self.addToolBar(Qt.ToolBarArea.TopToolBarArea, self.toolbar)

@@ -135,3 +135,67 @@ def save_experiments(panel, experiments):
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return None
     return _write_all(panel, {path: (experiments, 'tag')}, title)
+
+
+# ---- "Zapisz analizy…" (the list of analyses) ----------------------------------------------------
+def unique_sheet_name(name: str, used: set) -> str:
+    """A sheet name Excel accepts: without [ ] : * ? / \\, at most 31 characters, not used yet
+    (case ignored). A name that already fits stays as it is."""
+    clean = re.sub(r'[\[\]:*?/\\]', '_', str(name)).strip("'") or 'Arkusz'
+    candidate, n = clean[:31], 2
+    while candidate.upper() in used:
+        suffix = f'_{n}'
+        candidate, n = clean[:31 - len(suffix)] + suffix, n + 1
+    used.add(candidate.upper())
+    return candidate
+
+
+def analysis_tables(analyses) -> dict:
+    """{sheet name: table} of every analysis: '<analysis>_<part>', as before."""
+    tables, used = {}, set()
+    for analysis in analyses:
+        for part, data in analysis.get_data().items():
+            if isinstance(data, pd.Series):
+                data = data.to_frame()
+            if not isinstance(data, pd.DataFrame):
+                continue
+            tables[unique_sheet_name(f'{analysis.name}_{part}', used)] = data
+    return tables
+
+
+def save_analyses(parent, analyses, manager=None):
+    """Every analysis on the list to one Excel file chosen now. Asks before overwriting."""
+    title = 'Zapisz analizy'
+    tables = analysis_tables(analyses)
+    if not tables:
+        QMessageBox.information(parent, title, 'Brak analiz do zapisania.')
+        return None
+    path, _ = QFileDialog.getSaveFileName(parent, 'Zapisz analizy do Excela', 'Analizy.xlsx', EXCEL_FILTER)
+    if not path:
+        return None
+    path = Path(path)
+    if path.suffix.lower() != '.xlsx':
+        path = path.with_name(path.name + '.xlsx')
+        if path.exists() and QMessageBox.question(
+                parent, 'Plik już istnieje', f'Plik {path.name} już istnieje. Nadpisać go?',
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return None
+
+    labels = Labels.of(manager)
+    temporary = path.with_name(path.stem + '.tmp' + path.suffix)
+    try:
+        with pd.ExcelWriter(temporary, engine='openpyxl', mode='w') as writer:
+            for name, table in tables.items():
+                write_sheet(writer, table, name, labels)
+        temporary.replace(path)
+    except PermissionError:
+        QMessageBox.warning(parent, title, f'Nie zapisano {path.name}: plik jest otwarty w innym programie '
+                                           'albo folder jest tylko do odczytu.')
+        return None
+    except Exception as error:
+        QMessageBox.warning(parent, title, f'Nie zapisano {path.name}:\n{error}')
+        return None
+    finally:
+        temporary.unlink(missing_ok=True)
+    QMessageBox.information(parent, title, f'Zapisano arkuszy: {len(tables)}\ndo pliku:\n{path}')
+    return path
