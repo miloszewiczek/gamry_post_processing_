@@ -7,7 +7,8 @@ from PyQt5.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QFileDialog,
     QTreeWidget, QTreeWidgetItem, QHeaderView, QAbstractItemView, QGroupBox, QFormLayout, QMessageBox,
-    QColorDialog, QSplitter, QScrollArea, QFrame, QGridLayout, QTabWidget, QCheckBox, QRadioButton, QButtonGroup
+    QColorDialog, QSplitter, QScrollArea, QFrame, QGridLayout, QTabWidget, QCheckBox, QRadioButton, QButtonGroup,
+    QToolButton, QMenu
 )
 from PyQt5.QtCore import Qt, QSize
 from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
@@ -21,6 +22,17 @@ from gui.plots.plot_style import PALETTE
 from gui.export_headers import (SEPARATOR, file_label, old_format, quantity, sample_label, scaled_quantity,
                                  split_unit, unique_pairs, write_csv, write_table)
 PALETA_DOMYSLNA = list(PALETTE)      # the same colours in every plot
+
+# superscripts and units for the axis titles: (in the menu, what is inserted)
+SYMBOLE_OSI = [
+    ("x²", "²"),
+    ("x⁻²", "⁻²"),
+    ("x⁻¹", "⁻¹"),
+    ("m²", "m²"),
+    ("cm²", "cm²"),
+    ("cm⁻²", "cm⁻²"),
+    ("mV s⁻¹", "mV s⁻¹"),
+]
 
 
 def formatuj_tekst_osi(tekst):
@@ -131,7 +143,7 @@ class MiniOriginDialog(QDialog):
 
     def __init__(self, selected_experiments=None, manager=None, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Mini Origin – Stylizacja Wykresu, Jednostki (m²/cm⁻²), Skala Osi & Eksport LabPlot")
+        self.setWindowTitle("Mini Origin")
         from gui.analyses.analysis_frame import fit_to_screen
         fit_to_screen(self, 1400, 860)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMinMaxButtonsHint | Qt.WindowCloseButtonHint)
@@ -312,40 +324,24 @@ class MiniOriginDialog(QDialog):
         v_axes = QVBoxLayout(karta_osie)
         f_axes = QFormLayout()
 
+        # each axis title with its own button of symbols: the symbol goes into that field
         self.inp_xlabel = QLineEdit(getattr(self, "domyslny_xlabel", "E_iR vs RHE [V]"))
         self.inp_xlabel.textChanged.connect(self.odswiez_wykres)
         self.inp_xlabel. selectionChanged.connect(lambda: setattr(self, "_ostatnie_pole_osi", self.inp_xlabel))
         self.inp_xlabel.textEdited.connect(lambda _: setattr(self, "_ostatnie_pole_osi", self.inp_xlabel))
-        f_axes.addRow("Oś X:", self.inp_xlabel)
+        self.btn_symbole_x = self._przycisk_symboli(self.inp_xlabel)
+        f_axes.addRow("Oś X:", self._pole_z_symbolami(self.inp_xlabel, self.btn_symbole_x))
 
         self.inp_ylabel = QLineEdit(getattr(self, "domyslny_ylabel", "J_GEO [A/cm²]"))
         self.inp_ylabel.textChanged.connect(self.odswiez_wykres)
         self.inp_ylabel.selectionChanged.connect(lambda: setattr(self, "_ostatnie_pole_osi", self.inp_ylabel))
         self.inp_ylabel.textEdited.connect(lambda _: setattr(self, "_ostatnie_pole_osi", self.inp_ylabel))
         self. _ostatnie_pole_osi = self.inp_ylabel
-        f_axes.addRow("Oś Y:", self.inp_ylabel)
+        self.btn_symbole_y = self._przycisk_symboli(self.inp_ylabel)
+        f_axes.addRow("Oś Y:", self._pole_z_symbolami(self.inp_ylabel, self.btn_symbole_y))
         v_axes.addLayout(f_axes)
-
-        # Pasek szybkiego wstawiania indeksów górnych i jednostek
-        lbl_hint = QLabel("<small>Kliknij w pole Oś X lub Oś Y, aby wstawić indeks górny (lub wpisz np. m^2, cm^-2):</small>")
+        lbl_hint = QLabel("<small>Indeks górny: przycisk obok pola albo zapis m^2, cm^-2; dolny: j_{GEO}.</small>")
         v_axes.addWidget(lbl_hint)
-
-        h_sup = QHBoxLayout()
-        for symbol, tekst_wstaw in [
-            ("x²", "²"),
-            ("x⁻²", "⁻²"),
-            ("x⁻¹", "⁻¹"),
-            ("m²", "m²"),
-            ("cm²", "cm²"),
-            ("cm⁻²", "cm⁻²"),
-            ("mV s⁻¹", "mV s⁻¹"),
-        ]:
-            b = QPushButton(symbol)
-            b.setMaximumWidth(58)
-            b.setProperty('compact', True)            # narrow: small padding in the theme (gui/theme.py)
-            b.clicked.connect(lambda _, t=tekst_wstaw: self.wstaw_symbol_do_opisu(t))
-            h_sup.addWidget(b)
-        v_axes.addLayout(h_sup)
 
         # range of X and Y and the step of the ticks (empty = Auto)
         grid_scale = QGridLayout()
@@ -490,7 +486,9 @@ class MiniOriginDialog(QDialog):
         left_layout.addWidget(self.karty)
 
         # 6. Przyciski zapisu
-        btn_save_excel = QPushButton("Zapisz kolumny X i Y do Excela / CSV (pod LabPlot)")
+        btn_save_excel = QPushButton("Eksportuj X i Y…")
+        btn_save_excel.setToolTip("Kolumny X i Y widocznych krzywych (z obszarem błędu średnich) do Excela albo CSV,\n"
+                                  "np. dla LabPlot; wartości Y w wybranej jednostce Y")
         btn_save_excel.clicked.connect(self.eksportuj_xy_do_pliku)
 
         btn_save_img = QPushButton("Zapisz wykres…")
@@ -541,7 +539,35 @@ class MiniOriginDialog(QDialog):
         if self.serie:
             self._zaznacz_serie(0)
 
+    def _przycisk_symboli(self, pole):
+        """A button with the list of symbols; the chosen one is inserted into pole at the cursor."""
+        przycisk = QToolButton()
+        przycisk.setText("x²")
+        przycisk.setToolTip("Wstaw indeks górny lub jednostkę w miejscu kursora")
+        przycisk.setPopupMode(QToolButton.InstantPopup)
+        menu = QMenu(przycisk)
+        for symbol, tekst_wstaw in SYMBOLE_OSI:
+            menu.addAction(symbol, lambda t=tekst_wstaw: self.wstaw_symbol(pole, t))
+        przycisk.setMenu(menu)
+        return przycisk
+
+    @staticmethod
+    def _pole_z_symbolami(pole, przycisk):
+        wiersz = QHBoxLayout()
+        wiersz.setContentsMargins(0, 0, 0, 0)
+        wiersz.addWidget(pole, 1)
+        wiersz.addWidget(przycisk)
+        return wiersz
+
+    def wstaw_symbol(self, pole, tekst_do_wstawienia):
+        """Insert a symbol into the given axis title, at the cursor."""
+        self._ostatnie_pole_osi = pole
+        pole.insert(tekst_do_wstawienia)
+        pole.setFocus()
+        self.odswiez_wykres()
+
     def wstaw_symbol_do_opisu(self, tekst_do_wstawienia):
+        """The former way: into the axis title clicked last (Y when none)."""
         pole = self._ostatnie_pole_osi if self._ostatnie_pole_osi is not None else self.inp_ylabel
         pole.insert(tekst_do_wstawienia)
         pole.setFocus()

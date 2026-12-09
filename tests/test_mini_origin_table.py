@@ -190,3 +190,29 @@ def test_kind_of_the_band_keeps_its_meaning(mini):
         assert len(mini.ax.collections) == 1                              # the shaded band is drawn
     mini.cmb_obszar_typ.setCurrentIndex(3)                                # none
     assert mini._pobierz_granice_obszaru(mean, 1.0) == (None, None) and len(mini.ax.collections) == 0
+
+
+# ---- stage 3: symbols next to each axis title, the row of buttons ----------------------------------
+def test_symbol_goes_into_the_field_of_its_button(mini):
+    menu_y = mini.btn_symbole_y.menu()
+    assert [a.text() for a in menu_y.actions()] == ['x²', 'x⁻²', 'x⁻¹', 'm²', 'cm²', 'cm⁻²', 'mV s⁻¹']
+    mini.inp_xlabel.setFocus()
+    mini._ostatnie_pole_osi = mini.inp_xlabel                              # X was clicked last
+    mini.inp_ylabel.setText('C')
+    mini.inp_ylabel.setCursorPosition(1)
+    [a for a in menu_y.actions() if a.text() == 'cm⁻²'][0].trigger()
+    assert mini.inp_ylabel.text() == 'Ccm⁻²' and 'cm⁻²' not in mini.inp_xlabel.text()
+    x_before = mini.inp_xlabel.text()
+    mini.inp_xlabel.setCursorPosition(len(x_before))
+    [a for a in mini.btn_symbole_x.menu().actions() if a.text() == 'x⁻¹'][0].trigger()
+    assert mini.inp_xlabel.text() == x_before + '⁻¹'
+    mini.wstaw_symbol_do_opisu('²')                                       # the former way: the field used last
+    assert mini.inp_xlabel.text() == x_before + '⁻¹²'
+
+
+def test_title_and_row_of_buttons(mini):
+    assert mini.windowTitle() == 'Mini Origin'
+    texts = [mini.buttons.itemAt(i).widget().text() for i in range(mini.buttons.count())
+             if mini.buttons.itemAt(i).widget() is not None]
+    assert texts == ['Zapisz wykres…', 'Eksportuj X i Y…', 'Zamknij']
+    assert mini.btn_save_excel.text() == 'Eksportuj X i Y…' and mini.btn_save_img.text() == 'Zapisz wykres…'

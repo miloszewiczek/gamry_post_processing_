@@ -109,3 +109,8 @@ Mini Origin layout (branch "mini-origin", from "eksport-naglowki", 2026-12-09; s
   tabs, on the right the plot. Stages, each with its own commit: 1) table of curves, 2) tabs of
   settings, 3) symbols and the row of buttons. The plot files and the X/Y export must stay identical.
 - "Dodaj krzywe…" (add measurements without closing the window): put off by the user on 2026-12-09.
+- The superscript minus (U+207B, as in "cm⁻²", "s⁻¹") is missing from Arial: matplotlib draws an empty box
+  in its place on the plot (and warns "Glyph 8315 missing"). It was so before the new layout too: the symbol
+  buttons and formatuj_tekst_osi ("cm^-2" → "cm⁻²") insert that character. A fix: write negative exponents
+  as $\mathregular{^{-2}}$ (the font of the plot); it changes the saved plots that have such titles, so
+  decide with the user (found on 2026-12-09).
