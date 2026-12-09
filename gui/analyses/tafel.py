@@ -182,14 +182,16 @@ class TafelCoreWidget(QWidget):
         from core.experiments.analysis import TafelAnalysis
 
         tafel_slopes = [dictionary['Slope'] for dictionary in self.data]
-        # regression_lines = [dictionary['Regression line'] for dictionary in self.data]
+        regression_lines = [dictionary['Regression line'] for dictionary in self.data]
         fitting_data = [docto['Selected xy'] for docto in self.data]
 
         tafel_slopes = self.make_row_multiindex(tafel_slopes, columns = ['Tafel slope [V/dec]'])
         tafel_slopes.columns.names = ['Parameter']
         fitting_data = self.make_column_multiindex(fitting_data) 
+        regression_lines = self.make_column_multiindex(regression_lines)
         data = {'Tafel Slopes': tafel_slopes,
-                'Raw Data': fitting_data}
+                'Raw Data': fitting_data,
+                'Regression lines': regression_lines}      # two points of each fitted line
 
         name = analysis_manager.ask_for_analysis_name(self.default_analysis_prefix)
         if name:

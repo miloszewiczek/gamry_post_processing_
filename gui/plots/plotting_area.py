@@ -889,10 +889,15 @@ class TafelCanvas(FigureCanvas):
         selected_no_indexes = pd.concat((self.selected_x,self.selected_y), axis = 1)
         selected_no_indexes.reset_index(drop = True, inplace = True)
         
+        # the fitted line by its two ends (start and end of the selected range), with the
+        # column names of the selected data (from the GitHub version)
+        line = pd.concat((self.selected_x, self.regression_line_data.rename(self.selected_y.name)), axis=1)
+        line = (line.iloc[[0, -1]] if len(line) else line).reset_index(drop=True)
+
         return {'Slope': self.current_slope,
                 'Selected xy': selected_no_indexes,
                 'Raw xy': pd.concat((self.current_x, self.current_y), axis =1),
-                'Regression line': pd.concat((self.current_x, self.regression_line_data), axis = 1)}
+                'Regression line': line}
 
     @property
     def isSelected(self):

@@ -272,3 +272,31 @@ def test_chronopoints(qapp, analyses):
     core.create_analysis()
     table = analyses.get_all()[-1].get_data()['Chronopoints']
     assert list(table.columns) == ['T [s]', 'E vs RHE [V]', 'E_iR vs RHE [V]', 'J_GEO [A/cm2]']
+
+
+def test_tafel_analysis_keeps_the_fitted_lines(lsv_tree, analyses, messages):
+    """A sheet "Regression lines" (from the GitHub version): the two ends of each fitted line;
+    the slopes and the fitted data are as before."""
+    import numpy as np
+    from scipy.stats import linregress
+    from gui.analyses.tafel import TafelAnalysisWindow
+    manager, lsv = lsv_tree
+    window = TafelAnalysisWindow(manager.construct_tree(lsv), manager=manager)
+    window.selector._move_all_to_right()
+    core = window.tafel_analyzer
+    core.start_analysis_queue()
+    for _ in range(len(core.experiment_queue)):
+        x = np.asarray(core.current_x, dtype=float); x = np.sort(x[np.isfinite(x)])
+        core.canvas._on_span_select(float(x[int(len(x) * 0.55)]), float(x[int(len(x) * 0.75)]))
+        core.keyPressEvent(QKeyEvent(QEvent.KeyPress, Qt.Key_Return, Qt.NoModifier))
+    data = analyses.get_all()[-1].get_data()
+    assert list(data) == ['Tafel Slopes', 'Raw Data', 'Regression lines']
+    lines, fitted = data['Regression lines'], data['Raw Data']
+    assert len(lines) == 2 and list(lines.columns) == list(fitted.columns)
+    for start in range(0, fitted.shape[1], 2):                # each measurement: x and y columns
+        xy = fitted.iloc[:, start:start + 2].dropna()
+        fit = linregress(xy.iloc[:, 0], xy.iloc[:, 1])
+        ends = lines.iloc[:, start:start + 2]
+        assert ends.iloc[:, 0].tolist() == [xy.iloc[0, 0], xy.iloc[-1, 0]]
+        assert np.allclose(ends.iloc[:, 1], fit.intercept + fit.slope * ends.iloc[:, 0])
+        assert data['Tafel Slopes'].iloc[start // 2, 0] == pytest.approx(abs(fit.slope))
