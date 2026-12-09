@@ -12,10 +12,10 @@ from gui.export_headers import Labels, flat_table, quantity
 
 @pytest.fixture
 def new_format():
-    previous = export_headers.old_format()
-    export_headers.set_old_format(False)
+    previous = export_headers.header_style()
+    export_headers.set_header_style(export_headers.ONE_ROW)          # these tests check the one-row headers
     yield
-    export_headers.set_old_format(previous)
+    export_headers.set_header_style(previous)
 
 
 class FakeSample:
@@ -82,15 +82,72 @@ def test_labplot_export_has_one_header_row_without_paths(main_window, tmp_path, 
     assert not any('/' in h for h in rows[0] if '[' not in h)
 
 
-def test_old_header_format_can_be_switched_on(main_window, tmp_path, monkeypatch, new_format):
-    action = main_window.experiment_panel.action_old_headers
-    assert action in main_window.menus['E&ksport'].actions() and not action.isChecked()
-    action.setChecked(True)
+def test_header_style_is_chosen_in_the_menu(main_window, tmp_path, monkeypatch):
+    panel = main_window.experiment_panel
+    previous = export_headers.header_style()
+    actions = [panel.action_headers_two_rows, panel.action_headers_one_row, panel.action_old_headers]
+    assert all(a in main_window.menus['E&ksport'].actions() for a in actions)
     try:
+        panel.action_old_headers.setChecked(True)
+        assert export_headers.old_format() and not panel.action_headers_two_rows.isChecked()
         book = labplot_file(main_window, tmp_path, monkeypatch)
         sheet = book[[n for n in book.sheetnames if n.startswith('HER')][0]]
         header = next(sheet.iter_rows(max_row=1, values_only=True))
         assert header[0].endswith('HER_#1_#1.DTA_E vs RHE [V]') and str(input_files('HER_#1_#1.DTA')[0].parent) in header[0]
+        panel.action_headers_one_row.setChecked(True)
+        assert export_headers.header_style() == export_headers.ONE_ROW and not panel.action_old_headers.isChecked()
     finally:
-        action.setChecked(False)
-    assert not export_headers.old_format()
+        export_headers.set_header_style(previous)
+
+
+def test_two_header_rows_are_the_default(main_window, tmp_path, monkeypatch):
+    from PyQt5.QtCore import QSettings
+    settings = QSettings()
+    saved = {k: settings.value(k) for k in (export_headers.STYLE_KEY, export_headers.OLD_FORMAT_KEY)}
+    try:
+        settings.remove(export_headers.STYLE_KEY)
+        settings.remove(export_headers.OLD_FORMAT_KEY)
+        assert export_headers.header_style() == export_headers.TWO_ROWS
+        settings.setValue(export_headers.OLD_FORMAT_KEY, True)                # the former on/off setting
+        assert export_headers.header_style() == export_headers.OLD
+        export_headers.set_old_format(False)
+        assert export_headers.header_style() == export_headers.TWO_ROWS
+        path = tmp_path / 'labplot.xlsx'
+        labplot_file(main_window, tmp_path, monkeypatch).close()
+        book = openpyxl.load_workbook(path)                                   # not read-only: merged cells
+        sheet = book[[n for n in book.sheetnames if n.startswith('HER')][0]]
+        rows = list(sheet.iter_rows(max_row=3, values_only=True))
+        assert rows[0][:4] == ('input – HER_#1_#1', None, None, 'input – HER_#1_#2')
+        assert rows[1][:3] == ('E vs RHE [V]', 'I [A]', 'J_GEO [A/cm²]')
+        assert all(isinstance(v, float) for v in rows[2])
+        assert 'A1:C1' in [str(r) for r in sheet.merged_cells.ranges] and sheet.freeze_panes == 'A3'
+    finally:
+        for key, value in saved.items():
+            settings.remove(key) if value is None else settings.setValue(key, value)
+
+
+@pytest.mark.parametrize('engine', ['openpyxl', 'xlsxwriter'])
+def test_two_rows_with_both_excel_writers(tmp_path, engine):
+    from gui.export_headers import readable_table, write_table, TWO_ROWS
+    columns = pd.MultiIndex.from_tuples([('/d/A/HER_#1_#1.DTA', 'E vs RHE [V]'), ('/d/A/HER_#1_#1.DTA', 'I [A]'),
+                                         ('/d/A/HER_#1_#2.DTA', 'E vs RHE [V]')], names=['Path', 'Parameter'])
+    df = pd.DataFrame([[0.1, -1e-5, 0.2], [0.3, np.nan, 0.4]], columns=columns)
+    table, pairs = readable_table(df, Labels([FakeSample('A', '', ['/d/A/HER_#1_#1.DTA', '/d/A/HER_#1_#2.DTA'])]))
+    path = tmp_path / f'{engine}.xlsx'
+    with pd.ExcelWriter(path, engine=engine) as writer:
+        write_table(writer, table, pairs, 'Dane', TWO_ROWS)
+    sheet = openpyxl.load_workbook(path)['Dane']
+    rows = list(sheet.iter_rows(values_only=True))
+    assert rows[0] == ('A – HER_#1_#1', None, 'A – HER_#1_#2')
+    assert rows[1] == ('E vs RHE [V]', 'I [A]', 'E vs RHE [V]')
+    assert rows[2:] == [(0.1, -1e-5, 0.2), (0.3, None, 0.4)]                   # the numbers as they were
+    assert [str(r) for r in sheet.merged_cells.ranges] == ['A1:B1']
+
+
+def test_two_rows_in_a_text_file(tmp_path):
+    from gui.export_headers import write_csv, TWO_ROWS
+    table = pd.DataFrame({0: [0.1], 1: [-1e-5]})
+    write_csv(tmp_path / 'xy.csv', table, [('A – HER_#1_#1', 'E vs RHE [V]'), ('A – HER_#1_#1', 'I [A]')], TWO_ROWS)
+    lines = (tmp_path / 'xy.csv').read_text(encoding='utf-8').splitlines()
+    assert lines[:2] == ['A – HER_#1_#1\tA – HER_#1_#1', 'E vs RHE [V]\tI [A]']
+    assert lines[2].split('\t') == ['0.1', '-1e-05']

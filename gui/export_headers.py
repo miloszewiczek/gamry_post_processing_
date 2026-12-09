@@ -1,13 +1,15 @@
 """
-Column headers of the Excel files (e.g. for LabPlot): one header row that says what each column is.
+Column headers of the Excel files: what each column is, in one of three styles (Eksport menu):
 
-    Probka_A – HER_#1_#1 – E vs RHE [V]          (sample – file name without .DTA – quantity [unit])
-    NiFe – HER_#1_#3 – J_GEO [A/cm²]             (the tag instead of the sample, when it is set)
+    two rows (default)        Probka_A – HER_#1_#1             (merged over the columns of the measurement)
+                              E vs RHE [V] | I [A] | J_GEO [A/cm²]
+    one row (e.g. LabPlot)    Probka_A – HER_#1_#1 – E vs RHE [V] | Probka_A – HER_#1_#1 – I [A] | …
+    old                       file paths, several header rows, an empty row and the row numbers
 
+The measurement is "sample – file name without .DTA", the tag instead of the sample when it is set.
 Only the headers of the written files change: the data in the program, the calculations and the
-saved state (pickle) stay as they are. No empty row under the header and no column with the row
-number. The old format (paths, several header rows) can be switched on in Eksport, it is off by
-default (OLD_FORMAT_KEY).
+saved state (pickle) stay as they are. Tables without measurements over the columns (e.g. the
+results of an analysis, one measurement per row) have one header row in the two-row style too.
 """
 import re
 from pathlib import Path
@@ -15,7 +17,10 @@ from pathlib import Path
 import pandas as pd
 from PyQt5.QtCore import QSettings
 
-OLD_FORMAT_KEY = 'eksport/stary_format_naglowkow'
+STYLE_KEY = 'eksport/naglowki'
+OLD_FORMAT_KEY = 'eksport/stary_format_naglowkow'      # the former on/off setting of the old style
+TWO_ROWS, ONE_ROW, OLD = 'dwa_wiersze', 'jeden_wiersz', 'stary'
+STYLES = (TWO_ROWS, ONE_ROW, OLD)
 SEPARATOR = ' – '
 
 # levels that say which measurement a column / row belongs to
@@ -32,13 +37,32 @@ OVERPOTENTIAL = re.compile(r'^(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(GEO|ECSA)$')   
 INTERPOLATED = re.compile(r'^(?P<file>.+?\.DTA) \(id (?P<id>\d+)\)$', re.IGNORECASE)   # 'HER_#1_#1.DTA (id 8)'
 
 
+def header_style() -> str:
+    """TWO_ROWS (default), ONE_ROW or OLD."""
+    settings = QSettings()
+    style = settings.value(STYLE_KEY, '', type=str)
+    if style in STYLES:
+        return style
+    return OLD if settings.value(OLD_FORMAT_KEY, False, type=bool) else TWO_ROWS
+
+
+def set_header_style(style: str):
+    if style not in STYLES:
+        raise ValueError(f'unknown header style: {style}')
+    QSettings().setValue(STYLE_KEY, style)
+
+
 def old_format() -> bool:
     """The old headers (file paths, several header rows) instead of the readable ones."""
-    return QSettings().value(OLD_FORMAT_KEY, False, type=bool)
+    return header_style() == OLD
 
 
 def set_old_format(on: bool):
-    QSettings().setValue(OLD_FORMAT_KEY, bool(on))
+    """On: the old style. Off: back to the default two rows (when the old style was on)."""
+    if on:
+        set_header_style(OLD)
+    elif old_format():
+        set_header_style(TWO_ROWS)
 
 
 # ---- names ---------------------------------------------------------------------------------------
@@ -135,8 +159,23 @@ def _unique(headers: list[str]) -> list[str]:
     return result
 
 
-def flat_table(df: pd.DataFrame, labels: Labels = None) -> pd.DataFrame:
-    """A copy with one header row of readable names and the row labels as columns (no row numbers).
+def joined(pair: tuple[str, str]) -> str:
+    """('Probka_A – HER_#1_#1', 'I [A]') → 'Probka_A – HER_#1_#1 – I [A]'."""
+    return SEPARATOR.join(p for p in pair if p)
+
+
+def unique_pairs(pairs: list[tuple[str, str]]) -> list[tuple[str, str]]:
+    """The same header twice gets ' (2)' after the quantity, as in the one-row style."""
+    seen, result = {}, []
+    for group, name in pairs:
+        seen[(group, name)] = seen.get((group, name), 0) + 1
+        result.append((group, name if seen[(group, name)] == 1 else f'{name} ({seen[(group, name)]})'))
+    return result
+
+
+def readable_table(df: pd.DataFrame, labels: Labels = None) -> tuple[pd.DataFrame, list[tuple[str, str]]]:
+    """A copy with the row labels as columns (no row numbers), and the header of every column as
+    (measurement, quantity [unit]); the measurement is '' for a column that is not of one measurement.
     The values are not changed."""
     labels = labels or Labels()
     out = df.copy()
@@ -146,51 +185,153 @@ def flat_table(df: pd.DataFrame, labels: Labels = None) -> pd.DataFrame:
             and list(out.index) == list(range(len(out))):
         out.index = pd.RangeIndex(len(out))
 
-    # rows: named index levels (Tag, Sample, Cycle, Experiment, Potential…) become columns
+    front_pairs = []
     if any(name is not None for name in out.index.names):
+        # rows: named index levels (Tag, Sample, Cycle, Experiment, Potential…) become columns
         index = out.index.to_frame(index=False)
         names = list(index.columns)
         tag = index[[n for n in names if n in TAG_LEVELS][0]] if any(n in TAG_LEVELS for n in names) else None
         sample = index[[n for n in names if n in SAMPLE_LEVELS][0]] if any(n in SAMPLE_LEVELS for n in names) else None
         file = index[[n for n in names if n in FILE_LEVELS][0]] if any(n in FILE_LEVELS for n in names) else None
-        front = pd.DataFrame(index=range(len(index)))
+        front = []
         if file is not None:
-            front['Measurement'] = [labels.measurement(f, '' if sample is None else s, '' if tag is None else t)
-                                    for f, s, t in zip(file, sample if sample is not None else [''] * len(file),
-                                                       tag if tag is not None else [''] * len(file))]
+            front_pairs.append(('', 'Measurement'))
+            front.append([labels.measurement(f, '' if sample is None else s, '' if tag is None else t)
+                          for f, s, t in zip(file, sample if sample is not None else [''] * len(file),
+                                             tag if tag is not None else [''] * len(file))])
         elif sample is not None or tag is not None:
-            front['Sample'] = [sample_label('' if sample is None else s, '' if tag is None else t)
-                               for s, t in zip(sample if sample is not None else [''] * len(index),
-                                               tag if tag is not None else [''] * len(index))]
+            front_pairs.append(('', 'Sample'))
+            front.append([sample_label('' if sample is None else s, '' if tag is None else t)
+                          for s, t in zip(sample if sample is not None else [''] * len(index),
+                                          tag if tag is not None else [''] * len(index))])
         for name in names:
             if name not in TAG_LEVELS + SAMPLE_LEVELS + FILE_LEVELS:
-                front[quantity(name)] = index[name].values
-        body = out.reset_index(drop=True)
-        body.columns = _headers(body.columns, labels)
-        front.columns = list(front.columns)
-        out = pd.concat([front, body], axis=1)
-        out.columns = _unique([str(c) for c in out.columns])
-        return out
+                front_pairs.append(('', quantity(name)))
+                front.append(index[name].values)
+        front = pd.DataFrame({i: values for i, values in enumerate(front)}, index=range(len(index)))
+    else:
+        front = pd.DataFrame(index=range(len(out)))
 
-    out = out.reset_index(drop=True)
-    out.columns = _unique(_headers(out.columns, labels))
-    return out
+    body = out.reset_index(drop=True)
+    pairs = unique_pairs(front_pairs + _header_pairs(body.columns, labels))
+    body.columns = range(len(front.columns), len(front.columns) + len(body.columns))
+    table = pd.concat([front, body], axis=1)
+    table.columns = range(len(pairs))
+    return table, pairs
 
 
-def _headers(columns, labels: Labels) -> list[str]:
+def flat_table(df: pd.DataFrame, labels: Labels = None) -> pd.DataFrame:
+    """A copy with one header row of readable names and the row labels as columns (no row numbers).
+    The values are not changed."""
+    table, pairs = readable_table(df, labels)
+    table.columns = [joined(p) for p in pairs]
+    return table
+
+
+def _header_pairs(columns, labels: Labels) -> list[tuple[str, str]]:
     if isinstance(columns, pd.MultiIndex):
         names = [n if n is not None else f'level {i}' for i, n in enumerate(columns.names)]
         varying = {n for i, n in enumerate(names) if columns.get_level_values(i).nunique() > 1}
-        return [SEPARATOR.join(_parts_of(names, values, labels, varying)) for values in columns]
+        pairs = []
+        for values in columns:
+            parts = _parts_of(names, values, labels, varying)
+            pairs.append((SEPARATOR.join(parts[:-1]), parts[-1]) if parts else ('', ''))
+        return pairs
     # the curves of one file next to their mean ('Mean J_GEO [A/cm2]'): the file with that quantity
     mean = next((str(c)[5:] for c in columns if str(c).startswith('Mean ')), None)
-    return [SEPARATOR.join([labels.column(c), quantity(mean)]) if mean and INTERPOLATED.match(str(c))
-            else labels.column(c) for c in columns]
+    return [(labels.column(c), quantity(mean)) if mean and INTERPOLATED.match(str(c))
+            else ('', labels.column(c)) for c in columns]
+
+
+def _headers(columns, labels: Labels) -> list[str]:
+    return [joined(p) for p in _header_pairs(columns, labels)]
+
+
+# ---- writing -------------------------------------------------------------------------------------
+def _runs(groups: list[str]):
+    """(first, last, group) of every run of the same non-empty group, for the merged cells."""
+    start = 0
+    for i in range(1, len(groups) + 1):
+        if i == len(groups) or groups[i] != groups[start]:
+            if groups[start]:
+                yield start, i - 1, groups[start]
+            start = i
+
+
+def write_table(writer, table: pd.DataFrame, pairs: list[tuple[str, str]], sheet_name: str, style: str = None):
+    """A readable table: in the two-row style the measurement over its columns (merged cells) and the
+    quantity under it; in the one-row style (or when no column is of a measurement) one row."""
+    style = style or header_style()
+    groups = [g for g, _ in pairs]
+    if style == ONE_ROW or not any(groups):
+        out = table.copy()
+        out.columns = _unique([joined(p) for p in pairs]) if style == ONE_ROW else [n for _, n in pairs]
+        out.to_excel(writer, sheet_name=sheet_name, index=False)
+        return
+    table.to_excel(writer, sheet_name=sheet_name, startrow=2, header=False, index=False)
+    sheet = writer.sheets[sheet_name]
+    names = [n for _, n in pairs]
+    if writer.engine == 'xlsxwriter':
+        top = writer.book.add_format({'bold': True, 'align': 'center', 'valign': 'vcenter', 'border': 1})
+        under = writer.book.add_format({'bold': True, 'border': 1})
+        for first, last, group in _runs(groups):
+            if first == last:
+                sheet.write(0, first, group, top)
+            else:
+                sheet.merge_range(0, first, 0, last, group, top)
+        for col, name in enumerate(names):
+            sheet.write(1, col, name, under)
+        sheet.freeze_panes(2, 0)
+    else:
+        from openpyxl.styles import Alignment, Font
+        bold, centre = Font(bold=True), Alignment(horizontal='center', vertical='center')
+        for first, last, group in _runs(groups):
+            cell = sheet.cell(row=1, column=first + 1, value=group)
+            cell.font, cell.alignment = bold, centre
+            if last > first:
+                sheet.merge_cells(start_row=1, start_column=first + 1, end_row=1, end_column=last + 1)
+        for col, name in enumerate(names):
+            sheet.cell(row=2, column=col + 1, value=name).font = bold
+        sheet.freeze_panes = 'A3'
+
+
+def write_readable(writer, df: pd.DataFrame, sheet_name: str, labels: Labels = None, style: str = None):
+    table, pairs = readable_table(df, labels)
+    write_table(writer, table, pairs, sheet_name, style)
 
 
 def write_sheet(writer, df: pd.DataFrame, sheet_name: str, labels: Labels = None):
-    """Write one table: readable headers, or the old format when it is switched on."""
+    """Write one table: readable headers, or the old format when it is chosen."""
     if old_format():
         df.to_excel(writer, sheet_name=sheet_name)
     else:
-        flat_table(df, labels).to_excel(writer, sheet_name=sheet_name, index=False)
+        write_readable(writer, df, sheet_name, labels)
+
+
+def write_csv(path, table: pd.DataFrame, pairs: list[tuple[str, str]], style: str = None, sep='\t'):
+    """The same in a text file: in the two-row style the measurement is repeated over each of its columns."""
+    style = style or header_style()
+    out = table.copy()
+    if style == ONE_ROW or not any(g for g, _ in pairs):
+        out.columns = _unique([joined(p) for p in pairs]) if style == ONE_ROW else [n for _, n in pairs]
+    else:
+        out.columns = pd.MultiIndex.from_tuples(pairs)
+    out.to_csv(path, sep=sep, index=False)
+
+
+def split_unit(name) -> tuple[str, str]:
+    """'J_GEO [A/cm²]' → ('J_GEO', 'A/cm²'); without a unit the second part is ''."""
+    match = re.match(r'^(.*?)\s*\[(.+)\]$', str(name))
+    return (match.group(1), match.group(2)) if match else (str(name), '')
+
+
+def scaled_quantity(name, factor: float = 1.0) -> str:
+    """The quantity of a column multiplied by factor: ×1000 of A is mA ('J_GEO [mA/cm²]'); another
+    unit gets '×1000' in front of it."""
+    name = quantity(name)
+    if factor == 1:
+        return name
+    base, unit = split_unit(name)
+    if factor == 1000 and unit.startswith('A'):
+        return f'{base} [m{unit}]'
+    return f'{base} [×{factor:g} {unit}]' if unit else f'{base} [×{factor:g}]'

@@ -140,7 +140,7 @@ def test_cdl_window_accepts_negative_potentials(qapp):
     assert widget.potential_spinbox.value() == pytest.approx(-0.25)
 
 
-def cdl_export(tmp_path, monkeypatch, old):
+def cdl_export(tmp_path, monkeypatch, style):
     """The CDL window export of the CV_ECSA_#1 files (sample 'input'), headers as in the other exports."""
     import openpyxl
     from core import ExperimentManager
@@ -155,18 +155,18 @@ def cdl_export(tmp_path, monkeypatch, old):
     widget.run_cdl_calculation()
     target = tmp_path / 'cdl.xlsx'
     monkeypatch.setattr(save_plot, 'ask_save_path', lambda *a, **k: str(target))
-    previous = export_headers.old_format()
-    export_headers.set_old_format(old)
+    previous = export_headers.header_style()
+    export_headers.set_header_style(style)
     try:
         widget.export_cdl_and_cv_to_excel()
     finally:
-        export_headers.set_old_format(previous)
+        export_headers.set_header_style(previous)
     book = openpyxl.load_workbook(target, read_only=True)
     return {name: list(book[name].iter_rows(values_only=True)) for name in book.sheetnames}, widget
 
 
 def test_cdl_export_has_readable_headers(qapp, tmp_path, monkeypatch, messages):
-    sheets, widget = cdl_export(tmp_path, monkeypatch, old=False)
+    sheets, widget = cdl_export(tmp_path, monkeypatch, 'jeden_wiersz')
     fit = sheets['CDL_Wyniki_Nachylenie']
     assert fit[0][:6] == ('Sample', 'Cycle', 'Potential [V]', 'Slope [F]', 'Intercept [A]', 'R² [-]')
     assert fit[1][3] == widget.fitting_data['Slope'].iloc[0]                      # the number as calculated
@@ -179,6 +179,16 @@ def test_cdl_export_has_readable_headers(qapp, tmp_path, monkeypatch, messages):
 
 
 def test_cdl_export_old_headers(qapp, tmp_path, monkeypatch, messages):
-    sheets, _ = cdl_export(tmp_path, monkeypatch, old=True)
+    sheets, _ = cdl_export(tmp_path, monkeypatch, 'stary')
     assert sheets['CDL_Wyniki_Nachylenie'][0][:4] == ('Tag', 'Sample', 'Cycle', 'Potential [V]')
     assert sheets['CV_Krzywe_XY_LabPlot'][0][0] == 'X_Potential_input_CV_ECSA_#1_#1.DTA'
+
+
+def test_cdl_export_two_header_rows(qapp, tmp_path, monkeypatch, messages):
+    sheets, _ = cdl_export(tmp_path, monkeypatch, 'dwa_wiersze')
+    curves = sheets['CV_Krzywe_XY_LabPlot']
+    assert curves[0][:2] == ('input – CV_ECSA_#1_#1 – Curve 2', None)                    # merged over X and Y
+    assert curves[0][2].startswith('input – CV_ECSA_#1_#') and curves[0][3] is None
+    assert curves[1][:2] == ('E vs RHE [V]', 'I [A]')
+    assert all(isinstance(v, float) for v in curves[2])
+    assert sheets['CDL_Wyniki_Nachylenie'][0][:3] == ('Sample', 'Cycle', 'Potential [V]')   # one row: no measurement over it

@@ -7,7 +7,7 @@ from pathlib import Path
 from PyQt5.QtWidgets import (
     QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QTreeView, QFileDialog, QMessageBox,
     QAbstractItemView, QDialog, QLabel, QFormLayout, QDialogButtonBox, QAction, QMenu, QShortcut,
-    QInputDialog, QLineEdit, QHeaderView
+    QInputDialog, QLineEdit, QHeaderView, QActionGroup
 )
 from PyQt5.QtGui import QStandardItemModel, QStandardItem, QColor, QIcon, QKeySequence
 from PyQt5.QtCore import Qt, QItemSelectionModel, pyqtSignal, QModelIndex
@@ -195,13 +195,28 @@ class ExperimentPanel(QWidget):
         # Shown only where Origin export can work (Windows with originpro), hidden on macOS and Linux
         self.action_export_samples_to_origin.setVisible(origin_available())
 
+        # headers of the Excel files: one of three (gui/export_headers.py), remembered
         from gui import export_headers
-        self.action_old_headers = QAction('Stary format nagłówków w Excelu', self)
-        self.action_old_headers.setCheckable(True)
-        self.action_old_headers.setChecked(export_headers.old_format())
-        self.action_old_headers.setToolTip('Nagłówki jak dawniej: ścieżka pliku i kilka wierszy nagłówka. '
-                                           'Domyślnie wyłączone: jeden wiersz „Próbka – plik – wielkość [jednostka]”.')
-        self.action_old_headers.toggled.connect(export_headers.set_old_format)
+        self.headers_group = QActionGroup(self)
+        self.headers_group.setExclusive(True)
+        styles = [
+            ('action_headers_two_rows', export_headers.TWO_ROWS, 'Nagłówki w Excelu: dwa wiersze',
+             'Domyślne: nad kolumnami pomiaru „Próbka – plik”, pod nim „wielkość [jednostka]”.'),
+            ('action_headers_one_row', export_headers.ONE_ROW, 'Nagłówki w Excelu: jeden wiersz (LabPlot)',
+             'Jeden wiersz „Próbka – plik – wielkość [jednostka]”: od razu nazwy kolumn w LabPlot.'),
+            ('action_old_headers', export_headers.OLD, 'Nagłówki w Excelu: stary format',
+             'Jak dawniej: ścieżka pliku i kilka wierszy nagłówka, pusty wiersz i numery wierszy.'),
+        ]
+        current = export_headers.header_style()
+        for name, style, text, tip in styles:
+            act = QAction(text, self)
+            act.setCheckable(True)
+            act.setChecked(style == current)
+            act.setToolTip(tip)
+            act.setStatusTip(tip)
+            act.toggled.connect(lambda on, style=style: on and export_headers.set_header_style(style))
+            self.headers_group.addAction(act)
+            setattr(self, name, act)
 
     def menu_layout(self) -> list[tuple[str, list]]:
         """Menus of the main window, in order; None in a list is a separator. Every action is in one menu."""
@@ -216,7 +231,7 @@ class ExperimentPanel(QWidget):
                           self.action_mini_origin, self.action_deareis]),
             ('E&ksport', [self.action_save_all, self.action_save_excel_summary, self.action_export_to_hd5,
                           self.action_export_to_zview, self.action_export_samples_to_origin, None,
-                          self.action_old_headers]),
+                          self.action_headers_two_rows, self.action_headers_one_row, self.action_old_headers]),
         ]
 
     def toolbar_layout(self) -> list:
@@ -295,12 +310,13 @@ class ExperimentPanel(QWidget):
                 uzyte_nazwy.add(nazwa.upper())
                 return nazwa
 
-            from gui.export_headers import Labels, flat_table, old_format
+            from gui.export_headers import Labels, old_format, write_readable
             etykiety = Labels.of(self.manager)
 
             def zapisz_df_na_arkusz(writer, df, nazwa_arkusza):
                 if df is None or not isinstance(df, pd.DataFrame) or df.empty:
                     return
+                ark = bezpieczna_nazwa_arkusza(nazwa_arkusza)
                 if old_format():
                     # the old headers: path, cycle and column name joined with "_"
                     df_out = df.copy()
@@ -308,10 +324,10 @@ class ExperimentPanel(QWidget):
                         df_out = df_out.reset_index()
                     if isinstance(df_out.columns, pd.MultiIndex):
                         df_out.columns = ["_".join(str(c) for c in col if str(c) != "") for col in df_out.columns.values]
+                    df_out.to_excel(writer, sheet_name=ark, index=False)
                 else:
-                    df_out = flat_table(df, etykiety)       # "Próbka – plik – wielkość [jednostka]"
-                ark = bezpieczna_nazwa_arkusza(nazwa_arkusza)
-                df_out.to_excel(writer, sheet_name=ark, index=False)
+                    # "Próbka – plik" over the columns and "wielkość [jednostka]" under it, or one row
+                    write_readable(writer, df, ark, etykiety)
                 zapisane_arkusze.append(ark)
 
             with pd.ExcelWriter(file_path, engine="xlsxwriter") as writer:

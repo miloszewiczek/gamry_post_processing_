@@ -508,12 +508,13 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                 df_fit = getattr(self, 'fitting_data', pd.DataFrame())
                 df_raw = getattr(self, 'raw_data', pd.DataFrame())
 
-            from gui.export_headers import (Labels, SEPARATOR, file_label, flat_table, old_format, quantity,
-                                            sample_label)
+            from gui.export_headers import (Labels, SEPARATOR, file_label, old_format, quantity, sample_label,
+                                            write_readable, write_table)
             stary_format = old_format()
 
             # Zbieranie krzywych CV (X i Y) dla wybranego cyklu
             cv_columns = {}
+            cv_pairs = []           # (measurement, quantity) of every column, for the readable headers
             max_len = 0
             selected_curve = self.get_current_indexes() or [0]
             temp_series = []
@@ -536,7 +537,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                                 parts = [sample_label(s_name, getattr(sample, 'user_tag', '')),
                                          file_label(getattr(exp, 'file_path', getattr(exp, 'file_name', 'CV')))]
                                 parts += [f'Curve {c}' for c in selected_curve]
-                                names = tuple(SEPARATOR.join(parts + [quantity(c)]) for c in plot_df.columns[:2])
+                                names = tuple((SEPARATOR.join(parts), quantity(c)) for c in plot_df.columns[:2])
                             temp_series.append((names, x_vals, y_vals))
                             max_len = max(max_len, len(x_vals))
 
@@ -545,20 +546,24 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                 y_pad = np.full(max_len, np.nan)
                 x_pad[:len(x_vals)] = x_vals
                 y_pad[:len(y_vals)] = y_vals
-                cv_columns[x_name] = x_pad
-                cv_columns[y_name] = y_pad
+                if stary_format:
+                    cv_columns[x_name] = x_pad
+                    cv_columns[y_name] = y_pad
+                else:
+                    cv_columns[len(cv_columns)] = x_pad
+                    cv_columns[len(cv_columns)] = y_pad
+                    cv_pairs += [x_name, y_name]
 
             df_cv_xy = pd.DataFrame(cv_columns)
 
             with pd.ExcelWriter(file_path, engine='xlsxwriter') as writer:
                 if not stary_format:
-                    # one header row "Próbka – … – wielkość [jednostka]" (gui/export_headers.py)
+                    # readable headers "Próbka – …" and "wielkość [jednostka]" (gui/export_headers.py)
                     etykiety = Labels.of(self.manager)
                     if not df_fit.empty:
-                        flat_table(df_fit, etykiety).to_excel(writer, sheet_name="CDL_Wyniki_Nachylenie", index=False)
+                        write_readable(writer, df_fit, "CDL_Wyniki_Nachylenie", etykiety)
                     if not df_raw.empty:
-                        flat_table(df_raw.reset_index(drop=True), etykiety).to_excel(
-                            writer, sheet_name="CDL_Prosta_XY_LabPlot", index=False)
+                        write_readable(writer, df_raw.reset_index(drop=True), "CDL_Prosta_XY_LabPlot", etykiety)
                 elif not df_fit.empty:
                     df_fit_clean = df_fit.reset_index()
                     if isinstance(df_fit_clean.columns, pd.MultiIndex):
@@ -572,7 +577,10 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                     df_raw_clean.reset_index(drop=True).to_excel(writer, sheet_name="CDL_Prosta_XY_LabPlot", index=False)
 
                 if not df_cv_xy.empty:
-                    df_cv_xy.to_excel(writer, sheet_name="CV_Krzywe_XY_LabPlot", index=False)
+                    if stary_format:
+                        df_cv_xy.to_excel(writer, sheet_name="CV_Krzywe_XY_LabPlot", index=False)
+                    else:
+                        write_table(writer, df_cv_xy, cv_pairs, "CV_Krzywe_XY_LabPlot")
 
             QMessageBox.information(
                 self, "Zapisano pomyślnie",

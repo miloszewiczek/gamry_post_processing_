@@ -18,6 +18,8 @@ from matplotlib.ticker import MultipleLocator
 
 
 from gui.plots.plot_style import PALETTE
+from gui.export_headers import (SEPARATOR, file_label, old_format, quantity, sample_label, scaled_quantity,
+                                 split_unit, unique_pairs, write_csv, write_table)
 PALETA_DOMYSLNA = list(PALETTE)      # the same colours in every plot
 
 
@@ -167,6 +169,10 @@ class MiniOriginDialog(QDialog):
 
             grupa_probki = getattr(exp, "user_tag", "") or "Próbka"
             nazwa = getattr(exp, "user_tag", "") or getattr(exp, "file_name", f"Krzywa_{idx+1}")
+            # label in the exported file: "Próbka – plik bez .DTA" (the tag instead of the sample)
+            plik = getattr(exp, "file_path", "") or getattr(exp, "file_name", f"Krzywa_{idx+1}")
+            etykieta = SEPARATOR.join([sample_label(getattr(exp, "folder", "") or "Próbka", getattr(exp, "user_tag", "")),
+                                       file_label(plik)])
             if self.manager is not None:
                 try:
                     sample = self.manager.find_sample(exp)
@@ -174,6 +180,8 @@ class MiniOriginDialog(QDialog):
                         base_sample = os.path.basename(sample.sample_name)
                         grupa_probki = getattr(sample, "user_tag", "") or base_sample
                         nazwa = f"{base_sample} - {getattr(exp, 'file_name', '')}"
+                        etykieta = SEPARATOR.join([sample_label(base_sample, getattr(sample, "user_tag", "")),
+                                                   file_label(plik)])
                 except Exception:
                     pass
 
@@ -190,7 +198,12 @@ class MiniOriginDialog(QDialog):
                 "y_std": None,
                 "y_sem": None,
                 "y_min": None,
-                "y_max": None
+                "y_max": None,
+                # for the headers of the exported file (not used in the plot)
+                "kol_x": xl,
+                "kol_y": yl,
+                "etykieta": etykieta,
+                "nazwa_domyslna": str(nazwa),
             })
 
     def _zbuduj_interfejs(self):
@@ -548,7 +561,10 @@ class MiniOriginDialog(QDialog):
             "y_std": y_std,
             "y_sem": y_sem,
             "y_min": y_min,
-            "y_max": y_max
+            "y_max": y_max,
+            # quantities of the averaged curves, for the headers of the exported file
+            "kol_x": poprawne[0].get("kol_x"),
+            "kol_y": poprawne[0].get("kol_y"),
         }
 
     def utworz_srednia_z_zaznaczonych(self):
@@ -844,6 +860,16 @@ class MiniOriginDialog(QDialog):
         max_len = max(len(s["x"]) for s in widoczne_serie)
         kolumny = {}
 
+        if not old_format():
+            tabela, naglowki = self._tabela_xy(widoczne_serie, mnoznik_y, max_len)
+            if sciezka.lower().endswith(".csv"):
+                write_csv(sciezka, tabela, naglowki)
+            else:
+                with pd.ExcelWriter(sciezka, engine="xlsxwriter") as writer:
+                    write_table(writer, tabela, naglowki, "Dane_XY_LabPlot")
+            self._komunikat_zapisano_xy(sciezka)
+            return
+
         for idx, s in enumerate(widoczne_serie):
             nazwa = s["nazwa"]
             n = len(s["x"])
@@ -869,16 +895,56 @@ class MiniOriginDialog(QDialog):
                     kolumny[f"Y_Gorny_Obszar_{nazwa}"] = gora_pad
 
         df_out = pd.DataFrame(kolumny)
+        self._zapisz_tabele_xy(df_out, sciezka)
+
+    def _zapisz_tabele_xy(self, df_out, sciezka):
         if sciezka.lower().endswith(".csv"):
             df_out.to_csv(sciezka, sep="\t", index=False)
         else:
             with pd.ExcelWriter(sciezka, engine="xlsxwriter") as writer:
                 df_out.to_excel(writer, sheet_name="Dane_XY_LabPlot", index=False)
+        self._komunikat_zapisano_xy(sciezka)
 
+    def _komunikat_zapisano_xy(self, sciezka):
         QMessageBox.information(
             self, "Zapisano dane XY",
             f"Zapisano kolumny X i Y (wraz z granicami obszaru błędu) pod LabPlot:\n{sciezka}"
         )
+
+    # kind of the band (cmb_obszar_typ) → names of its lower and upper edge
+    KRAWEDZIE_OBSZARU = {0: ('− SD', '+ SD'), 1: ('min', 'max'), 2: ('− SEM', '+ SEM')}
+
+    def _tabela_xy(self, serie, mnoznik_y, max_len) -> tuple[pd.DataFrame, list]:
+        """The visible curves as X and Y columns, and the header of each: (curve, quantity), e.g.
+        ("Probka_A – HER_#1_#1", "E vs RHE [V]"), the band of a mean as "J_GEO − SD [A/cm²]" etc."""
+        typ = self.cmb_obszar_typ.currentIndex()
+        naglowki, dane = [], []
+
+        def dodaj(krzywa, wielkosc, wartosci):
+            kolumna = np.full(max_len, np.nan)
+            kolumna[:len(wartosci)] = wartosci
+            naglowki.append((krzywa, wielkosc))
+            dane.append(kolumna)
+
+        for s in serie:
+            # a name changed in the list is kept; the default one becomes "Próbka – plik"
+            etykieta = s.get("etykieta") if s.get("etykieta") and s["nazwa"] == s.get("nazwa_domyslna") else s["nazwa"]
+            wielkosc_x = quantity(s.get("kol_x") or "X")
+            wielkosc_y = scaled_quantity(s.get("kol_y") or "Y", mnoznik_y)
+            nazwa_y, jednostka_y = split_unit(wielkosc_y)
+            z_jednostka = (lambda tekst: f"{tekst} [{jednostka_y}]") if jednostka_y else (lambda tekst: tekst)
+
+            dodaj(etykieta, wielkosc_x, s["x"])
+            dodaj(etykieta, wielkosc_y, s["y"] * mnoznik_y)
+            if s.get("ma_obszar", False) and s.get("y_std") is not None:
+                dodaj(etykieta, z_jednostka(f'SD of {nazwa_y}'), s["y_std"] * mnoznik_y)
+                y_dol, y_gora = self._pobierz_granice_obszaru(s, mnoznik_y)
+                if y_dol is not None and y_gora is not None and typ in self.KRAWEDZIE_OBSZARU:
+                    dolna, gorna = self.KRAWEDZIE_OBSZARU[typ]
+                    dodaj(etykieta, z_jednostka(f'{nazwa_y} {dolna}'), y_dol)
+                    dodaj(etykieta, z_jednostka(f'{nazwa_y} {gorna}'), y_gora)
+
+        return pd.DataFrame(dict(enumerate(dane))), unique_pairs(naglowki)
 
     def figura_do_pliku(self, w_in, h_in):
         """A new figure of w_in × h_in inches with the plot drawn anew, for the saved file (1:1)."""

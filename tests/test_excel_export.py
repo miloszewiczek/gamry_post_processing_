@@ -12,10 +12,10 @@ from gui.excel_export import sample_file_names, sheet_name
 
 @pytest.fixture
 def new_format():
-    previous = export_headers.old_format()
-    export_headers.set_old_format(False)
+    previous = export_headers.header_style()
+    export_headers.set_header_style(export_headers.ONE_ROW)          # these tests check the one-row headers
     yield
-    export_headers.set_old_format(previous)
+    export_headers.set_header_style(previous)
 
 
 @pytest.fixture
