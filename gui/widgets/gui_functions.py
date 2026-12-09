@@ -1,4 +1,4 @@
-from PyQt5.QtWidgets import QFileDialog, QComboBox, QListView, QTreeView, QLabel, QListWidget, QWidget, QPushButton, QHBoxLayout, QVBoxLayout
+from PyQt5.QtWidgets import QFileDialog, QComboBox, QListView, QTreeView, QLabel, QListWidget, QWidget, QPushButton, QHBoxLayout, QVBoxLayout, QLineEdit
 from PyQt5.QtCore import Qt, QDir
 from pathlib import Path
 from core import ExperimentLoader, ExperimentManager
@@ -15,15 +15,20 @@ def load_folder(parent = None):
         files = get_files_from_folder(folder)
         return files
 
-def get_files(path, extensions):
+def get_files(path, extensions, include=''):
+    """Files with the extensions; with include, only .DTA files whose name contains it (case ignored).
+    .GSequence files are always kept: they describe the whole folder."""
     all_files = []
     for ext in extensions:
         all_files.extend(path.glob(ext))
+    include = (include or '').strip().lower()
+    if include:
+        all_files = [f for f in all_files if f.suffix.lower() != '.dta' or include in f.name.lower()]
     return all_files
 
-def get_files_from_folder(folder):
+def get_files_from_folder(folder, include=''):
     normalized_folder_path = Path(folder)
-    files = get_files(path = normalized_folder_path, extensions = ('*.GSequence', '*.DTA'))
+    files = get_files(path = normalized_folder_path, extensions = ('*.GSequence', '*.DTA'), include = include)
     return files
 
 def load_files(parent = None, caption = 'Wybierz pliki', directory = "", filter = "Pliki Gamry (*.DTA *.GSequence);;Wszystkie pliki (*)"):
@@ -168,6 +173,15 @@ class CustomMultiFolderDialog(QFileDialog):
         side_layout.addWidget(self.label)
         side_layout.addWidget(self.folder_list)
         side_layout.addLayout(side_btn_layout)
+
+        # only the files whose name contains this text (e.g. HER or CV_ECSA); empty: all files
+        self.include_label = QLabel("Tylko pliki, których nazwa zawiera:")
+        self.include_input = QLineEdit()
+        self.include_input.setPlaceholderText("np. HER (puste: wszystkie pliki)")
+        self.include_input.setToolTip("Wczytuje tylko pliki .DTA, których nazwa zawiera ten tekst "
+                                      "(wielkość liter bez znaczenia). Pliki .GSequence są wczytywane zawsze.")
+        side_layout.addWidget(self.include_label)
+        side_layout.addWidget(self.include_input)
         
         # 5. Pobieramy główny layout QFileDialog i dodajemy nasz panel
         main_layout = self.layout()
@@ -198,9 +212,10 @@ class CustomMultiFolderDialog(QFileDialog):
     def get_chosen_folders(self):
         """Zwraca listę wszystkich plików ze wszystkich dodanych folderów."""
         folder_paths = []
+        include = self.include_input.text()
         for i in range(self.folder_list.count()):
             folder_path = self.folder_list.item(i).text()
-            files = get_files_from_folder(folder_path)
+            files = get_files_from_folder(folder_path, include = include)
             folder_paths += files
         return folder_paths
     

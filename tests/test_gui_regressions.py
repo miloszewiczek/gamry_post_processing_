@@ -90,6 +90,24 @@ def test_folder_dialog_accepted_without_add_uses_highlighted_folder(qapp, monkey
     assert accepted and len(files) > 0
 
 
+def test_folder_dialog_loads_only_files_with_the_text_in_the_name(qapp, monkeypatch, tmp_path):
+    """The filter from the GitHub version ("QuasiRegex"): only .DTA files whose name contains the text."""
+    import gui.widgets.gui_functions as gf
+    for name in ('HER_#1.DTA', 'her_#2.DTA', 'CV_ECSA_#1.DTA', 'Sequence1.GSequence'):
+        (tmp_path / name).write_text('')
+    names = lambda files: sorted(f.name for f in files)
+    assert names(gf.get_files_from_folder(tmp_path)) == ['CV_ECSA_#1.DTA', 'HER_#1.DTA', 'Sequence1.GSequence', 'her_#2.DTA']
+    assert names(gf.get_files_from_folder(tmp_path, include='her')) == ['HER_#1.DTA', 'Sequence1.GSequence', 'her_#2.DTA']
+
+    def accept_with_filter(dialog):
+        dialog.folder_list.addItem(str(tmp_path))
+        dialog.include_input.setText(' ECSA ')
+        return QFileDialog.Accepted
+    monkeypatch.setattr(gf.CustomMultiFolderDialog, 'exec_', accept_with_filter)
+    files, accepted = gf.CustomMultiFolderDialog.get_folders(None)
+    assert accepted and names(files) == ['CV_ECSA_#1.DTA', 'Sequence1.GSequence']
+
+
 # ---------- plotting, deleting, exporting
 
 def test_plot_with_sample_selected(loaded):
