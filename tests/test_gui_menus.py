@@ -10,7 +10,7 @@ ALL_ACTIONS = ['action_load_files', 'action_load_folder', 'action_load_pickle', 
                'action_select_experiments', 'action_expand_all', 'action_open_area_dialog',
                'action_set_ecsa', 'action_double_layer', 'action_overpotentials', 'action_tafel',
                'action_chronopoints', 'action_mean', 'action_mini_origin', 'action_deareis',
-               'action_save_all', 'action_save_excel_summary', 'action_export_to_hd5',
+               'action_save_all', 'action_save_excel_summary', 'action_export_to_hd5', 'action_export_to_zview',
                'action_export_samples_to_origin']
 
 

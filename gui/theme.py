@@ -375,7 +375,7 @@ ICONS = {
     ':chronopoint_analysis.png': 'custom/chronopoint_analysis', ':group.png': 'tabler/math-avg',
     ':mini_origin.png': 'tabler/chart-dots', ':dear_eis.png': 'custom/dear_eis',
     ':disk.png': 'tabler/table-export', ':lab_plot.png': 'custom/lab_plot', ':save_hd5.png': 'custom/save_hd5',
-    ':origin.ico': 'custom/origin', ':plus-button.png': 'tabler/circle-plus', ':minus-button.png': 'tabler/circle-minus',
+    ':origin.ico': 'custom/origin', ':zview.png': 'custom/zview', ':plus-button.png': 'tabler/circle-plus', ':minus-button.png': 'tabler/circle-minus',
     'menu:Analizy': 'tabler/chart-line', 'menu:Eksport': 'tabler/file-export',
 }
 # the plot toolbar (matplotlib's image names)

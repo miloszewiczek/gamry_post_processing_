@@ -187,6 +187,9 @@ class ExperimentPanel(QWidget):
                                                 tip='Zapisz wyniki analiz i krzywe do jednego pliku Excel (np. dla LabPlot)')
         self.action_export_to_hd5 = action(":save_hd5.png", 'Do &HDF5…', self.save_both_to_hd5,
                                            tip='Zapisz dane zaznaczonych próbek i analizy do pliku HDF5')
+        self.action_export_to_zview = action(":zview.png", 'Pliki EIS do &ZView (.z60)…', self.export_to_zview,
+                                             tip='Zapisz zaznaczone pomiary EIS (albo pliki EIS z wybranych folderów) '
+                                                 'jako pliki ZView .z60')
         self.action_export_samples_to_origin = action(":origin.ico", 'Do &Origin…', self.export_samples_to_origin,
                                                       tip='Eksportuj zaznaczone próbki do Origin')
         # Shown only where Origin export can work (Windows with originpro), hidden on macOS and Linux
@@ -204,7 +207,7 @@ class ExperimentPanel(QWidget):
                           self.action_chronopoints, self.action_mean, None,
                           self.action_mini_origin, self.action_deareis]),
             ('E&ksport', [self.action_save_all, self.action_save_excel_summary, self.action_export_to_hd5,
-                          self.action_export_samples_to_origin]),
+                          self.action_export_to_zview, self.action_export_samples_to_origin]),
         ]
 
     def toolbar_layout(self) -> list:
@@ -762,6 +765,10 @@ class ExperimentPanel(QWidget):
     def _show_experiment_info(self, experiment: Experiment):
         dialog = ExperimentInfoDialog(experiment, self)
         dialog.exec()
+
+    def export_to_zview(self):
+        from gui.integrations.zview import export_to_zview
+        return export_to_zview(self)
 
     def _bulk_process(self, experiments: list[Experiment]):
         for exp in experiments:
