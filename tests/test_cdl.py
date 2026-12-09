@@ -114,3 +114,27 @@ def test_cdl_window(qapp):
     # the result is in a box on the fit plot and in the table under the plots (no legend)
     assert 'C$_{dl}$' in widget.canvas.results_box.get_text()
     assert widget.results_table.rowCount() == len(widget.fitting_data)
+
+
+def test_negative_potentials_give_known_cdl():
+    """A CV window below 0 V (e.g. vs Hg/HgO): the calculation works the same as above 0 V."""
+    experiments = [synthetic_ecsa(v, limits=(-0.1, -0.2)) for v in (0.01, 0.02, 0.05, 0.1)]
+    fit = calculate_ECSA_from_slope(experiments, -0.15, [0])['df_fitting']
+    assert fit['Cdl [F]'][0] == pytest.approx(CDL, rel=1e-3)
+
+
+def test_cdl_window_accepts_negative_potentials(qapp):
+    """The potential field took only values >= 0: a negative middle of the window became 0."""
+    from core import ExperimentManager
+    from gui.analyses.double_layer import DoubleLayerCoreWidget
+    manager = ExperimentManager()
+    experiments = load_experiments('CV_ECSA_#1_*.DTA')
+    for e in experiments:
+        e.meta_data = {k: v for k, v in e.meta_data.items() if not k.endswith('_ADJUSTED')}
+        e.meta_data['VLIMIT1'], e.meta_data['VLIMIT2'] = -0.1, -0.3
+        manager.add_experiment(e, e.folder)
+    widget = DoubleLayerCoreWidget(manager)
+    widget.set_experiments(list(manager.dict_of_experiments.values()))
+    assert widget.potential_spinbox.value() == pytest.approx(-0.2)
+    widget.potential_spinbox.setValue(-0.25)
+    assert widget.potential_spinbox.value() == pytest.approx(-0.25)

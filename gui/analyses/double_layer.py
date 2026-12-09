@@ -116,7 +116,7 @@ class DoubleLayerCoreWidget(TafelCoreWidget):
                              column_widths=[50, 50, 50],
                              add_delete=True)
 
-        self.potential_spinbox = SimpleDoubleSpinBox(0, None)
+        self.potential_spinbox = SimpleDoubleSpinBox(0, None, minimum=-100000)   # also negative potentials
         self.curve_combobox = QComboBox()
         self.calculate_btn = QPushButton("Oblicz CDL")
         self.add_analysis_btn = QPushButton('Dodaj do tabeli')
