@@ -1,7 +1,8 @@
 # Zmiany w programie Gamry Processer
 
 Ten plik opisuje prace na gałęziach `restructure`, `nowe-gui`, `ulepszenia-2` i `motyw`, połączone potem z `main`,
-oraz dalsze prace na gałęzi `Claudzik` (także na GitHubie; tamtejszy `main` nie był zmieniany).
+oraz dalsze prace na gałęzi `Claudzik` (także na GitHubie; tamtejszy `main` nie był zmieniany) i na gałęzi
+`eksport-naglowki` (z `Claudzik`, na razie tylko na dysku).
 
 Punktem odniesienia jest **pierwotna wersja** programu, czyli `origin/main`, commit `a4f6fd8`.
 Na końcu jest lista zmian, które **mogły zmienić wyniki** względem tej wersji.
@@ -177,6 +178,39 @@ od −20 do 20 V i poprawka błędu zapisu analizy Tafela) dotyczą rzeczy, któ
 Nie przeniesiono: pliku danych `C225FT.h5` (50 MB), zmian w `.gitignore` (`*.pkl`, `*.csv`), osobnych menu
 „Experiment” i „Utilities” (wszystko jest w polskich menu) ani zmian kolorów (zrobione w motywie).
 
+### Gałąź „eksport-naglowki”: czytelne nagłówki w Excelu
+
+Kolumny w plikach Excel były podpisane ścieżką pliku i nazwą kolumny z programu, w kilku wierszach nagłówka,
+z pustym wierszem i numerami wierszy. Teraz nagłówek mówi, czym są wartości. Zmienia się **tylko zapis plików**:
+obliczenia, dane w programie i pliki stanu (pickle) są takie same.
+
+- **Trzy układy nagłówków** (menu *Eksport*, wybór zapamiętany):
+  - **dwa wiersze** (domyślnie): nad kolumnami pomiaru `Probka_A – HER_#1_#1` (scalone komórki), pod nim
+    `E vs RHE [V]`, `I [A]`, `J_GEO [A/cm²]`; oba wiersze zostają na górze przy przewijaniu;
+  - **jeden wiersz (LabPlot)**: `Probka_A – HER_#1_#1 – E vs RHE [V]`;
+  - **stary format**: jak dawniej.
+- **Podpis pomiaru:** „próbka – nazwa pliku bez .DTA”; gdy próbka ma tag, zamiast próbki jest tag. Dodatkowe
+  poziomy, gdy są: `Curve 0` (tylko gdy krzywe się różnią), `E vs RHE = 0.000 V` (EIS), `Duration = 1200.0 s` (OCP).
+- **Wielkości:** angielskie symbole z jednostką zawsze w nawiasie: `J_GEO [A/cm²]`, `Slope [F]`, `Intercept [A]`,
+  `R² [-]`, nadpotencjał jako `η at J_GEO = -0.01 A/cm² [V]`. Liczby są w tych samych jednostkach co dawniej.
+- **Wyniki analiz** (jeden pomiar w wierszu): kolumny `Measurement` (albo `Sample`), `Cycle` i wielkości, wartości
+  w każdym wierszu (bez scalonych komórek); jeden wiersz nagłówka także w układzie dwóch wierszy.
+- **Wszystkie eksporty do Excela:** *Analizy do Excela (LabPlot)*, *Wszystkie próbki do Excela*, *Zapisz do Excela…*
+  (prawy przycisk), *Zapisz analizy…* (lista analiz), eksport z okna CDL i z Mini Origin (także CSV).
+- **Pytanie o miejsce i o nadpisanie:**
+  - *Wszystkie próbki do Excela* pyta o folder i zapisuje tam po jednym pliku na próbkę (dawniej bez pytania obok
+    pomiarów); przy istniejących plikach: Tak (nadpisz) / Nie (pomiń) / Anuluj;
+  - *Zapisz do Excela…* otwiera okno zapisu (dawniej tylko nazwa, plik w bieżącym folderze programu);
+  - *Zapisz analizy…*: filtr plików Excel, bez podwójnego `.xlsx.xlsx`; zbyt długie nazwy arkuszy są skracane
+    do 31 znaków (tyle przyjmuje Excel), powtórzone dostają `_2`.
+- **Poprawki przy okazji:**
+  - okno CDL: eksport bez kliknięcia „Dodaj” kończył się błędem „cannot unpack non-iterable NoneType”; teraz zapisuje
+    bieżące obliczenie;
+  - okno CDL: krzywe CV miały kolumnę „Y_Current” także przy gęstości prądu; teraz nagłówek podaje prawdziwą wielkość;
+  - Mini Origin: przy skali 1000× nagłówek ma jednostkę `mA/cm²` (albo `mA`), zgodnie z liczbami w pliku;
+  - *Wszystkie próbki do Excela*, *Zapisz do Excela…* i *Zapisz analizy…* zapisują najpierw plik tymczasowy obok,
+    więc nieudany zapis (np. plik otwarty w Excelu) nie psuje starego pliku; program mówi, czego nie zapisał.
+
 ---
 
 ## 2. Jak wykonać każdą analizę
@@ -267,7 +301,9 @@ Służy do przygotowania wykresu do pracy lub publikacji.
   - czcionki i rozmiar w cm.
 - **„Zapisz wykres…”** (i dyskietka na pasku) zapisuje wykres w skali 1:1: domyślnie w rozmiarze z panelu, 300 DPI,
   z przyciętymi białymi marginesami (dawniej przycisk „Zapisz wykres w skali 1:1 dla Worda (300 DPI)”).
-- **„Zapisz kolumny X i Y do Excela / CSV”** zapisuje dane do LabPlot.
+- **„Zapisz kolumny X i Y do Excela / CSV”** zapisuje dane do LabPlot: nad kolumnami krzywej jej nazwa
+  (np. `Probka_A – HER_#1_#1` albo `Probka_A (Średnia n=2)`), pod nią `E vs RHE [V]`, `J_GEO [A/cm²]`, a dla średniej
+  `SD of J_GEO`, `J_GEO − SD` / `+ SD` (albo `min` / `max`, `− SEM` / `+ SEM`). Nazwa zmieniona na liście zostaje w pliku.
 
 ### DearEIS (Alt+6)
 
@@ -279,7 +315,7 @@ Otwiera zaznaczone pomiary EIS w zewnętrznym programie DearEIS. Instalacja jest
 
 Po pobraniu tej wersji:
 
-1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `232 passed`.
+1. **Testy:** `.venv/bin/python -m pytest`. Wynik powinien kończyć się linią `268 passed`.
 2. **Własne dane:** wczytaj jeden folder i ustaw powierzchnię, elektrodę odniesienia i Ru.
    - Na wykresie powinno być „E vs RHE” i prąd w mA/cm².
    - Bez ustawionych parametrów powinno być „E vs odn.” i „I”.
@@ -289,7 +325,9 @@ Po pobraniu tej wersji:
    - zapisz wykres z okna CDL w rozmiarze np. 16 × 8 cm i otwórz plik;
    - zapisz drugi raz: okno zapisu powinno zacząć w tym samym folderze;
    - zapisz pod istniejącą nazwą: program powinien zapytać przed nadpisaniem.
-5. **Eksporty:** otwórz eksport do Excela (analizy, CDL i Mini Origin). Arkusze i kolumny powinny wyglądać tak jak dotąd.
+5. **Eksporty:** otwórz eksport do Excela (analizy, CDL i Mini Origin). Nagłówki powinny mieć dwa wiersze
+   (pomiar nad kolumnami, pod nim wielkość z jednostką); po wybraniu w menu *Eksport* starego formatu pliki
+   powinny wyglądać jak dawniej.
 6. **Kopie sesji:** wczytaj pliki, zapisz analizę i zamknij program siłą; przy następnym starcie program powinien
    zapytać o przywrócenie sesji.
 7. **Elektrody odniesienia:** po pierwszym uruchomieniu w folderze danych programu powinien być plik
@@ -318,6 +356,11 @@ i zapisane wykresy (w obu motywach) z wersją sprzed zmian: są identyczne. Jedy
 wartości ujemne, które dawniej zmieniały się w 0: wynik jest inny tylko wtedy, gdy taka wartość była potrzebna
 (w obecnych plikach elektrod odniesienia nie ma wartości ujemnych).
 
+Gałąź „eksport-naglowki” **nie zmieniła wyników ani liczb w eksportach**. Przed zmianami zapisano wszystkie eksporty
+do Excela dla plików z `input/` (dwie próbki, jedna z tagiem); po każdym kroku liczby we wszystkich arkuszach są
+identyczne, różnią się tylko nagłówki. W starym formacie pliki są takie same jak dawniej, komórka po komórce. Wyniki
+wszystkich analiz są identyczne.
+
 | Co | Dawniej | Teraz | Kiedy wynik jest inny |
 |---|---|---|---|
 | **Cdl, metoda całkowa** | całka z \|I\| (wartość bezwzględna), co dawało ok. 2× prąd tła, niezależnie od szybkości skanowania; dopasowanie „całkowe” w praktyce używało kolumny metody różnicowej | całka z prądu ze znakiem po całej pętli CV, podzielona przez zakres potencjału; dopasowanie używa kolumny „Integral [A]” | **zawsze**: stare wyniki metody całkowej są błędne |
@@ -332,7 +375,8 @@ Bez wpływu na liczby:
 - ostrzeżenie o potencjałach względem Eoc (flaga T) tylko informuje;
 - podpisy osi w µA czy mA zmieniają tylko rysunek;
 - podpowiedź w mA/cm² w oknie nadpotencjałów;
-- nazwy kolumn i arkuszy w eksportach (nie zostały zmienione);
+- nagłówki w eksportach do Excela (gałąź „eksport-naglowki”): inne podpisy kolumn, te same liczby; stary układ
+  do wyboru w menu *Eksport*;
 - metadane analiz (typ, data, ustawienia, pliki źródłowe) są zapisane obok tabel i ich nie zmieniają;
 - obrazy z dyskietki w oknie głównym: dawniej okno zapisu z matplotlib (PNG w rozdzielczości ekranu), teraz wspólne
   okno zapisu (domyślnie PNG 300 DPI, białe tło), więc pliki obrazów mogą wyglądać nieco inaczej; dane na wykresie
@@ -349,7 +393,11 @@ Najważniejsze otwarte sprawy:
   - przycisk odświeżania;
   - podgląd pomiaru po jednym kliknięciu na liście.
 - **Okno „Parametry pomiaru”:** jest częściowo po angielsku; potrzebne są jasne podpisy, jednostki i informacja, do których pomiarów trafiają wartości.
-- **Jedno menu Eksport,** w którym każdy eksport pyta o miejsce, pamięta folder i pyta przed nadpisaniem.
+- **Jedno menu Eksport:** każdy eksport do Excela pyta już o miejsce i przed nadpisaniem; ostatni folder pamiętają na
+  razie tylko zapis wykresu, okno CDL i Mini Origin.
+- **CDL: numer krzywej w danych analizy.** Dwa obliczenia tego samego pomiaru dla różnych krzywych mają w eksporcie
+  te same podpisy (drugie z dopiskiem „(2)”). Dodanie numeru krzywej zmieni tabele analizy i pliki stanu, więc wymaga decyzji.
+- **Mini Origin: nowy układ okna** (szkic do akceptacji).
 - **Lista analiz („Wyniki analiz”) i tabele wyników** są jeszcze po angielsku. Okienka „Osie i krzywe” i „Marginesy wykresu” pochodzą z matplotlib i są po angielsku.
 - **Nazwy kolumn w eksportach:** kolumna „E vs RHE [V]” jest używana także bez potencjału odniesienia, choć wtedy zawiera potencjał względem elektrody odniesienia. Zmiana nazw zmieni eksportowane pliki i stare pliki pickle, więc wymaga decyzji.
 - **Okienka w `core/`:** pytanie o nazwę analizy i wybór pliku przy zapisie analiz powinny trafić do `gui/`.

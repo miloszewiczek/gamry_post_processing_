@@ -159,16 +159,29 @@ same jak w jasnym motywie. Mini Origin zostaje jasny, bo pokazuje wykres tak, ja
 
    | Co | Jak |
    |---|---|
-   | Wszystkie próbki do Excela | *Eksport → Wszystkie próbki do Excela* (Ctrl+Shift+S) |
-   | Analizy do Excela | *Eksport → Analizy do Excela (LabPlot)…* (Alt+7) |
+   | Wszystkie próbki do Excela | *Eksport → Wszystkie próbki do Excela* (Ctrl+Shift+S): po jednym pliku na próbkę, w wybranym folderze |
+   | Zaznaczone pomiary do Excela | prawy przycisk na pomiarach → *Zapisz do Excela…* |
+   | Analizy do Excela | *Eksport → Analizy do Excela (LabPlot)…* (Alt+7); lista analiz: *Zapisz analizy…*; okno CDL i Mini Origin: własne przyciski eksportu |
    | HDF5 | *Eksport → Do HDF5…* |
    | Origin | *Eksport → Do Origin…* |
    | ZView (.z60) | *Eksport → Pliki EIS do ZView (.z60)…*: zaznaczone pomiary EIS albo, bez zaznaczenia, pliki EIS z wybranych folderów; zaczyna w folderze pomiarów |
    | Wykres (każde okno z wykresem) | dyskietka na pasku wykresu lub *Zapisz wykres…*: PNG, PDF, SVG, TIFF, EPS lub JPG; rozmiar z ekranu albo w cm; opcja „Przytnij białe marginesy” (w Mini Origin domyślnie włączona i rozmiar z panelu) |
    | Stan programu, do późniejszego wczytania | *Plik → Zapisz stan programu…* / *Otwórz zapisany stan…* |
 
-   Zapis zawsze pyta o miejsce i zaczyna w ostatnio używanym folderze. Program pyta też przed nadpisaniem
-   pliku. Wszystkie wykresy (główny, okna analiz, Mini Origin, OCP, wybór punktu EIS) zapisuje to samo okno
+   **Nagłówki w Excelu** (wybór w menu *Eksport*, zapamiętany) mówią, co jest w kolumnie:
+
+   | Układ | Wygląd |
+   |---|---|
+   | dwa wiersze (domyślnie) | nad kolumnami pomiaru `Probka_A – HER_#1_#1` (scalone), pod nim `E vs RHE [V]`, `I [A]`, `J_GEO [A/cm²]` |
+   | jeden wiersz (LabPlot) | `Probka_A – HER_#1_#1 – E vs RHE [V]`: od razu nazwy kolumn w LabPlot |
+   | stary format | jak dawniej: ścieżka pliku, kilka wierszy nagłówka, pusty wiersz i numery wierszy |
+
+   Pomiar to „próbka – nazwa pliku bez .DTA”; gdy próbka ma tag, zamiast próbki jest tag. Liczby są w każdym
+   układzie takie same. Arkusze z wynikami analiz (jeden pomiar w wierszu) mają jeden wiersz nagłówka:
+   `Measurement`, `Cycle`, np. `Tafel slope [V/dec]`.
+
+   Zapis zawsze pyta o miejsce i przed nadpisaniem pliku. Zapis wykresów, okno CDL i Mini Origin zaczynają
+   w ostatnio używanym folderze. Wszystkie wykresy (główny, okna analiz, Mini Origin, OCP, wybór punktu EIS) zapisuje to samo okno
    „Zapisz wykres”; po zapisie niebieski pasek na wykresie pokazuje, gdzie jest plik.
 6. **Kopie sesji i awaria:**
    - program sam zapisuje stan (pomiary, parametry, zapisane analizy) w tle: po wczytaniu plików, po zmianie
@@ -246,6 +259,8 @@ core/                    obliczenia
                          symbole jednostek (unicode_mapping.py)
 gui/                     okna i widżety programu
   experiment_panel.py    panel z drzewem pomiarów, menu, wczytywanie, zapis i eksport
+  export_headers.py      nagłówki plików Excel (dwa wiersze, jeden wiersz, stary format) i ich zapis
+  excel_export.py        eksport próbek, zaznaczonych pomiarów i listy analiz do Excela (pytania o miejsce i nadpisanie)
   session_backup.py      automatyczne kopie sesji i przywracanie po awarii
   theme.py               motyw (jasny, ciemny, zgodny z systemem): kolory, wygląd okien, ikony, kolory wykresów
   analyses/              okna analiz:
