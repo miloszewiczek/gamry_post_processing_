@@ -86,10 +86,10 @@ class AreaDialog(BaseDataDialog):
         self.standard_potential_layout.addWidget(final_potential_label, 0, 3)
 
     
-        self.standard_potential_DoubleBox = SimpleDoubleSpinBox(0.21)
-        self.offset_DoubleBox = SimpleDoubleSpinBox(0)
+        self.standard_potential_DoubleBox = SimpleDoubleSpinBox(0.21, minimum=-100000)   # potentials may be negative
+        self.offset_DoubleBox = SimpleDoubleSpinBox(0, minimum=-100000)
         self.pH_DoubleBox = SimpleDoubleSpinBox(0, (0,14))
-        self.final_potential = SimpleDoubleSpinBox(0)
+        self.final_potential = SimpleDoubleSpinBox(0, minimum=-100000)
         self.final_potential.setDisabled(True)
         self.Ru_box = SimpleDoubleSpinBox(0)
         self.Ru_from_EIS_btn = QPushButton('From EIS')

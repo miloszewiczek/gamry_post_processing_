@@ -68,7 +68,7 @@ class OverpotentialsWindow(QDialog):
         for name, potential in reference_potentials:
             self.reference_potentials.addItem(name, potential)
 
-        self.reference_potential_line_edit = SimpleDoubleSpinBox(0)
+        self.reference_potential_line_edit = SimpleDoubleSpinBox(0, minimum=-100000)   # e.g. CO2 reduction
         self.reference_potential_line_edit.setEnabled(False)
 
         self.reference_potentials.currentTextChanged.connect(self.update_reference_potential)
