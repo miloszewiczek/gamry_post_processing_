@@ -155,9 +155,10 @@ Dotyczy okien: CDL i ECSA, Nadpotencjały, Tafel, Chronopunkty, Średnia krzywa 
 
 ### Gałąź „Claudzik”: zmiany z GitHuba i poprawki
 
-Na GitHubie w `main` pojawiło się 6 commitów Miłosza Kożusznika (15 XI – 1 XII 2026). Nie zostały połączone
+Na GitHubie w `main` pojawiło się 8 commitów Miłosza Kożusznika (15 XI – 8 XII 2026). Nie zostały połączone
 wprost, bo dotyczą starej struktury folderów (`gui_PtQt/`), a część miała błędy. To, co działa i jest potrzebne,
-zostało przeniesione ręcznie do nowej struktury:
+zostało przeniesione ręcznie do nowej struktury. Dwa ostatnie commity (8 XII: ujemne wartości w CDL w zakresie
+od −20 do 20 V i poprawka błędu zapisu analizy Tafela) dotyczą rzeczy, które są tu już zrobione:
 
 - **Wartości ujemne:**
   - CDL: pole „Potencjał [V]” przyjmuje wartości ujemne; dawniej ujemny środek zakresu CV zmieniał się w 0

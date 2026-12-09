@@ -77,7 +77,9 @@ Theme (stage "motyw", 2026-12-06)
 - Old icons (Fugue, My_icons) stay in gui/resources; every icon the program shows now
   comes from gui/resources/icons (theme.icon). Remove the old ones only with the user's consent.
 
-GitHub main (6 commits by Miłosz Kożusznik, 2026-11-15 to 2026-12-01; branch "Claudzik", 2026-12-09)
+GitHub main (8 commits by Miłosz Kożusznik, 2026-11-15 to 2026-12-08, up to e99dfdf; branch "Claudzik", 2026-12-09)
+- The last two (2026-12-08): negative CDL potentials (-20 to 20 V) and the fix of the Tafel save
+  error (raw_xy); both are already done here.
 - Ported by hand into the new structure (not merged): negative potentials (CDL and the other
   fields), the file-name filter of "Wczytaj folder…", the sample colour after "Przelicz", the ZView
   export (core/functions/zview.py, gui/integrations/zview.py) and the Tafel sheet "Regression lines".
