@@ -147,3 +147,46 @@ def test_mouse_click_on_the_tick_and_typing_the_name(mini):
     QTest.keyClick(editor, Qt.Key_Return)
     QApplication.processEvents()
     assert mini.serie[0]['nazwa'] == 'Pomiar 1' and children(top_rows(mini)[0])[0].text(2) == 'Pomiar 1'
+
+
+# ---- stage 2: the settings in tabs ----------------------------------------------------------------
+def test_settings_are_in_four_tabs(mini):
+    assert [mini.karty.tabText(i) for i in range(mini.karty.count())] == ['Osie', 'Legenda', 'Obszar błędu', 'Wygląd']
+    assert mini.karty.widget(3) is mini.style_panel
+
+
+def test_legend_on_off_and_position(mini):
+    mini.cmb_legend_loc.setCurrentIndex(2)                                 # upper right
+    assert mini.ax.get_legend() is not None and mini.ax.get_legend()._loc == 1
+    mini.chk_legenda.setChecked(False)
+    assert mini.ax.get_legend() is None and not mini.cmb_legend_loc.isEnabled()
+    mini.chk_legenda.setChecked(True)
+    assert mini.ax.get_legend()._loc == 1 and mini.cmb_legend_loc.isEnabled()
+
+
+def test_unit_switch_works_as_the_former_scale(mini):
+    import numpy as np
+    first = mini.serie[0]
+    line = lambda: [l for l in mini.ax.get_lines() if l.get_label() == first['nazwa']][0]
+    assert np.allclose(line().get_ydata(), first['y'])
+    mini.grp_y_mult.button(1).click()                                     # as the user clicks it
+    assert mini.mnoznik_y() == 1000.0 and np.allclose(line().get_ydata(), first['y'] * 1000)
+    assert '[m' in mini.inp_ylabel.text()                                 # A → mA in the axis title
+    mini.grp_y_mult.button(0).click()
+    assert mini.mnoznik_y() == 1.0 and np.allclose(line().get_ydata(), first['y'])
+    assert '[m' not in mini.inp_ylabel.text()
+
+
+def test_kind_of_the_band_keeps_its_meaning(mini):
+    import numpy as np
+    mini.utworz_srednia_z_zaznaczonych()
+    mean = mini.serie[-1]
+    expected = {0: (mean['y'] - mean['y_std'], mean['y'] + mean['y_std']), 1: (mean['y_min'], mean['y_max']),
+                2: (mean['y'] - mean['y_sem'], mean['y'] + mean['y_sem'])}
+    for kind, (low, high) in expected.items():
+        mini.cmb_obszar_typ.setCurrentIndex(kind)
+        got_low, got_high = mini._pobierz_granice_obszaru(mean, 1.0)
+        assert np.allclose(got_low, low) and np.allclose(got_high, high)
+        assert len(mini.ax.collections) == 1                              # the shaded band is drawn
+    mini.cmb_obszar_typ.setCurrentIndex(3)                                # none
+    assert mini._pobierz_granice_obszaru(mean, 1.0) == (None, None) and len(mini.ax.collections) == 0

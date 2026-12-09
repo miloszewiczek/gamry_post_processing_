@@ -68,15 +68,20 @@ def test_mini_origin_default_titles_from_plot_units(qapp):
     lsv = load_experiments('HER_#1_*.DTA')[:2]
     mini = MiniOriginDialog(lsv)                                  # no area: the current is drawn
     assert mini.inp_xlabel.text() == 'E vs odn. [V]' and mini.inp_ylabel.text() == 'I [A]'
-    assert mini.cmb_y_mult.currentIndex() == 0                    # 1× by default
-    mini.cmb_y_mult.setCurrentIndex(1)
-    assert mini.inp_ylabel.text() == 'I [mA]'
+    assert mini.mnoznik_y() == 1.0                                # 1× by default
+    assert [mini.grp_y_mult.button(i).text() for i in (0, 1)] == ['A', 'mA']      # the switch "Jednostka Y"
+    mini.ustaw_mnoznik_y(1)
+    assert mini.inp_ylabel.text() == 'I [mA]' and mini.mnoznik_y() == 1000.0
+    mini.ustaw_mnoznik_y(0)
+    assert mini.inp_ylabel.text() == 'I [A]'
+    mini.ustaw_mnoznik_y(1)
 
     for e in lsv:
         e.set_processing_parameters(geometrical_area=0.196, reference_potential=0.9)
     mini = MiniOriginDialog(lsv)
     assert mini.inp_xlabel.text() == 'E vs RHE [V]' and mini.inp_ylabel.text() == 'j_{GEO} [A/cm²]'
-    mini.cmb_y_mult.setCurrentIndex(1)
+    assert [mini.grp_y_mult.button(i).text() for i in (0, 1)] == ['A/cm²', 'mA/cm²']
+    mini.ustaw_mnoznik_y(1)
     assert mini.inp_ylabel.text() == 'j_{GEO} [mA/cm²]'
 
 

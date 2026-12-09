@@ -7,7 +7,7 @@ from PyQt5.QtWidgets import (
     QDialog, QWidget, QVBoxLayout, QHBoxLayout, QPushButton, QLabel,
     QComboBox, QSpinBox, QDoubleSpinBox, QLineEdit, QFileDialog,
     QTreeWidget, QTreeWidgetItem, QHeaderView, QAbstractItemView, QGroupBox, QFormLayout, QMessageBox,
-    QColorDialog, QSplitter, QScrollArea, QFrame, QGridLayout
+    QColorDialog, QSplitter, QScrollArea, QFrame, QGridLayout, QTabWidget, QCheckBox, QRadioButton, QButtonGroup
 )
 from PyQt5.QtCore import Qt, QSize
 from PyQt5.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
@@ -222,7 +222,7 @@ class MiniOriginDialog(QDialog):
         left_scroll.setWidget(left_widget)
 
         # 1. Krzywe: table (visible, colour, name in the legend, line); a mean has its curves under it
-        grp_krzywe = QGroupBox("1. Krzywe")
+        grp_krzywe = QGroupBox("Krzywe")
         v_krzywe = QVBoxLayout(grp_krzywe)
 
         self.drzewo_krzywych = QTreeWidget()
@@ -303,111 +303,14 @@ class MiniOriginDialog(QDialog):
         v_krzywe.addLayout(h_linia)
         left_layout.addWidget(grp_krzywe)
 
-        # 2. Obszar błędu średniej (fill_between)
-        grp_mean = QGroupBox("2. Obszar błędu średniej")
-        v_mean = QVBoxLayout(grp_mean)
+        # Settings in tabs under the table: Osie, Legenda, Obszar błędu, Wygląd
+        self.karty = QTabWidget()
+        self.karty.setDocumentMode(True)
 
-        f_mean = QFormLayout()
-        self.cmb_obszar_typ = QComboBox()
-        self.cmb_obszar_typ.addItems([
-            "Włączony: Odchylenie standardowe (±SD)",
-            "Włączony: Zakres Min–Max (obwiednia)",
-            "Włączony: Błąd standardowy (±SE)",
-            "Wyłączony (Tylko linia średniej bez tła)"
-        ])
-        self.cmb_obszar_typ.currentIndexChanged.connect(self.odswiez_wykres)
-        f_mean.addRow("Rodzaj tła:", self.cmb_obszar_typ)
-
-        self.spn_alpha = QDoubleSpinBox()
-        self.spn_alpha.setRange(0.05, 0.85)
-        self.spn_alpha.setSingleStep(0.05)
-        self.spn_alpha.setValue(0.25)
-        self.spn_alpha.valueChanged.connect(self.odswiez_wykres)
-        f_mean.addRow("Przezroczystość tła (Alpha):", self.spn_alpha)
-
-        v_mean.addLayout(f_mean)
-        left_layout.addWidget(grp_mean)
-
-        # 3. Czcionki (pt), styl, siatka i rozmiar pod Worda: the common panel (gui/plots/plot_style.py)
-        from gui.plots.plot_style import PlotStylePanel
-        self.style_panel = PlotStylePanel("3. Czcionki i wygląd (wspólne z innymi oknami), rozmiar w Wordzie",
-                                          with_size=True)
-        self.style_panel.changed.connect(self.odswiez_wykres)
-        # the former names of the controls, kept for code that uses them
-        self.cmb_font_family = self.style_panel.family
-        self.cmb_font_style = self.style_panel.label_style
-        self.cmb_tick_style = self.style_panel.tick_style
-        self.spn_label_pt = self.style_panel.label_pt
-        self.spn_tick_pt = self.style_panel.tick_pt
-        self.spn_legend_pt = self.style_panel.legend_pt
-        self.spn_width_cm = self.style_panel.width_cm
-        self.spn_height_cm = self.style_panel.height_cm
-        self.cmb_grid = self.style_panel.grid
-        left_layout.addWidget(self.style_panel)
-
-        # 4. Zakres osi X i Y oraz krok podziałki
-        grp_scale = QGroupBox("4. Zakres osi X i Y oraz krok podziałki (puste = Auto)")
-        v_scale = QVBoxLayout(grp_scale)
-
-        grid_scale = QGridLayout()
-        grid_scale.addWidget(QLabel("<b>Oś</b>"), 0, 0)
-        grid_scale.addWidget(QLabel("<b>Od (Min)</b>"), 0, 1)
-        grid_scale.addWidget(QLabel("<b>Do (Max)</b>"), 0, 2)
-        grid_scale.addWidget(QLabel("<b>Krok (co ile)</b>"), 0, 3)
-
-        self.inp_xmin = QLineEdit()
-        self.inp_xmin.setPlaceholderText("Auto")
-        self.inp_xmax = QLineEdit()
-        self.inp_xmax.setPlaceholderText("Auto")
-        self.inp_xstep = QLineEdit()
-        self.inp_xstep.setPlaceholderText("np. 0.5")
-
-        self.inp_ymin = QLineEdit()
-        self.inp_ymin.setPlaceholderText("Auto")
-        self.inp_ymax = QLineEdit()
-        self.inp_ymax.setPlaceholderText("Auto")
-        self.inp_ystep = QLineEdit()
-        self.inp_ystep.setPlaceholderText("np. 0.2")
-
-        for w in [self.inp_xmin, self.inp_xmax, self.inp_xstep, self.inp_ymin, self.inp_ymax, self.inp_ystep]:
-            w.textChanged.connect(self.odswiez_wykres)
-
-        grid_scale.addWidget(QLabel("<b>Oś X:</b>"), 1, 0)
-        grid_scale.addWidget(self.inp_xmin, 1, 1)
-        grid_scale.addWidget(self.inp_xmax, 1, 2)
-        grid_scale.addWidget(self.inp_xstep, 1, 3)
-
-        grid_scale.addWidget(QLabel("<b>Oś Y:</b>"), 2, 0)
-        grid_scale.addWidget(self.inp_ymin, 2, 1)
-        grid_scale.addWidget(self.inp_ymax, 2, 2)
-        grid_scale.addWidget(self.inp_ystep, 2, 3)
-
-        v_scale.addLayout(grid_scale)
-
-        h_scale_btns = QHBoxLayout()
-        btn_fill_bounds = QPushButton("Pobierz obecny zakres")
-        btn_fill_bounds.clicked.connect(self.pobierz_obecny_zakres_osi)
-        btn_reset_bounds = QPushButton("Resetuj skalę do Auto")
-        btn_reset_bounds.clicked.connect(self.resetuj_zakres_osi)
-        h_scale_btns.addWidget(btn_fill_bounds)
-        h_scale_btns.addWidget(btn_reset_bounds)
-        v_scale.addLayout(h_scale_btns)
-
-        left_layout.addWidget(grp_scale)
-
-        # 5. Opisy osi, indeksy górne (m², cm⁻²) i wygląd
-        grp_axes = QGroupBox("5. Podpisy osi, indeksy górne (m², cm⁻²) i jednostki")
-        v_axes = QVBoxLayout(grp_axes)
+        # --- Osie: titles, range and step, unit of Y, title of the plot
+        karta_osie = QWidget()
+        v_axes = QVBoxLayout(karta_osie)
         f_axes = QFormLayout()
-
-        self.cmb_y_mult = QComboBox()
-        self.cmb_y_mult.addItems(["1x (Oryginalna jednostka)", "1000x (Przelicz A/cm² -> mA/cm²)"])
-        self.cmb_y_mult.currentIndexChanged.connect(self.zmieniono_mnoznik_y)
-        f_axes.addRow("Skala osi Y:", self.cmb_y_mult)
-
-        self.inp_title = QLineEdit("")
-        self.inp_title.textChanged.connect(self.odswiez_wykres)
-        f_axes.addRow("Tytuł wykresu:", self.inp_title)
 
         self.inp_xlabel = QLineEdit(getattr(self, "domyslny_xlabel", "E_iR vs RHE [V]"))
         self.inp_xlabel.textChanged.connect(self.odswiez_wykres)
@@ -421,7 +324,6 @@ class MiniOriginDialog(QDialog):
         self.inp_ylabel.textEdited.connect(lambda _: setattr(self, "_ostatnie_pole_osi", self.inp_ylabel))
         self. _ostatnie_pole_osi = self.inp_ylabel
         f_axes.addRow("Oś Y:", self.inp_ylabel)
-
         v_axes.addLayout(f_axes)
 
         # Pasek szybkiego wstawiania indeksów górnych i jednostek
@@ -445,22 +347,147 @@ class MiniOriginDialog(QDialog):
             h_sup.addWidget(b)
         v_axes.addLayout(h_sup)
 
-        f_grid_leg = QFormLayout()
+        # range of X and Y and the step of the ticks (empty = Auto)
+        grid_scale = QGridLayout()
+        grid_scale.addWidget(QLabel("<b>Od</b>"), 0, 1)
+        grid_scale.addWidget(QLabel("<b>Do</b>"), 0, 2)
+        grid_scale.addWidget(QLabel("<b>Co ile</b>"), 0, 3)
 
+        self.inp_xmin = QLineEdit()
+        self.inp_xmin.setPlaceholderText("Auto")
+        self.inp_xmax = QLineEdit()
+        self.inp_xmax.setPlaceholderText("Auto")
+        self.inp_xstep = QLineEdit()
+        self.inp_xstep.setPlaceholderText("Auto")
+
+        self.inp_ymin = QLineEdit()
+        self.inp_ymin.setPlaceholderText("Auto")
+        self.inp_ymax = QLineEdit()
+        self.inp_ymax.setPlaceholderText("Auto")
+        self.inp_ystep = QLineEdit()
+        self.inp_ystep.setPlaceholderText("Auto")
+
+        for w in [self.inp_xmin, self.inp_xmax, self.inp_xstep, self.inp_ymin, self.inp_ymax, self.inp_ystep]:
+            w.textChanged.connect(self.odswiez_wykres)
+        self.inp_xstep.setToolTip("Odstęp podziałki osi X, np. 0.5 (puste: automatycznie)")
+        self.inp_ystep.setToolTip("Odstęp podziałki osi Y, np. 0.2 (puste: automatycznie)")
+
+        grid_scale.addWidget(QLabel("X:"), 1, 0)
+        grid_scale.addWidget(self.inp_xmin, 1, 1)
+        grid_scale.addWidget(self.inp_xmax, 1, 2)
+        grid_scale.addWidget(self.inp_xstep, 1, 3)
+
+        grid_scale.addWidget(QLabel("Y:"), 2, 0)
+        grid_scale.addWidget(self.inp_ymin, 2, 1)
+        grid_scale.addWidget(self.inp_ymax, 2, 2)
+        grid_scale.addWidget(self.inp_ystep, 2, 3)
+        v_axes.addLayout(grid_scale)
+
+        h_scale_btns = QHBoxLayout()
+        btn_fill_bounds = QPushButton("Weź zakres z wykresu")
+        btn_fill_bounds.setToolTip("Wpisz w pola zakres widoczny teraz na wykresie (np. po powiększeniu lupą)")
+        btn_fill_bounds.clicked.connect(self.pobierz_obecny_zakres_osi)
+        btn_reset_bounds = QPushButton("Auto")
+        btn_reset_bounds.setToolTip("Wyczyść pola zakresu i podziałki: wykres dobierze je sam")
+        btn_reset_bounds.clicked.connect(self.resetuj_zakres_osi)
+        h_scale_btns.addWidget(btn_fill_bounds)
+        h_scale_btns.addWidget(btn_reset_bounds)
+        h_scale_btns.addStretch()
+        v_axes.addLayout(h_scale_btns)
+
+        # unit of Y: the former scale 1× / 1000× (A → mA), also in the X/Y export
+        f_unit = QFormLayout()
+        jednostka = self._jednostka_y()
+        if jednostka.startswith("A"):
+            teksty = (jednostka, "m" + jednostka)
+            podpowiedz = f"Wartości Y w {jednostka} (jak w pomiarze) albo ×1000 w m{jednostka}"
+        else:
+            teksty = ("1×", "1000×")
+            podpowiedz = "Wartości Y jak w pomiarze albo pomnożone przez 1000"
+        h_unit = QHBoxLayout()
+        self.grp_y_mult = QButtonGroup(self)
+        for idx, tekst in enumerate(teksty):
+            radio = QRadioButton(tekst)
+            radio.setToolTip(podpowiedz + ".\nTak samo na wykresie, w obszarze błędu i w eksporcie X i Y.")
+            self.grp_y_mult.addButton(radio, idx)
+            h_unit.addWidget(radio)
+        h_unit.addStretch()
+        self.grp_y_mult.button(0).setChecked(True)
+        self.grp_y_mult.buttonToggled.connect(
+            lambda radio, wlaczony: wlaczony and self.zmieniono_mnoznik_y(self.grp_y_mult.id(radio)))
+        f_unit.addRow("Jednostka Y:", h_unit)
+
+        self.inp_title = QLineEdit("")
+        self.inp_title.setPlaceholderText("bez tytułu")
+        self.inp_title.textChanged.connect(self.odswiez_wykres)
+        f_unit.addRow("Tytuł wykresu:", self.inp_title)
+        v_axes.addLayout(f_unit)
+        v_axes.addStretch()
+        self.karty.addTab(karta_osie, "Osie")
+
+        # --- Legenda: on / off and where
+        karta_legenda = QWidget()
+        f_leg = QFormLayout(karta_legenda)
+        self.chk_legenda = QCheckBox("Pokaż legendę")
+        self.chk_legenda.setChecked(True)
+        self.chk_legenda.toggled.connect(self.odswiez_wykres)
+        f_leg.addRow(self.chk_legenda)
         self.cmb_legend_loc = QComboBox()
         self.cmb_legend_loc.addItems([
-            "Włączona – Automatycznie (best)",
-            "Włączona – Lewy górny róg",
-            "Włączona – Prawy górny róg",
-            "Włączona – Lewy dolny róg",
-            "Włączona – Prawy dolny róg",
-            "Wyłączona (Ukryj legendę)"
+            "Automatycznie (najlepsze miejsce)",
+            "Lewy górny róg",
+            "Prawy górny róg",
+            "Lewy dolny róg",
+            "Prawy dolny róg",
         ])
         self.cmb_legend_loc.currentIndexChanged.connect(self.odswiez_wykres)
-        f_grid_leg.addRow("Legenda:", self.cmb_legend_loc)
-        v_axes.addLayout(f_grid_leg)
+        self.chk_legenda.toggled.connect(self.cmb_legend_loc.setEnabled)
+        f_leg.addRow("Położenie:", self.cmb_legend_loc)
+        f_leg.addRow(QLabel("<small>Nazwy: w tabeli krzywych (dwuklik). Rozmiar czcionki: karta Wygląd.</small>"))
+        self.karty.addTab(karta_legenda, "Legenda")
 
-        left_layout.addWidget(grp_axes)
+        # --- Obszar błędu średniej (fill_between)
+        karta_obszar = QWidget()
+        f_mean = QFormLayout(karta_obszar)
+        self.cmb_obszar_typ = QComboBox()
+        self.cmb_obszar_typ.addItems([
+            "±SD (odchylenie standardowe)",
+            "Min–max (obwiednia)",
+            "±SE (błąd standardowy)",
+            "Brak (sama linia średniej)"
+        ])
+        self.cmb_obszar_typ.currentIndexChanged.connect(self.odswiez_wykres)
+        f_mean.addRow("Rodzaj:", self.cmb_obszar_typ)
+
+        self.spn_alpha = QDoubleSpinBox()
+        self.spn_alpha.setRange(0.05, 0.85)
+        self.spn_alpha.setSingleStep(0.05)
+        self.spn_alpha.setValue(0.25)
+        self.spn_alpha.setToolTip("0.05: prawie przezroczysty, 0.85: prawie pełny kolor")
+        self.spn_alpha.valueChanged.connect(self.odswiez_wykres)
+        f_mean.addRow("Krycie obszaru:", self.spn_alpha)
+        f_mean.addRow(QLabel("<small>Dotyczy średnich (przyciski pod tabelą krzywych).</small>"))
+        self.karty.addTab(karta_obszar, "Obszar błędu")
+
+        # --- Wygląd: fonts (pt), grid and the size in Word: the common panel (gui/plots/plot_style.py)
+        from gui.plots.plot_style import PlotStylePanel
+        self.style_panel = PlotStylePanel("", with_size=True)
+        self.style_panel.setFlat(True)
+        self.style_panel.setToolTip("Wspólne z innymi oknami; szerokość i wysokość to rozmiar wykresu w Wordzie")
+        self.style_panel.changed.connect(self.odswiez_wykres)
+        # the former names of the controls, kept for code that uses them
+        self.cmb_font_family = self.style_panel.family
+        self.cmb_font_style = self.style_panel.label_style
+        self.cmb_tick_style = self.style_panel.tick_style
+        self.spn_label_pt = self.style_panel.label_pt
+        self.spn_tick_pt = self.style_panel.tick_pt
+        self.spn_legend_pt = self.style_panel.legend_pt
+        self.spn_width_cm = self.style_panel.width_cm
+        self.spn_height_cm = self.style_panel.height_cm
+        self.cmb_grid = self.style_panel.grid
+        self.karty.addTab(self.style_panel, "Wygląd")
+
+        left_layout.addWidget(self.karty)
 
         # 6. Przyciski zapisu
         btn_save_excel = QPushButton("Zapisz kolumny X i Y do Excela / CSV (pod LabPlot)")
@@ -846,6 +873,19 @@ class MiniOriginDialog(QDialog):
             self._odswiez_wiersze_serii(row)
             self.odswiez_wykres()
 
+    def _jednostka_y(self):
+        """The unit of the plotted Y (of the first curve): 'A/cm²', 'A', … or ''."""
+        kolumna = next((s.get("kol_y") for s in self.serie if s.get("kol_y")), "")
+        return split_unit(quantity(kolumna))[1] if kolumna else ""
+
+    def mnoznik_y(self) -> float:
+        """The factor of the Y values: 1 or 1000 (the switch "Jednostka Y", formerly "Skala osi Y" 1× / 1000×)."""
+        return 1000.0 if self.grp_y_mult.checkedId() == 1 else 1.0
+
+    def ustaw_mnoznik_y(self, idx):
+        """0: as measured (1×), 1: ×1000 (A → mA)."""
+        self.grp_y_mult.button(idx).setChecked(True)
+
     def zmieniono_mnoznik_y(self, idx):
         obecny_y = self.inp_ylabel.text()
         if idx == 1 and "[A/" in obecny_y:
@@ -886,7 +926,7 @@ class MiniOriginDialog(QDialog):
         from gui.plots.plot_style import apply_grid
         style = self.style_panel.style()
 
-        mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
+        mnoznik_y = self.mnoznik_y()
         alpha_tla = self.spn_alpha.value()
 
         widoczne_serie = [s for s in self.serie if s.get("widoczna", True)]
@@ -952,7 +992,7 @@ class MiniOriginDialog(QDialog):
 
         apply_grid(ax, style)
 
-        leg_idx = self.cmb_legend_loc.currentIndex()
+        leg_idx = self.cmb_legend_loc.currentIndex() if self.chk_legenda.isChecked() else 5     # 5: none
         if leg_idx < 5 and widoczne_serie:
             mapa_loc = {
                 0: "best",
@@ -1000,7 +1040,7 @@ class MiniOriginDialog(QDialog):
         if not sciezka:
             return
 
-        mnoznik_y = 1000.0 if self.cmb_y_mult.currentIndex() == 1 else 1.0
+        mnoznik_y = self.mnoznik_y()
         max_len = max(len(s["x"]) for s in widoczne_serie)
         kolumny = {}
 

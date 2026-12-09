@@ -50,7 +50,7 @@ def test_curves_have_sample_file_and_quantity(mini):
 
 def test_mean_with_band_and_mA(mini):
     mini.utworz_srednia_z_zaznaczonych()
-    mini.cmb_y_mult.setCurrentIndex(1)                        # ×1000: A → mA
+    mini.ustaw_mnoznik_y(1)                                   # ×1000: A → mA
     mini.cmb_obszar_typ.setCurrentIndex(1)                    # min–max band
     mini.eksportuj_xy_do_pliku()
     table = written(mini)
