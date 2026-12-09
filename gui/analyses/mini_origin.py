@@ -118,6 +118,30 @@ def wyciagnij_xy_z_eksperymentu(exp):
     return np.array([]), np.array([]), xlabel, ylabel
 
 
+# superscript characters and their plain form; Arial (and other fonts) have only ¹ ² ³ of them
+_INDEKSY_GORNE = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻", "0123456789+-")
+_SAME_W_CZCIONCE = set("¹²³")
+
+
+def tekst_do_wykresu(tekst):
+    """
+    An axis title or plot title as drawn: formatuj_tekst_osi, and superscripts the font does not have
+    (e.g. the minus of "cm⁻²", "s⁻¹") as $\\mathregular{^{-2}}$ in the font of the plot; without it
+    the plot showed an empty box in their place. The text in the fields is not changed.
+    """
+    t = formatuj_tekst_osi(tekst)
+    if "$" in str(tekst or ""):                         # the user's own mathtext: left as it was
+        return t
+    czesci = t.split("$")
+    for i in range(0, len(czesci), 2):                  # only outside the $…$ made of ^{…} and _{…}
+        czesci[i] = re.sub(
+            r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+",
+            lambda m: m.group(0) if set(m.group(0)) <= _SAME_W_CZCIONCE
+            else "$\\mathregular{^{" + m.group(0).translate(_INDEKSY_GORNE) + "}}$",
+            czesci[i])
+    return "$".join(czesci)
+
+
 def etykieta_osi(kolumna, exp=None):
     """Default axis title of a column, from gui/plots/plot_units (in the form the label fields take)."""
     from gui.plots.plot_units import quantity_of, editable_label
@@ -1006,10 +1030,10 @@ class MiniOriginDialog(QDialog):
                     ax.yaxis.set_major_locator(MultipleLocator(ystep))
 
         if self.inp_title.text().strip():
-            ax.set_title(formatuj_tekst_osi(self.inp_title.text()), pad=8, **style.title_font())
+            ax.set_title(tekst_do_wykresu(self.inp_title.text()), pad=8, **style.title_font())
 
-        ax.set_xlabel(formatuj_tekst_osi(self.inp_xlabel.text()), **style.label_font())
-        ax.set_ylabel(formatuj_tekst_osi(self.inp_ylabel.text()), **style.label_font())
+        ax.set_xlabel(tekst_do_wykresu(self.inp_xlabel.text()), **style.label_font())
+        ax.set_ylabel(tekst_do_wykresu(self.inp_ylabel.text()), **style.label_font())
 
         ax.tick_params(labelsize=style.tick_pt, labelfontfamily=style.family)
         for tick in ax.get_xticklabels() + ax.get_yticklabels():

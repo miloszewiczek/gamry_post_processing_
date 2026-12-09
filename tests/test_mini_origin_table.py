@@ -216,3 +216,24 @@ def test_title_and_row_of_buttons(mini):
              if mini.buttons.itemAt(i).widget() is not None]
     assert texts == ['Zapisz wykres…', 'Eksportuj X i Y…', 'Zamknij']
     assert mini.btn_save_excel.text() == 'Eksportuj X i Y…' and mini.btn_save_img.text() == 'Zapisz wykres…'
+
+
+# ---- the superscript minus (missing from Arial) ------------------------------------------------------
+@pytest.mark.parametrize('typed, drawn', [
+    ('C [F cm⁻²]', 'C [F cm$\\mathregular{^{-2}}$]'),
+    ('C [F cm^-2]', 'C [F cm$\\mathregular{^{-2}}$]'),
+    ('v [mV s⁻¹]', 'v [mV s$\\mathregular{^{-1}}$]'),
+    ('j [A/cm²]', 'j [A/cm²]'),                                           # ² is in the font: as before
+    ('j_{GEO} [A/cm^2]', 'j$\\mathregular{_{GEO}}$ [A/cm²]'),
+])
+def test_superscripts_missing_from_the_font_are_drawn_as_superscripts(typed, drawn):
+    from gui.analyses.mini_origin import tekst_do_wykresu
+    assert tekst_do_wykresu(typed) == drawn
+
+
+def test_no_empty_box_for_the_minus_on_the_plot(mini, recwarn):
+    mini.inp_ylabel.setText('C [F cm⁻²]')
+    mini.inp_title.setText('v = 50 mV s⁻¹')
+    mini.fig.canvas.draw()
+    assert not [w for w in recwarn if 'missing from font' in str(w.message)]
+    assert mini.inp_ylabel.text() == 'C [F cm⁻²]'                          # the field keeps what was typed
